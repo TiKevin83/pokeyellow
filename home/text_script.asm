@@ -1,6 +1,8 @@
+IF !DEF(_BUGFIX)
 PokemonText:: ; unreferenced
 	text_far _PokemonText
 	text_end
+ENDC
 
 ; this function is used to display sign messages, sprite dialog, etc.
 ; INPUT: [hSpriteIndex] = sprite ID or [hTextID] = text ID
