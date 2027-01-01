@@ -514,6 +514,13 @@ HandlePoisonBurnLeechSeed:
 	ld hl, wEnemyMonHP
 	ld de, wEnemyMonStatus
 .playersTurn
+; CWE-841 Recoil or confusion can KO the attacker before residual effects.
+IF DEF(_BUGFIX)
+	ld a, [hli]
+	or [hl]
+	dec hl
+	ret z
+ENDC
 	ld a, [de]
 	and (1 << BRN) | (1 << PSN)
 	jr z, .notBurnedOrPoisoned
@@ -535,6 +542,13 @@ IF DEF(_BUGFIX)
 	scf
 ENDC
 	call HandlePoisonBurnLeechSeed_DecreaseOwnHP
+; CWE-841 Leech Seed also stops if burn or poison took the final HP.
+IF DEF(_BUGFIX)
+	ld a, [hli]
+	or [hl]
+	dec hl
+	ret z
+ENDC
 .notBurnedOrPoisoned
 	ld de, wPlayerBattleStatus2
 	ldh a, [hWhoseTurn]
@@ -3395,17 +3409,17 @@ ENDC
 ExecutePlayerMove:
 	xor a
 	ldh [hWhoseTurn], a ; set player's turn
-; CWE-670 Still report frozen status when the skipped turn arrives.
+; CWE-670 Process sleep and freeze even if trapping left CANNOT_MOVE selected.
 IF DEF(_BUGFIX)
 	ld a, [wBattleMonStatus]
-	bit FRZ, a
-	jr nz, .checkFrozen
+	and (1 << FRZ) | SLP_MASK
+	jr nz, .checkStatus
 ENDC
 	ld a, [wPlayerSelectedMove]
 	ASSERT CANNOT_MOVE == $ff
 	inc a
-	jp z, ExecutePlayerMoveDone ; if the player cannot move, skip most of their turn
-.checkFrozen
+	jp z, ExecutePlayerMoveDone
+.checkStatus
 	xor a
 	ld [wMoveMissed], a
 	ld [wMonIsDisobedient], a
@@ -5520,6 +5534,16 @@ SubstituteBrokeText:
 
 ; this function raises the attack modifier of a pokemon using Rage when that pokemon is attacked
 HandleBuildingRage:
+; CWE-670 Disable reaches this point before its accuracy check with zero damage.
+IF DEF(_BUGFIX)
+	ld a, [wMoveMissed]
+	and a
+	ret nz
+	ld hl, wDamage
+	ld a, [hli]
+	or [hl]
+	ret z
+ENDC
 ; values for the player turn
 	ld hl, wEnemyBattleStatus2
 	ld de, wEnemyMonStatMods
@@ -5839,8 +5863,15 @@ ENDC
 	ld [hl], a
 	or b ; is damage 0?
 	jr nz, .skipTypeImmunity
-; if damage is 0, make the move miss
-; this only occurs if a move that would do 2 or 3 damage is 0.25x effective against the target
+; CWE-682 Round resisted damage up to one without overriding a type immunity.
+IF DEF(_BUGFIX)
+	ld a, [wDamageMultipliers]
+	and $7f
+	jr z, .immune
+	inc [hl]
+	jr .skipTypeImmunity
+.immune
+ENDC
 	inc a
 	ld [wMoveMissed], a
 .skipTypeImmunity
@@ -6167,17 +6198,17 @@ RandomizeDamage:
 
 ; for more detailed commentary, see equivalent function for player side (ExecutePlayerMove)
 ExecuteEnemyMove:
-; CWE-670 Still report frozen status when the skipped turn arrives.
+; CWE-670 Process sleep and freeze even if trapping left CANNOT_MOVE selected.
 IF DEF(_BUGFIX)
 	ld a, [wEnemyMonStatus]
-	bit FRZ, a
-	jr nz, .checkFrozen
+	and (1 << FRZ) | SLP_MASK
+	jr nz, .checkStatus
 ENDC
 	ld a, [wEnemySelectedMove]
 	ASSERT CANNOT_MOVE == $ff
 	inc a
 	jp z, ExecuteEnemyMoveDone
-.checkFrozen
+.checkStatus
 	call PrintGhostText
 	jp z, ExecuteEnemyMoveDone
 	ld a, [wLinkState]

@@ -58,7 +58,12 @@ HiddenItemCoords:
 	hidden_item POKEMON_TOWER_5F,               4,  12
 	hidden_item VERMILION_CITY,                14,  11
 	hidden_item CELADON_CITY,                  48,  15
+; CWE-129 Search for the Nugget at its new in-bounds position.
+IF DEF(_BUGFIX)
+	hidden_item SAFARI_ZONE_GATE,               4,   1
+ELSE
 	hidden_item SAFARI_ZONE_GATE,              10,   1 ; inaccessible
+ENDC
 	hidden_item POKEMON_MANSION_1F,             8,  16
 	assert_max_table_length MAX_HIDDEN_ITEMS
 	db -1 ; end

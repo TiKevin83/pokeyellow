@@ -303,8 +303,14 @@ _MonWasStoredText::
 	prompt
 
 _CantDepositLastMonText::
+; CWE-754 The last conscious Pokémon can be in a party of several.
+IF DEF(_BUGFIX)
+	text "Keep a healthy"
+	line "#MON with you!"
+ELSE
 	text "You can't deposit"
 	line "the last #MON!"
+ENDC
 	prompt
 
 _BoxFullText::

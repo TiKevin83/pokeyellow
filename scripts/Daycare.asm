@@ -36,6 +36,12 @@ DaycareGentlemanText:
 	pop af
 	ld hl, .AllRightThenText
 	jp c, .done
+; CWE-754 Apply the PC's last-conscious-member check to day care too.
+IF DEF(_BUGFIX)
+	farcall CanDepositMon
+	ld hl, .lastHealthy
+	jp z, .done
+ENDC
 	callfar KnowsHMMove
 	ld hl, .CantAcceptMonWithHMText
 	jp c, .done
@@ -281,6 +287,12 @@ DaycareGentlemanText:
 .NoRoomForMonText:
 	text_far _DaycareGentlemanNoRoomForMonText
 	text_end
+
+IF DEF(_BUGFIX)
+.lastHealthy:
+	text_far _CantDepositLastMonText
+	text_end
+ENDC
 
 .OnlyHaveOneMonText:
 	text_far _DaycareGentlemanOnlyHaveOneMonText

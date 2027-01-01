@@ -19,7 +19,13 @@ PalletTown_Object:
 
 	def_object_events
 	object_event 10,  4, SPRITE_OAK, STAY, NONE, TEXT_PALLETTOWN_OAK
+; CWE-684 Keep both walkers out of Oak's scripted path and the lab doorway.
+IF DEF(_BUGFIX)
+	object_event  3,  8, SPRITE_GIRL, WALK, UP_DOWN, TEXT_PALLETTOWN_GIRL
+	object_event 11, 14, SPRITE_FISHER, WALK, LEFT_RIGHT, TEXT_PALLETTOWN_FISHER
+ELSE
 	object_event  3,  8, SPRITE_GIRL, WALK, ANY_DIR, TEXT_PALLETTOWN_GIRL
 	object_event 11, 14, SPRITE_FISHER, WALK, ANY_DIR, TEXT_PALLETTOWN_FISHER
+ENDC
 
 	def_warps_to PALLET_TOWN

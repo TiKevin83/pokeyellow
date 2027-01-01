@@ -106,7 +106,12 @@ TalkToTrainer::
 	call PrintText
 	ld a, TRAINER_LOST_BATTLE_TEXT
 	call ReadTrainerHeaderInfo
+; CWE-688 Save the returned HL for the loss pointer in DE after the win lookup.
+IF DEF(_BUGFIX)
+	push hl
+ELSE
 	push de
+ENDC
 	ld a, TRAINER_WON_BATTLE_TEXT
 	call ReadTrainerHeaderInfo
 	pop de

@@ -812,6 +812,7 @@ OaksLabRivalExclamationScript:
 
 OaksLabOak1Text:
 	text_asm
+.checkProgress
 	CheckEvent EVENT_PALLET_AFTER_GETTING_POKEBALLS
 	jr nz, .already_got_poke_balls
 	ld hl, wPokedexOwned
@@ -820,6 +821,11 @@ OaksLabOak1Text:
 	ld a, [wNumSetBits]
 	cp 2
 	jr c, .check_for_poke_balls
+; CWE-697 Two owned species do not prove Oak has handed over the Pokédex.
+IF DEF(_BUGFIX)
+	CheckEvent EVENT_GOT_POKEDEX
+	jr z, .check_got_parcel
+ENDC
 .already_got_poke_balls
 	ld hl, .HowIsYourPokedexComingText
 	call PrintText
@@ -874,10 +880,19 @@ OaksLabOak1Text:
 	call PrintText
 	jr .done
 .give_poke_balls
+; CWE-252 Keep the gift available if the bag rejects it.
+IF DEF(_BUGFIX)
+	CheckEvent EVENT_GOT_POKEBALLS_FROM_OAK
+ELSE
 	CheckAndSetEvent EVENT_GOT_POKEBALLS_FROM_OAK
+ENDC
 	jr nz, .come_see_me_sometimes
 	lb bc, POKE_BALL, 5
 	call GiveItem
+IF DEF(_BUGFIX)
+	jr nc, .come_see_me_sometimes
+	SetEvent EVENT_GOT_POKEBALLS_FROM_OAK
+ENDC
 	ld hl, .GivePokeballsText
 	call PrintText
 	jr .done

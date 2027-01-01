@@ -28,7 +28,7 @@ The Substitute corrections are also guarded: exact-cost
 Substitute fails without reducing the user to zero HP, and draining moves fail
 against a Substitute. Their regression suite is retained.
 
-The [coverage audit](bugfix-audit.md) tracks the follow-up fixes, including
+The [bugfix compilation](bugfix-compilation.md) tracks the follow-up fixes, including
 frozen move selection in link battles and opposing Reflect during confusion.
 It also lists gameplay and presentation checks that remain outstanding.
 

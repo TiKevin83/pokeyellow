@@ -5,6 +5,12 @@ CalcLevelFromExperience::
 	call GetMonHeader
 	ld d, $1 ; init level to 1
 .loop
+; CWE-835 A corrupt boxed EXP value must not wrap the level search back to zero.
+IF DEF(_BUGFIX)
+	ld a, d
+	cp MAX_LEVEL
+	ret nc
+ENDC
 	inc d ; increment level
 	call CalcExperience
 	push hl
@@ -29,6 +35,21 @@ CalcLevelFromExperience::
 
 ; calculates the amount of experience needed for level d
 CalcExperience::
+; CWE-191 The Medium Slow formula gives -54 at level one. Start at zero EXP.
+IF DEF(_BUGFIX)
+	ld a, d
+	cp 2
+	jr nc, .calculate
+	ld a, [wMonHGrowthRate]
+	cp GROWTH_MEDIUM_SLOW
+	jr nz, .calculate
+	xor a
+	ldh [hExperience], a
+	ldh [hExperience + 1], a
+	ldh [hExperience + 2], a
+	ret
+.calculate
+ENDC
 	ld a, [wMonHGrowthRate]
 	add a
 	add a

@@ -45,6 +45,19 @@ EndOfBattle:
 	xor a
 	ld [wForceEvolution], a
 	predef EvolutionAfterBattle
+; CWE-684 Evolution stops the victory theme and the champion suppresses map music.
+IF DEF(_BUGFIX)
+.resumeVictory
+	ld a, [wEvolutionOccurred]
+	and a
+	jr z, .musicDone
+	ld a, [wTrainerClass]
+	cp RIVAL3
+	jr nz, .musicDone
+	ld a, MUSIC_DEFEATED_GYM_LEADER
+	farcall PlayBattleVictoryMusic
+.musicDone
+ENDC
 	ld d, $82
 	callfar UpdatePikachuMoodAfterBattle
 .resetVariables

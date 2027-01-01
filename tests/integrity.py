@@ -130,6 +130,7 @@ class IntegrityTests(unittest.TestCase):
         for count, size in [(0, 0), (6, 20)]:
             self.fixture(count, size)
             self.put('wStarterPikachuDVs', [0x12, 0x34, 1])
+            self.cpu.set('wRepelRemainingSteps', 173)
             self.cpu.run('SaveGameData', 60)
             self.cpu.reset(0)
             self.cpu.run('TryLoadSaveFile', 40)
@@ -138,6 +139,7 @@ class IntegrityTests(unittest.TestCase):
             self.assertEqual(self.cpu.get('wBoxCount'), size)
             self.assertEqual(self.read('wRandomSeed', 4), [1, 2, 3, 4])
             self.assertEqual(self.read('wStarterPikachuDVs', 3), [0x12, 0x34, 1])
+            self.assertEqual(self.cpu.get('wRepelRemainingSteps'), 173)
         for writer in ('SaveMainData', 'SaveCurrentBoxData', 'SavePartyAndDexData'):
             self.cpu.run('BeginSave')
             self.cpu.run('LoadMainData', 20)
@@ -152,6 +154,23 @@ class IntegrityTests(unittest.TestCase):
             self.assertEqual(self.cpu.get('sSaveInProgress'), 0)
             self.assertEqual(self.read('sRandomSeed', 4), [4, 3, 2, 1])
             self.mem[0] = 0
+
+    def test_trade_is_saved_before_animation(self):
+        b = self.cpu
+        self.fixture()
+        b.run('SaveGameData', 50)
+        b.patch('TradeCenter_Trade.beforeAnimation', [0xc9])
+        b.patch('TradeCenter_Trade.saveFailed', [0xc9])
+        b.set('wPartyMon1Species', 2)
+        b.run('TradeCenter_Trade.saveTrade', 40)
+        self.assertTrue(self.carry())  # species disagrees with the party list
+        b.set('wPartySpecies', 2)
+        b.run('TradeCenter_Trade.saveTrade', 40)
+        self.assertFalse(self.carry())
+        b.reset(0)
+        b.run('LoadMainData', 35)
+        self.assertFalse(self.carry())
+        self.assertEqual(b.get('wPartyMon1Species'), 2)
 
     def test_invalid_save_with_matching_checksum_does_not_load(self):
         for field, value in [('wNumBagItems', 21), ('wNumBoxItems', 51),

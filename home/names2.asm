@@ -40,6 +40,15 @@ ENDC
 	ld a, [wNameListIndex]
 	ld [wNamedObjectIndex], a
 
+; CWE-843 Only item IDs can refer to TMs and HMs.
+IF DEF(_BUGFIX)
+	cp HM01
+	jr c, .notMachine
+	ld a, [wNameListType]
+	cp ITEM_NAME
+	jp z, GetMachineName
+.notMachine
+ELSE
 	; TM names are separate from item names.
 	; BUG: This applies to all names instead of just items.
 	ASSERT NUM_POKEMON_INDEXES < HM01, \
@@ -50,6 +59,7 @@ ENDC
 		"A bug in GetName will get TM/HM names for trainers above ${x:HM01}."
 	cp HM01
 	jp nc, GetMachineName
+ENDC
 
 	ldh a, [hLoadedROMBank]
 	push af

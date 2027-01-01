@@ -19,6 +19,11 @@ Route16Gate1FDefaultScript:
 	ld hl, .StopsPlayerCoords
 	call ArePlayerCoordsInArray
 	ret nc
+; CWE-841 Also lock direction input when the guard skips the upward walk.
+IF DEF(_BUGFIX)
+	ld a, PAD_CTRL_PAD
+	ld [wJoyIgnore], a
+ENDC
 	ld a, TEXT_ROUTE16GATE1F_GUARD_WAIT_UP
 	ldh [hTextID], a
 	call DisplayTextID
@@ -55,8 +60,10 @@ Route16Gate1FPlayerMovingUpScript:
 	ld a, [wSimulatedJoypadStatesIndex]
 	and a
 	ret nz
+IF !DEF(_BUGFIX)
 	ld a, PAD_CTRL_PAD
 	ld [wJoyIgnore], a
+ENDC
 
 Route16Gate1FGuardScript:
 	ld a, TEXT_ROUTE16GATE1F_GUARD

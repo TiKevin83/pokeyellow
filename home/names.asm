@@ -29,8 +29,11 @@ GetItemName::
 	push hl
 	push bc
 	ld a, [wNamedObjectIndex]
+; CWE-665 Initialize the item list even for machines. GetName handles their prefix.
+IF !DEF(_BUGFIX)
 	cp HM01 ; is this a TM/HM?
 	jr nc, .Machine
+ENDC
 
 	ld [wNameListIndex], a
 	ld a, ITEM_NAME
@@ -38,11 +41,13 @@ GetItemName::
 	ld a, BANK(ItemNames)
 	ld [wPredefBank], a
 	call GetName
+IF !DEF(_BUGFIX)
 	jr .Finish
 
 .Machine
 	call GetMachineName
 .Finish
+ENDC
 	ld de, wNameBuffer
 	pop bc
 	pop hl

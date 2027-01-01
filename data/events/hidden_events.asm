@@ -526,7 +526,12 @@ DEF ANY_FACING EQU $d0
 	hidden_event 10, 16, HiddenCoins, COIN+10
 	hidden_event 11,  7, HiddenCoins, COIN+40
 	hidden_event 15,  8, HiddenCoins, COIN+100
+; CWE-684 Put the coins below the machine that shadows them.
+IF DEF(_BUGFIX)
+	hidden_event 12, 16, HiddenCoins, COIN+10
+ELSE
 	hidden_event 12, 15, HiddenCoins, COIN+10
+ENDC
 	db -1 ; end
 
 	hidden_events_for FUCHSIA_POKECENTER
@@ -535,7 +540,12 @@ DEF ANY_FACING EQU $d0
 	db -1 ; end
 
 	hidden_events_for SAFARI_ZONE_GATE
+; CWE-129 Keep the Nugget within the eight-column gate.
+IF DEF(_BUGFIX)
+	hidden_event  4,  1, HiddenItems, NUGGET
+ELSE
 	hidden_event 10,  1, HiddenItems, NUGGET ; inaccessible
+ENDC
 	db -1 ; end
 
 	hidden_events_for FUCHSIA_GYM

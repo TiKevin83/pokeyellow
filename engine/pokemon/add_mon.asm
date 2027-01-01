@@ -258,6 +258,13 @@ AddPartyMon_WriteMovePP:
 	ld b, NUM_MOVES
 .pploop
 	ld a, [hli]     ; read move ID
+; CWE-129 Invalid moves have no base PP, including during PP Up restoration.
+IF DEF(_BUGFIX)
+	cp NUM_ATTACKS + 1
+	jr c, .inRange
+	xor a
+.inRange
+ENDC
 	and a
 	jr z, .empty
 	dec a

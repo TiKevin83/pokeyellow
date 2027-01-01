@@ -46,7 +46,8 @@ ReplaceTileBlock:
 	call CompareHLWithBC
 	ret c ; return if the replaced tile block is above the map view in memory
 
-RedrawMapView:
+; CWE-459 Connected maps also refresh the visible blocks after Cut.
+RedrawMapView::
 	ld a, [wIsInBattle]
 	inc a
 	ret z

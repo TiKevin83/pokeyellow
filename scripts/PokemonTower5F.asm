@@ -31,6 +31,20 @@ PokemonTower5FDefaultScript:
 	ld hl, wStatusFlags4
 	set BIT_NO_BATTLES, [hl]
 	predef HealParty
+; CWE-665 Refresh the alive flag before this same frame can queue a step.
+IF DEF(_BUGFIX)
+	ld a, [wPikachuSpawnStateFlags]
+	bit BIT_PIKACHU_SPAWN_STARTER, a
+	jr nz, .ready
+	call IsSurfingPikachuInParty
+	ld a, [wPikachuSpawnStateFlags]
+	bit BIT_PIKACHU_SPAWN_STARTER, a
+	jr z, .ready
+	ld a, PIKACHU_SPAWN_OFFSET_FACING
+	ld [wPikachuSpawnState], a
+	farcall CalculatePikachuSpawnCoordsAndFacing
+.ready
+ENDC
 	call GBFadeOutToWhite
 	call Delay3
 	call Delay3
@@ -38,6 +52,10 @@ PokemonTower5FDefaultScript:
 	ld a, TEXT_POKEMONTOWER5F_PURIFIEDZONE
 	ldh [hTextID], a
 	call DisplayTextID
+; CWE-696 Finish spawning a revived follower before accepting the next step.
+IF DEF(_BUGFIX)
+	call UpdateSprites
+ENDC
 	xor a
 	ld [wJoyIgnore], a
 	ret

@@ -207,10 +207,43 @@ BillsPCPrintBox:
 	callfar PrintPCBox
 	jp BillsPCMenu
 
+IF DEF(_BUGFIX)
+; CWE-754 A deposit must leave a conscious party member outside storage.
+CanDepositMon::
+	ld a, [wPartyCount]
+	dec a
+	cp PARTY_LENGTH
+	jr c, .valid
+	xor a
+	ret
+.valid
+	inc a
+	ld d, a
+	ld a, [wWhichPokemon]
+	ld e, a
+	ld hl, wPartyMon1HP
+	ld bc, PARTYMON_STRUCT_LENGTH
+.loop
+	ld a, e
+	and a
+	jr z, .next
+	ld a, [hli]
+	or [hl]
+	ret nz
+	dec hl
+.next
+	add hl, bc
+	dec e
+	dec d
+	jr nz, .loop
+	ret
+ENDC
+
 BillsPCDeposit:
 	ld a, [wPartyCount]
 	dec a
 	jr nz, .partyLargeEnough
+.lastMon
 	ld hl, CantDepositLastMonText
 	call PrintText
 	jp BillsPCMenu
@@ -235,6 +268,10 @@ BillsPCDeposit:
 .notSleepingPikachu
 	call DisplayDepositWithdrawMenu
 	jp nc, BillsPCMenu
+IF DEF(_BUGFIX)
+	call CanDepositMon
+	jr z, .lastMon
+ENDC
 	callfar IsThisPartyMonStarterPikachu
 	jr nc, .notAwakePikachu
 	ldpikacry e, PikachuCry28

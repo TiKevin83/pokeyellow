@@ -1738,7 +1738,11 @@ wDamage:: dw
 
 	ds 2
 
+IF DEF(_BUGFIX)
+	ds 1
+ELSE
 wRepelRemainingSteps:: db
+ENDC
 
 ; list of moves for FormatMovesString
 wMoves:: ds NUM_MOVES
@@ -1952,6 +1956,10 @@ wOptions:: db
 
 wObtainedBadges:: flag_array NUM_BADGES
 
+; CWE-665 Persist Repel in the spare badge byte, cleared by InitPlayerData.
+IF DEF(_BUGFIX)
+wRepelRemainingSteps::
+ENDC
 wUnusedObtainedBadges:: db
 
 wLetterPrintingDelayFlags:: db
@@ -2175,6 +2183,9 @@ wCurrentBoxNum:: db
 ; number of HOF teams
 wNumHoFTeams:: db
 
+IF DEF(_BUGFIX)
+wMapHasCutBlock:: ; CWE-459 Cleared on map entry or after the connected-map redraw.
+ENDC
 wUnusedMapVariable:: db
 
 wPlayerCoins:: dw ; BCD

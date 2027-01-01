@@ -853,6 +853,13 @@ TradeCenter_Trade:
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call CopyData
 	call AddEnemyMonToPlayerParty
+; CWE-362 Save the swapped party before either peer starts the trade animation.
+IF DEF(_BUGFIX)
+.saveTrade
+	farcall SavePartyAndDexData
+	jp c, .saveFailed
+.beforeAnimation
+ENDC
 	ld a, [wPartyCount]
 	dec a
 	ld [wWhichPokemon], a
@@ -887,6 +894,15 @@ TradeCenter_Trade:
 	predef ExternalClockTradeAnim
 .tradeCompleted
 	callfar TryEvolvingMon
+; CWE-393 Persist evolution before acknowledging completion to the peer.
+IF DEF(_BUGFIX)
+	ld a, [wEvolutionOccurred]
+	and a
+	jr z, .saved
+	farcall SavePartyAndDexData
+	jr c, .saveFailed
+.saved
+ENDC
 	call ClearScreen
 	call LoadTrainerInfoTextBoxTiles
 	call Serial_PrintWaitingTextAndSyncAndExchangeNybble
@@ -901,13 +917,20 @@ TradeCenter_Trade:
 	hlcoord 1, 14
 	ld de, TradeCompleted
 	call PlaceString
+IF !DEF(_BUGFIX)
 	predef SavePartyAndDexData ; this allows reset into Pokecenter
+ENDC
 	vc_hook Trade_save_game_end
 	ld c, 50
 	call DelayFrames
 	xor a
 	ld [wTradeCenterPointerTableIndex], a
 	jp CableClub_DoBattleOrTradeAgain
+IF DEF(_BUGFIX)
+.saveFailed
+	farcall SaveFailed
+	jp ReturnToCableClubRoom
+ENDC
 .tradeCancelled
 	ld c, 100
 	call DelayFrames

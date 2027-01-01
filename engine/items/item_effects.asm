@@ -1545,7 +1545,12 @@ ENDC
 	add hl, bc ; hl now points to level
 	ld a, [hl] ; a = level
 	cp MAX_LEVEL
+; CWE-190 Reject overleveled data before the level byte can wrap.
+IF DEF(_BUGFIX)
+	jr nc, .vitaminNoEffect
+ELSE
 	jr z, .vitaminNoEffect ; can't raise level above 100
+ENDC
 	inc a
 	ld [hl], a ; store incremented level
 	ld [wCurEnemyLevel], a
@@ -1915,7 +1920,26 @@ ItemUseXStat:
 	call Delay3
 	xor a
 	ldh [hWhoseTurn], a ; set turn to player's turn
+; CWE-670 Award friendship only if the X item actually raised its stage.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerMoveEffect]
+	sub ATTACK_UP1_EFFECT
+	ld hl, wPlayerMonStatMods
+	ld b, 0
+	ld c, a
+	add hl, bc
+	ld a, [hl]
+	push hl
+	push af
+ENDC
 	farcall StatModifierUpEffect ; do stat increase move
+IF DEF(_BUGFIX)
+	pop bc
+	pop hl
+	ld a, [hl]
+	cp b
+	jr z, .restoreMove
+ENDC
 
 	ld a, [wWhichPokemon]
 	push af
@@ -1925,6 +1949,7 @@ ItemUseXStat:
 	pop af
 	ld [wWhichPokemon], a
 
+.restoreMove
 	pop hl
 	pop af
 	ld [hld], a ; restore [wPlayerMoveEffect]
@@ -2310,6 +2335,13 @@ ItemUsePPRestore:
 	ld hl, wPartyMon1Moves
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call GetSelectedMoveOffset
+; CWE-129 Reject empty or invalid slots before spending a PP Up or Ether.
+IF DEF(_BUGFIX)
+	ld a, [hl]
+	dec a
+	cp NUM_ATTACKS
+	jp nc, .noEffect
+ENDC
 	push hl
 	ld a, [hl]
 	ld [wNamedObjectIndex], a
@@ -2327,7 +2359,12 @@ ItemUsePPRestore:
 	jr c, .PPNotMaxedOut
 	ld hl, PPMaxedOutText
 	call PrintText
+; CWE-129 The move bounds check puts the retry beyond JR range.
+IF DEF(_BUGFIX)
+	jp .chooseMove
+ELSE
 	jr .chooseMove
+ENDC
 
 .PPNotMaxedOut
 	ld a, [hl]
@@ -2372,11 +2409,16 @@ ItemUsePPRestore:
 	jp .noEffect
 
 ; unsets zero flag if PP was restored, sets zero flag if not
-; however, this is bugged for Max Ethers and Max Elixirs (see below)
 .restorePP
 	xor a ; PLAYER_PARTY_DATA
 	ld [wMonDataLocation], a
 	call GetMaxPP
+; CWE-129 Elixir visits every slot, including damaged move records.
+IF DEF(_BUGFIX)
+	ld a, [wMaxPP]
+	and a
+	ret z
+ENDC
 	ld hl, wPartyMon1Moves
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call GetSelectedMoveOffset
@@ -2408,10 +2450,15 @@ ItemUsePPRestore:
 
 .fullyRestorePP
 	ld a, [hl] ; move PP
+; CWE-697 Ignore PP Up bits when deciding whether Max Ether or Max Elixir helped.
+IF DEF(_BUGFIX)
+	and PP_MASK
+ELSE
 ; Bug: This code doesn't mask out the upper two bits, which are used to count
 ; how many PP Ups have been used on the move.
 ; So, Max Ethers and Max Elixirs will not be detected as having no effect on
 ; a move with full PP if the move has had any PP Ups used on it.
+ENDC
 	cp b ; does current PP equal max PP?
 	ret z
 	jr .storeNewAmount
@@ -2858,6 +2905,15 @@ GetMaxPP:
 .next
 	ld a, [hl]
 	dec a
+; CWE-129 Neither the status screen nor PP items can index an absent move.
+IF DEF(_BUGFIX)
+	cp NUM_ATTACKS
+	jr c, .validMove
+	xor a
+	ld [wMaxPP], a
+	ret
+.validMove
+ENDC
 	push hl
 	ld hl, Moves
 	ld bc, MOVE_LENGTH
