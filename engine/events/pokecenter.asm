@@ -1,4 +1,10 @@
 DisplayPokemonCenterDialogue_::
+; CWE-191 Skip the entire treatment, including audio restoration, for an empty party.
+IF DEF(_BUGFIX)
+	ld a, [wPartyCount]
+	and a
+	jp z, .done
+ENDC
 	ld a, [wCurMap]
 	cp PEWTER_POKECENTER
 	jr nz, .regularCenter

@@ -126,6 +126,39 @@ class IntegrityTests(unittest.TestCase):
         self.mem[0] = 10
         self.mem[0x4000] = bank
 
+    def test_elevator_destination_survives_continue(self):
+        b = self.cpu
+        # Let the selection in wWhichPokemon stand in for menu input.
+        bank, addr = b.game.symbol_lookup('DisplayListMenuID')
+        self.addCleanup(b.patch, 'DisplayListMenuID', list(self.mem[bank, addr:addr + 2]))
+        for name, map_id in [('CeladonMart', 0x7f), ('RocketHideout', 0xcb), ('SilphCo', 0xec)]:
+            b.reset(0)
+            self.fixture()
+            b.set('wCurMap', map_id)
+            table = name + 'ElevatorWarpMaps'
+            bank, addr = b.game.symbol_lookup(table)
+            floors = list(self.mem[bank, addr:b.address(table + '.End')])
+            self.put('wWarpedFromWhichWarp', floors[:2])
+            self.put('wElevatorWarpMaps', floors)
+            b.set('wWhichPokemon', len(floors) // 2 - 1)
+            doors = self.read('wWarpEntries', 8)
+            b.patch('DisplayListMenuID', [0x37, 0xc9])  # Cancel.
+            b.run('DisplayElevatorFloorMenu')
+            self.assertEqual(self.read('wWarpedFromWhichWarp', 2), floors[:2], name)
+            self.assertEqual(self.read('wWarpEntries', 8), doors, name)
+            b.patch('DisplayListMenuID', [0xaf, 0xc9])  # Confirm.
+            b.run('DisplayElevatorFloorMenu')
+            b.set('wCurrentMapScriptFlags', 0)  # Ride finished.
+            b.run('SaveGameData', 60)
+            b.reset(0)
+            b.run('TryLoadSaveFile', 40)
+            self.assertEqual(b.get('wSaveFileStatus'), 2)
+            b.set('wCurrentMapScriptFlags', 1 << 5)  # Continue sets BIT_CUR_MAP_LOADED_1.
+            b.run(name + 'Elevator_Script')
+            warps = self.read('wWarpEntries', 8)
+            self.assertEqual(warps[2:4], floors[-2:], name)
+            self.assertEqual(warps[6:8], floors[-2:], name)
+
     def test_save_paths_and_interruption(self):
         for count, size in [(0, 0), (6, 20)]:
             self.fixture(count, size)

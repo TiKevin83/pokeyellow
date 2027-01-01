@@ -1,5 +1,11 @@
 HealParty:
 ; Restore HP and PP.
+; CWE-191 A zero party count would wrap the PP Up loop to 256 iterations.
+IF DEF(_BUGFIX)
+	ld a, [wPartyCount]
+	and a
+	ret z
+ENDC
 
 	ld hl, wPartySpecies
 	ld de, wPartyMon1HP

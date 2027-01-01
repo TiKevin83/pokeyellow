@@ -2738,6 +2738,12 @@ MoveSelectionMenu:
 	ld a, $c
 	jr .menuset
 .mimicmenu
+; CWE-459 Clear the previous two-line battle message before the one-line prompt.
+IF DEF(_BUGFIX)
+	hlcoord 1, 14
+	lb bc, 3, SCREEN_WIDTH - 2
+	call ClearScreenArea
+ENDC
 	ld hl, wEnemyMonMoves
 	call .loadmoves
 	hlcoord 0, 7

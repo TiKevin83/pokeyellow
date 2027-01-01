@@ -37,6 +37,12 @@ DisplayElevatorFloorMenu:
 	ld b, a
 	ld a, [hl]
 	ld c, a
+; CWE-665 Continue rebuilds both exits from the saved warp and map.
+IF DEF(_BUGFIX)
+	ld [wWarpedFromWhichMap], a
+	ld a, b
+	ld [wWarpedFromWhichWarp], a
+ENDC
 	ld hl, wWarpEntries
 	call .UpdateWarp
 

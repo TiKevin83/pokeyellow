@@ -1,24 +1,20 @@
 # Pokémon Yellow bugfix compilation
 
-This catalog covers the international Yellow build with `BUGFIX=1`. It has **246 entries**. A single report can describe several defects, and several reports can describe the same defect. Search for an audit ID such as `W09` or a CWE number to find a case.
+This audit covers **253 reported issues** in Pokémon Yellow and related releases. It compares the behavior of international Yellow with the fixes enabled by `BUGFIX=1` across battles, overworld events, menus, graphics, audio, storage, saves and link play.
 
-## Results of the external review
+The patch addresses **163 entries** and reduces the risk in one more. International Yellow already handles 36 cases. The remaining entries cover other releases, intentional gameplay choices, potential defects and reports that still need confirmation.
 
-Of the 27 Bulbapedia reports selected for closer review, 20 received fixes, four already had guards (G07, G11, B04 and B26), and base Yellow handles B52. The trade change reduces the risk of duplication (G12). The reported disappearance during repeated lab exits (W34) did not reproduce.
+Each entry describes the symptom, the outcome with the fix or the expected behavior, and the underlying programming mistake where known. A source table shows which references mention the issue. Reports can overlap, and one report can describe several defects. Browse the [contents](#contents) or search by source ID or CWE number.
 
-The same pass addressed extreme experience and level values (G01, B10 and G05), Oak’s parcel check (W28), healing malformed move lists (H49) and the missed Disable interaction with Rage. The nine earlier fixes cover [H7], [H35], [H41], [H43], [H44], [H57], [H60], [H76] and [H91]. The Route 8 abbreviation and button-release behavior remain unchanged.
+## Verification and limits
 
-### Verification and limits
+The [gameplay](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites passed 102 checks on each of the release, debug and Virtual Console builds. The opening sequence matched all 124 sampled frames per build through the player’s room. With `BUGFIX=0`, the release ROM, debug ROM and VC patch matched their reference hashes.
 
-The [review](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites together passed 95 checks on each of the release, debug and Virtual Console builds, giving 285 passes in total. The intro replay matched all 124 sampled frames per build through the player’s room. With `BUGFIX=0` the release ROM, debug ROM and VC patch matched the reference hashes.
-
-For W34, a separate PyBoy replay started a new game, followed Oak into the lab and walked south during starter selection. After the first warning it repeated the exit attempt 256 times per build. Each time it checked the forced step back and compared the rendered 16×16 regions for Oak, the player and the Poké Ball with the first return. All 768 comparisons of the three regions matched.
-
-The tests run assembled routines with controlled inputs. Some replace the display, sound, peer or surrounding script. Full gameplay checks remain for the progression traps, ledge jumps, Pewter guide exit, connected-map redraws after Cut, Pikachu’s first step after the Tower heal and color palettes. Use matching patched builds on two consoles for link battles and interrupted trades because the battle rules and random draws have changed. Back up saves before testing. Interruption detection cannot roll back a write.
+The tests run assembled routines with controlled inputs. Some simulate the display, sound, link partner or surrounding scripts. Full gameplay checks remain for some map events, movement sequences, graphics and link interactions. Use matching patched builds for link play because the battle rules and random draws have changed. Back up saves before testing. Interruption detection cannot roll back a write.
 
 ## Reading an entry
 
-- **Changed** indicates a fix in the external review. **Protected** indicates earlier patch coverage, including the historical follow-up. **Mitigated** indicates a remaining failure window.
+- **Changed** and **Protected** both indicate that the patch addresses the reported problem. **Mitigated** means the patch reduces the risk while leaving a possible failure.
 - **Base** means the international Yellow path already addresses or avoids the problem. **Other** identifies another release or service. **Choice** records an unchanged rule or presentation decision.
 - **Not reproduced** records a negative replay result. **Latent** describes a conditional implementation concern. **Unverified** identifies a report that still needs reproduction or a stronger trace. Expected behavior describes the goal for an unresolved case.
 - **Developer mistake** describes the implementation error where known. For a choice or an unconfirmed report it records the limits of the evidence. [CWE](https://cwe.mitre.org/data/index.html) numbers describe programming mistakes by analogy for gameplay issues. They do not imply a security finding. Entries without an established Yellow defect can have no CWE.
@@ -27,12 +23,13 @@ The tests run assembled routines with controlled inputs. Some replace the displa
 
 **Yes** links to a mention in the reviewed material. **No** means no matching mention was located in that source set. These are coverage labels. A mention can describe the same bug family in another version or group several effects under one heading. The ID links above each table include all matching rows, including additional references in the same column.
 
-- **Local** uses the [current Yellow file](bugs_and_glitches.md) (P, source line). **Archive** uses the four historical [Yellow entries][Y22] (Y, original line).
+- **Local** refers to the [three Yellow entries][P23] this compilation replaced (P, source line). **Archive** refers to the [earlier four-entry version][Y22] (Y, original line), which also covered Counter.
 - **Red/Blue** uses the 94 [archived pokered wiki](https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches) cases (H, heading order in wiki revision `3317246`).
 - **TCRF** uses 66 headings from the [local transcription](tcrf-bugs.md) (T, source line).
 - **Bulbapedia** covers 139 headings from the Generation I lists, including 26 from [general revision 4681288](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_glitches_in_Generation_I&oldid=4681288) (G), 52 from [overworld revision 4683058](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_overworld_glitches_in_Generation_I&oldid=4683058) (W) and 61 from [battle revision 4658166](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_battle_glitches_in_Generation_I&oldid=4658166) (B).
 - **Serebii** covers the selected [FAQ][F] and [forum posts][S], including [the Ditto variation](https://forums.serebii.net/threads/missingno-and-glitches-talk-about-them-here.76413/page-110). **Smogon** uses the [RBY mechanics guide][M]. **Glitch City** uses the [Yellow follower investigation][L]. The forum columns cover only these selected discussions.
 - **Hardening** uses the local [hardening notes](bugfix-hardening.md) (D, source line) for implementation findings. A Yes here denotes a documented guard.
+- **Static Yellow** covers the [ROM hack at revision `eee46f5e`](https://github.com/CreamElDudJafar/StaticYellow/tree/eee46f5e2b7466ae3c9da447552879f074741a6e), its commit history and selected source files (SY, entry number). The 79 matches link to commits, documentation or code that addresses the same case. A mention counts even if the change was later reverted. Coverage does not establish that the two games behave identically.
 
 ## Contents
 
@@ -43,6 +40,7 @@ The tests run assembled routines with controlled inputs. Some replace the displa
 - [Data integrity and exceptional states](#data-integrity-and-exceptional-states)
 - [Gameplay and presentation choices](#gameplay-and-presentation-choices)
 - [Reports specific to other versions](#reports-specific-to-other-versions)
+- [Map data, elevators and interactions](#map-data-elevators-and-interactions)
 
 ## Storage, rewards and travel
 
@@ -58,9 +56,9 @@ The tests run assembled routines with controlled inputs. Some replace the displa
 
 The copies could become durable independently, allowing the same Pokémon to appear in two places.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G07] | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G07] | No | No | No | [Yes][D44] | No |
 
 ### 002 · Continue accepts an interrupted save
 
@@ -74,9 +72,9 @@ The copies could become durable independently, allowing the same Pokémon to app
 
 A checksum could describe an intermediate set of copies and make partial progress look complete.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H93] | No | [Yes][G10] | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H93] | No | [Yes][G10] | No | No | No | [Yes][D44] | No |
 
 ### 003 · New game inherits an old party
 
@@ -90,9 +88,9 @@ A checksum could describe an intermediate set of copies and make partial progres
 
 Separate copies and intermediate checksums let an incomplete snapshot look finished.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G11] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G11] | No | No | No | No | No |
 
 ### 004 · Reset during a trade
 
@@ -108,9 +106,9 @@ The game deferred saving until after the animation and completion message. The c
 
 [cable_club.asm L856](../engine/link/cable_club.asm#L856)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G12] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G12] | No | No | No | No | No |
 
 ### 005 · Depositing the last conscious Pokémon
 
@@ -126,9 +124,9 @@ The count check treated fainted members as usable replacements.
 
 [bills_pc.asm L211](../engine/pokemon/bills_pc.asm#L211) · [Daycare.asm L39](../scripts/Daycare.asm#L39)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T279] | [Yes][G08] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T279] | [Yes][G08] | No | No | No | No | No |
 
 ### 006 · PC withdrawal never returns
 
@@ -144,9 +142,9 @@ An eight-bit level counter could wrap before reaching a larger experience thresh
 
 [experience.asm L8](../engine/pokemon/experience.asm#L8)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G01] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G01] | No | No | No | No | No |
 
 ### 007 · A level-one Pokémon jumps to level 100
 
@@ -162,9 +160,9 @@ At level one the growth formula yields −54, which an unsigned experience field
 
 [experience.asm L38](../engine/pokemon/experience.asm#L38)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B10] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B10] | No | No | No | No | No |
 
 ### 008 · Rare Candy wraps the level byte
 
@@ -180,9 +178,9 @@ The code checked equality with the limit instead of checking the entire upper ra
 
 [item_effects.asm L1548](../engine/items/item_effects.asm#L1548)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G05] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G05] | No | No | No | No | No |
 
 ### 009 · Invalid moves during party healing
 
@@ -196,11 +194,11 @@ The code checked equality with the limit instead of checking the entire upper ra
 
 The base PP, bonus and display paths all trusted the move ID. The healing loop advanced its record pointer only for valid entries.
 
-[heal_party.asm L28](../engine/events/heal_party.asm#L28) · [add_mon.asm L261](../engine/pokemon/add_mon.asm#L261) · [item_effects.asm L2908](../engine/items/item_effects.asm#L2908)
+[heal_party.asm L34](../engine/events/heal_party.asm#L34) · [add_mon.asm L261](../engine/pokemon/add_mon.asm#L261) · [item_effects.asm L2908](../engine/items/item_effects.asm#L2908)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H49] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H49] | No | No | No | No | No | No | No |
 
 ### 010 · Oak’s missing Poké Balls
 
@@ -216,13 +214,13 @@ The script set the event before calling GiveItem and ignored its failure result.
 
 [OaksLab.asm L883](../scripts/OaksLab.asm#L883)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W09] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W09] | No | No | No | No | No |
 
 ### 011 · Oak refuses the parcel
 
-**Changed** · [CWE-697] · [W28]
+**Changed** · [CWE-697] · [W28], [SY011]
 
 **Before** Two owned species before receiving the Pokédex can make Oak offer a rating instead of accepting the parcel.
 
@@ -234,9 +232,9 @@ The script inferred story progression from the number of owned species.
 
 [OaksLab.asm L824](../scripts/OaksLab.asm#L824)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W28] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W28] | No | No | No | No | [Yes][SY011] |
 
 ### 012 · Friendship from ineffective items
 
@@ -252,9 +250,9 @@ The friendship call could run regardless of the treatment result or use the menu
 
 [item_effects.asm L1923](../engine/items/item_effects.asm#L1923)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T65] | [Yes][G16] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T65] | [Yes][G16] | No | No | No | No | No |
 
 ### 013 · Town Map repeats the current location
 
@@ -270,13 +268,13 @@ The first drawing used the current map but the first input used index zero.
 
 [town_map.asm L29](../engine/items/town_map.asm#L29)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G23] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G23] | No | No | No | No | No |
 
 ### 014 · Cycling Road without a bicycle
 
-**Changed** · [CWE-841] · [W03]
+**Changed** · [CWE-841] · [W03], [SY014]
 
 **Before** Holding Left can carry the player past the guard from the lane beside the counter.
 
@@ -288,9 +286,9 @@ Only the longer route through the upward walking script locked direction input.
 
 [Route16Gate1F.asm L22](../scripts/Route16Gate1F.asm#L22)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W03] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W03] | No | No | No | No | [Yes][SY014] |
 
 ### 015 · Ten coins under a slot machine
 
@@ -306,13 +304,13 @@ A higher-priority machine event and a pickup shared (12, 15).
 
 [hidden_events.asm L529](../data/events/hidden_events.asm#L529) · [hidden_coins.asm L19](../data/events/hidden_coins.asm#L19)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W04] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W04] | No | No | No | No | No |
 
 ### 016 · Unreachable Safari gate Nugget
 
-**Changed** · [CWE-129] · [W40]
+**Changed** · [CWE-129] · [W40], [SY016]
 
 **Before** Itemfinder can signal treasure the player cannot reach.
 
@@ -324,9 +322,9 @@ The original X coordinate of 10 was outside the gate’s eight columns.
 
 [hidden_events.asm L543](../data/events/hidden_events.asm#L543) · [hidden_item_coords.asm L61](../data/events/hidden_item_coords.asm#L61)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W40] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W40] | No | No | No | No | [Yes][SY016] |
 
 ### 017 · Repel expires after Continue
 
@@ -342,9 +340,9 @@ The counter lived outside the saved range.
 
 [wram.asm L1959](../ram/wram.asm#L1959)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W11] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W11] | No | No | No | No | No |
 
 ### 018 · Turning spends Repel
 
@@ -360,9 +358,9 @@ Turning and stepping both called the encounter routine, which decremented the co
 
 [wild_encounters.asm L19](../engine/battle/wild_encounters.asm#L19)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W12] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W12] | No | No | No | No | No |
 
 ### 019 · Cut terrain and collision disagree
 
@@ -378,9 +376,9 @@ Reloading rebuilt collision data without refreshing the visible portion of the p
 
 [cut.asm L253](../engine/overworld/cut.asm#L253) · [overworld.asm L660](../home/overworld.asm#L660)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H33] | No | [Yes][W08] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H33] | No | [Yes][W08] | No | No | No | No | No |
 
 ### 020 · Walking NPCs slide while the map scrolls
 
@@ -396,9 +394,9 @@ The early exit for scrolling also bypassed the sprite image update.
 
 [movement.asm L525](../engine/overworld/movement.asm#L525)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W33] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W33] | No | No | No | No | No |
 
 ### 021 · Pallet Town walkers obstruct Oak
 
@@ -414,9 +412,9 @@ Unrestricted roaming overlapped a fixed scripted path that ignores normal collis
 
 [PalletTown.asm L22](../data/maps/objects/PalletTown.asm#L22)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W37] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W37] | No | No | No | No | No |
 
 ### 022 · Pewter guide disappears at a dead end
 
@@ -432,9 +430,9 @@ The exit list specified only eastward steps and ended at the obstruction.
 
 [PewterCity.asm L162](../scripts/PewterCity.asm#L162)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W39] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W39] | No | No | No | No | No |
 
 ### 023 · Delayed Pikachu after the Tower heal
 
@@ -450,9 +448,9 @@ Eligibility was sampled before the map script healed the party. The first comman
 
 [PokemonTower5F.asm L34](../scripts/PokemonTower5F.asm#L34)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W49] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W49] | No | No | No | No | No |
 
 ### 024 · Forest Lass floats above grass
 
@@ -468,9 +466,9 @@ The old priority test sampled the decorated top-right subtile while encounters s
 
 [movement.asm L521](../engine/overworld/movement.asm#L521)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W51] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W51] | No | No | No | No | No |
 
 ### 025 · Sprites disappear during repeated lab exits
 
@@ -478,15 +476,15 @@ The old priority test sampled the decorated top-right subtile while encounters s
 
 **Before** The report describes missing people and ball graphics after repeated attempts to leave during starter selection.
 
-**Replay result** The player returned to (5, 5) on each attempt. The player, Oak and the Poké Ball remained visible on all three builds.
+**Replay result** A PyBoy replay followed Oak into the lab from a new game. After the first warning, the player tried to leave 256 times per build and returned to (5, 5) each time. The 16×16 regions showing the player, Oak and the Poké Ball matched the first return in all 768 comparisons.
 
 #### Developer mistake
 
 No cause was established in Yellow. The report refers to a middle ball, while this lab has one ball. The replay sampled each return and cannot exclude a transient frame.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W34] | No | No | No | No | No |
 
 ### 026 · A cave trainer can be challenged repeatedly
 
@@ -500,13 +498,13 @@ No cause was established in Yellow. The report refers to a middle ball, while th
 
 The trainer script could survive a map change without a valid encounter to finish.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B26] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B26] | No | No | No | No | No |
 
 ### 027 · Double resistance becomes a miss
 
-**Changed** · [CWE-682] · [B01]
+**Changed** · [CWE-682] · [B01], [SY027]
 
 **Before** A weak attack against two resisting types can display a miss even when it hits.
 
@@ -516,11 +514,11 @@ The trainer script could survive a map change without a valid encounter to finis
 
 Integer division rounded the result to zero and the engine treated every zero as immunity.
 
-[core.asm L5866](../engine/battle/core.asm#L5866)
+[core.asm L5872](../engine/battle/core.asm#L5872)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B01] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B01] | No | No | No | No | [Yes][SY027] |
 
 ### 028 · Sleep never counts down after trapping
 
@@ -534,11 +532,11 @@ Integer division rounded the result to zero and the engine treated every zero as
 
 The no-move sentinel bypassed the sleep handler left responsible for waking the combatant.
 
-[core.asm L3412](../engine/battle/core.asm#L3412) · [core.asm L6201](../engine/battle/core.asm#L6201)
+[core.asm L3418](../engine/battle/core.asm#L3418) · [core.asm L6207](../engine/battle/core.asm#L6207)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B35] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B35] | No | No | No | No | No |
 
 ### 029 · Silence after beating the Champion
 
@@ -554,9 +552,9 @@ Evolution stopped the theme while the final battle suppressed automatic map musi
 
 [end_of_battle.asm L48](../engine/battle/end_of_battle.asm#L48)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B47] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B47] | No | No | No | No | No |
 
 ### 030 · Residual damage after fainting
 
@@ -572,9 +570,9 @@ The turn checked the defender’s survival before applying effects to the attack
 
 [core.asm L517](../engine/battle/core.asm#L517)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B54] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B54] | No | No | No | No | No |
 
 ### 031 · Disable builds Rage without damage
 
@@ -588,11 +586,11 @@ The turn checked the defender’s survival before applying effects to the attack
 
 The Rage handler ran before Disable’s accuracy check despite the move having inflicted no damage.
 
-[core.asm L5537](../engine/battle/core.asm#L5537)
+[core.asm L5543](../engine/battle/core.asm#L5543)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | [Yes][M] | No | No | No |
 
 ### 032 · Ball-specific capture bias
 
@@ -606,9 +604,9 @@ The Rage handler ran before Disable’s accuracy check despite the move having i
 
 The rejection loop depended on draws from a correlated generator.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B04] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B04] | No | No | No | No | No |
 
 ### 033 · Link animations disagree
 
@@ -622,17 +620,17 @@ The rejection loop depended on draws from a correlated generator.
 
 The reported condition depends on separate preferences remaining active. Yellow clears the local disable bit.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B52] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B52] | No | No | No | No | No |
 
 ## Pikachu and the adventure
 
-### 034 · Options cursor moves on entry
+### 034 · Options change on entry
 
-**Protected** · [CWE-665] · [Y22], [P23]
+**Protected** · [CWE-665] · [Y22], [P23], [SY034]
 
-**Before** Holding a direction while opening Options can change a setting immediately.
+**Before** Pressing Left or Right as the Options menu opens can change every setting at once.
 
 **After** The menu begins with no pending directional press.
 
@@ -640,15 +638,17 @@ The reported condition depends on separate preferences remaining active. Yellow 
 
 The initializer reused input from the previous screen.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Yes][P23] | [Yes][Y22] | No | No | No | No | No | No | No |
+[options.asm L13](../engine/menus/options.asm#L13)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P23] | [Yes][Y22] | No | No | No | No | No | No | No | [Yes][SY034] |
 
 ### 035 · Oak’s first battle reads beyond the party
 
-**Protected** · [CWE-125] · [Y37], [P38], [T6], [D19]
+**Protected** · [CWE-125] · [Y37], [P38], [T6], [D19], [SY035]
 
-**Before** Before the player owns a Pokémon the opponent comparison can depend on unrelated memory, changing the transition.
+**Before** When Oak catches Pikachu, the player has an empty party. Data from the rival’s name can affect which battle transition plays.
 
 **After** The scan stops at the party count and uses a fallback for an empty or fainted team.
 
@@ -656,13 +656,15 @@ The initializer reused input from the previous screen.
 
 The loop assumed a living lead existed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Yes][P38] | [Yes][Y37] | No | [Yes][T6] | No | No | No | No | [Yes][D19] |
+[battle_transitions.asm L102](../engine/battle/battle_transitions.asm#L102)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P38] | [Yes][Y37] | No | [Yes][T6] | No | No | No | No | [Yes][D19] | [Yes][SY035] |
 
 ### 036 · Pikachu walks off the command queue
 
-**Protected** · [CWE-787], [CWE-125] · [Y55], [P56], [T76], [T92], [W27], [L], [D18]
+**Protected** · [CWE-787], [CWE-125] · [Y55], [P56], [T76], [T92], [W27], [L], [D18], [SY036]
 
 **Before** Leaving the follower behind can corrupt nearby state such as play time or friendship and destabilize the game.
 
@@ -672,9 +674,11 @@ The loop assumed a living lead existed.
 
 The writer kept advancing the last index even after the allocated commands ran out.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Yes][P56] | [Yes][Y55] | No | [Yes][T76] | [Yes][W27] | No | No | [Yes][L] | [Yes][D18] |
+[pikachu_follow.asm L1175](../engine/pikachu/pikachu_follow.asm#L1175)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P56] | [Yes][Y55] | No | [Yes][T76] | [Yes][W27] | No | No | [Yes][L] | [Yes][D18] | [Yes][SY036] |
 
 ### 037 · Pikachu presses Victory Road switches
 
@@ -688,9 +692,9 @@ The writer kept advancing the last index even after the allocated commands ran o
 
 A sprite occupancy check accepted a follower where a boulder was required.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T27] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T27] | No | No | No | No | No | No |
 
 ### 038 · Bulbasaur offered for an absent starter
 
@@ -704,9 +708,9 @@ A sprite occupancy check accepted a follower where a boulder was required.
 
 The score alone was used as proof that the eligible Pokémon was present.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T33] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T33] | No | No | No | No | No | No |
 
 ### 039 · Several Pikachu qualify as the starter
 
@@ -720,9 +724,9 @@ The score alone was used as proof that the eligible Pokémon was present.
 
 Original trainer information alone could identify more than one Pokémon.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T39] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T39] | No | No | No | No | No | No |
 
 ### 040 · Sleeping Pikachu left in Pewter
 
@@ -736,9 +740,9 @@ Original trainer information alone could identify more than one Pokémon.
 
 The event assumed the sleeping party member would remain available.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T51] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T51] | No | No | No | No | No | No |
 
 ### 041 · A dancing Pikachu freezes after a jump
 
@@ -752,9 +756,9 @@ The event assumed the sleeping party member would remain available.
 
 An equality check missed overshot frames.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T59] | [Yes][W50] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T59] | [Yes][W50] | No | No | No | No | No |
 
 ### 042 · First rival battle shows the wrong entry
 
@@ -768,9 +772,9 @@ An equality check missed overshot frames.
 
 The follower entrance ignored the laboratory context.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T68] | [Yes][B60] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T68] | [Yes][B60] | No | No | No | No | No |
 
 ### 043 · Link partners see different Pikachu entrances
 
@@ -784,9 +788,9 @@ The follower entrance ignored the laboratory context.
 
 Only the owner knows which Pokémon is the starter.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T72] | [Yes][B61] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T72] | [Yes][B61] | No | No | No | No | No |
 
 ### 044 · Link partners hear different Pikachu cries
 
@@ -800,9 +804,9 @@ Only the owner knows which Pokémon is the starter.
 
 The special entrance selected a local voice clip without corresponding remote state.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B48] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B48] | No | No | No | No | No |
 
 ### 045 · Pikachu lights up Rock Tunnel
 
@@ -816,9 +820,9 @@ The special entrance selected a local voice clip without corresponding remote st
 
 The effect restored a normal palette without checking darkness.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T109] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T109] | No | No | No | No | No | No |
 
 ### 046 · Orange portrait box in darkness
 
@@ -832,9 +836,9 @@ The effect restored a normal palette without checking darkness.
 
 The portrait loader assumed normal lighting.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T112] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T112] | No | No | No | No | No | No |
 
 ### 047 · Water graphics damage Pikachu’s image
 
@@ -848,13 +852,13 @@ The portrait loader assumed normal lighting.
 
 The report concerns conflicting video memory use in an earlier build.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T116] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T116] | No | No | No | No | No | No |
 
 ### 048 · Vaporeon misses a same-level move
 
-**Protected** · [CWE-670] · [T119]
+**Protected** · [CWE-670] · [T119], [SY048]
 
 **Before** Only the first of several moves learned at the same level is offered.
 
@@ -864,13 +868,13 @@ The report concerns conflicting video memory use in an earlier build.
 
 The scan stopped after one match.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T119] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T119] | No | No | No | No | No | [Yes][SY048] |
 
 ### 049 · Vermilion Gym’s second switch
 
-**Protected** · [CWE-129], [CWE-571] · [T1], [D24]
+**Protected** · [CWE-129], [CWE-571] · [T1], [D24], [SY049]
 
 **Before** A first switch along the edge can send the second switch to an unrelated location or leave it unreachable.
 
@@ -880,9 +884,9 @@ The scan stopped after one match.
 
 The chosen index went to the wrong register. A later attempted fix also reused a carry result incorrectly.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T1] | No | No | No | No | [Yes][D24] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T1] | No | No | No | No | [Yes][D24] | [Yes][SY049] |
 
 ### 050 · Predictable Red and Blue locks
 
@@ -896,9 +900,9 @@ The chosen index went to the wrong register. A later attempted fix also reused a
 
 The earlier mapping constrained the random choice before the second lock was placed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H29] | [Yes][T206] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H29] | [Yes][T206] | No | No | No | No | No | No |
 
 ### 051 · Safari timeout outside the park
 
@@ -912,13 +916,13 @@ The earlier mapping constrained the random choice before the second lock was pla
 
 Transient script state and the persisted visit flag could disagree.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H63] | [Yes][T124] | [Yes][W07] | No | No | No | [Yes][D25] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H63] | [Yes][T124] | [Yes][W07] | No | No | No | [Yes][D25] | No |
 
 ### 052 · Trainer Fly and unexpected encounters
 
-**Protected** · [CWE-841] · [T154], [H66], [B20], [F]
+**Protected** · [CWE-841] · [T154], [H66], [B20], [F], [SY052]
 
 **Before** Interrupting an approaching trainer can launch an unrelated battle when the map is revisited.
 
@@ -928,9 +932,9 @@ Transient script state and the persisted visit flag could disagree.
 
 The script kept a pending challenge across a map change and reused unrelated battle data.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H66] | [Yes][T154] | [Yes][B20] | [Yes][F] | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H66] | [Yes][T154] | [Yes][B20] | [Yes][F] | No | No | No | [Yes][SY052] |
 
 ### 053 · Safari admission blocks completion
 
@@ -944,9 +948,9 @@ The script kept a pending challenge across a map change and reused unrelated bat
 
 The old gate had no fallback for an essential area.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T176] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T176] | No | No | No | No | No | No |
 
 ### 054 · Man on the roof
 
@@ -960,9 +964,9 @@ The old gate had no fallback for an essential area.
 
 The dialog interrupted setup before both coordinates and facing were initialized.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H42] | [Yes][T186] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H42] | [Yes][T186] | No | No | No | No | No | No |
 
 ### 055 · Escape Rope in the Fan Club
 
@@ -976,9 +980,9 @@ The dialog interrupted setup before both coordinates and facing were initialized
 
 The earlier map was eligible for a dungeon exit.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T196] | [Yes][W17] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T196] | [Yes][W17] | No | No | No | No | No |
 
 ### 056 · Invisible computer and bench
 
@@ -992,9 +996,9 @@ The earlier map was eligible for a dungeon exit.
 
 Interaction entries remained after the visible furnishings changed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H34] | [Yes][T200] | [Yes][W19] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H34] | [Yes][T200] | [Yes][W19] | No | No | No | No | No |
 
 ### 057 · Poison escapes the Cable Club
 
@@ -1008,9 +1012,9 @@ Interaction entries remained after the visible furnishings changed.
 
 The poison step handler allowed a map transition during a link session.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T228] | [Yes][W02] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T228] | [Yes][W02] | No | No | No | No | No |
 
 ### 058 · Vending machine sells an unaffordable drink
 
@@ -1024,9 +1028,9 @@ The poison step handler allowed a map transition during a link session.
 
 The affordability check used a different price from the selected product.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T235] | [Yes][W14] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T235] | [Yes][W14] | No | No | No | No | No |
 
 ### 059 · Gym statues behave as water
 
@@ -1040,9 +1044,9 @@ The affordability check used a different price from the selected product.
 
 A tile ID was interpreted as water without sufficient tileset context.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H67] | [Yes][T239] | [Yes][W22] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H67] | [Yes][T239] | [Yes][W22] | No | No | No | No | No |
 
 ### 060 · New Game inherits Cycling Road
 
@@ -1056,9 +1060,9 @@ A tile ID was interpreted as water without sufficient tileset context.
 
 Persistent status bits survived the transition to a new game.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H61] | [Yes][T248] | [Yes][W06] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H61] | [Yes][T248] | [Yes][W06] | No | No | No | No | No |
 
 ### 061 · Lift Key lands out of reach
 
@@ -1072,9 +1076,9 @@ Persistent status bits survived the transition to a new game.
 
 The original drop did not account for the parties’ relative positions.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H88] | [Yes][T251] | [Yes][W44] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H88] | [Yes][T251] | [Yes][W44] | No | No | No | No | No |
 
 ### 062 · Silph Scope drops under the player
 
@@ -1088,9 +1092,9 @@ The original drop did not account for the parties’ relative positions.
 
 The script used a fixed drop square independent of the approach.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T251] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T251] | No | No | No | No | No | No |
 
 ### 063 · Silph elevator misses a door tile
 
@@ -1104,9 +1108,9 @@ The script used a fixed drop square independent of the approach.
 
 The interior warp list omitted part of the entrance.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H89] | [Yes][T258] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H89] | [Yes][T258] | No | No | No | No | No | No |
 
 ### 064 · Surf moves in the wrong direction after loading
 
@@ -1120,9 +1124,9 @@ The interior warp list omitted part of the entrance.
 
 The check and the movement read different direction fields.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T267] | [Yes][W13] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T267] | [Yes][W13] | No | No | No | No | No |
 
 ### 065 · Mansion Burglar seals an exit
 
@@ -1136,9 +1140,9 @@ The check and the movement read different direction fields.
 
 A roaming or approach path intersected the only usable passage.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T272] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T272] | No | No | No | No | No | No |
 
 ### 066 · Cerulean officer blocks progress with a full bag
 
@@ -1152,9 +1156,9 @@ A roaming or approach path intersected the only usable passage.
 
 Progress depended on a successful inventory insertion.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T272] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T272] | No | No | No | No | No | No |
 
 ### 067 · Walking indefinitely with a fainted party
 
@@ -1168,9 +1172,9 @@ Progress depended on a successful inventory insertion.
 
 The older check ran only during periodic poison damage.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H51] | [Yes][T279] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H51] | [Yes][T279] | No | No | No | No | No | No |
 
 ### 068 · Lorelei’s Dewgong cannot finish the battle
 
@@ -1184,13 +1188,13 @@ The older check ran only during periodic poison damage.
 
 Move scoring repeatedly preferred an action that could not advance the battle.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T294] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T294] | No | No | No | No | No | No |
 
 ### 069 · A species substitutes for an evolution stone
 
-**Base** · [T308], [H46], [B38]
+**Base** · [T308], [H46], [B38], [SY069]
 
 **Before** Finishing a battle with certain species can trigger an item evolution.
 
@@ -1200,9 +1204,9 @@ Move scoring repeatedly preferred an action that could not advance the battle.
 
 An identifier from the battle was interpreted as an item ID.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H46] | [Yes][T308] | [Yes][B38] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H46] | [Yes][T308] | [Yes][B38] | No | No | No | No | [Yes][SY069] |
 
 ### 070 · Unrelated items trigger evolution
 
@@ -1216,15 +1220,15 @@ An identifier from the battle was interpreted as an item ID.
 
 A shared item field was consulted outside its intended action.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H45] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H45] | No | No | No | No | No | No | No |
 
 ## Battle mechanics and presentation
 
 ### 071 · Perfect accuracy still misses
 
-**Protected** · [CWE-193] · [T287], [H1], [B02], [M]
+**Protected** · [CWE-193] · [T287], [H1], [B02], [M], [SY071]
 
 **Before** A roll of 255 can defeat a move whose final accuracy is at the maximum.
 
@@ -1234,13 +1238,13 @@ A shared item field was consulted outside its intended action.
 
 A strict comparison lost the highest of 256 possible outcomes.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H1] | [Yes][T287] | [Yes][B02] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H1] | [Yes][T287] | [Yes][B02] | No | [Yes][M] | No | No | [Yes][SY071] |
 
 ### 072 · Capped critical rate still fails
 
-**Protected** · [CWE-193] · [T287], [H2], [M], [D55]
+**Protected** · [CWE-193] · [T287], [H2], [M], [D55], [SY072]
 
 **Before** Even a capped critical threshold can miss its critical hit.
 
@@ -1250,13 +1254,13 @@ A strict comparison lost the highest of 256 possible outcomes.
 
 The top roll was excluded from the success range.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H2] | [Yes][T287] | No | No | [Yes][M] | No | [Yes][D55] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H2] | [Yes][T287] | No | No | [Yes][M] | No | [Yes][D55] | [Yes][SY072] |
 
 ### 073 · Focus Energy and Dire Hit backfire
 
-**Protected** · [CWE-682] · [T343], [H3], [B06], [M], [D55]
+**Protected** · [CWE-682] · [T343], [H3], [B06], [M], [D55], [SY073]
 
 **Before** Both boosts can reduce critical hits instead of increasing them.
 
@@ -1266,13 +1270,13 @@ The top roll was excluded from the success range.
 
 The boosted calculation shifted the threshold in the wrong direction.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H3] | [Yes][T343] | [Yes][B06] | No | [Yes][M] | No | [Yes][D55] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H3] | [Yes][T343] | [Yes][B06] | No | [Yes][M] | No | [Yes][D55] | [Yes][SY073] |
 
 ### 074 · Ghost attacks fail against Psychic
 
-**Protected** · [CWE-682] · [T319], [M]
+**Protected** · [CWE-682] · [T319], [M], [SY074]
 
 **Before** The matchup contradicts the intended Ghost advantage.
 
@@ -1282,9 +1286,9 @@ The boosted calculation shifted the threshold in the wrong direction.
 
 The matchup table assigned immunity to the defending type.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T319] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T319] | No | No | [Yes][M] | No | No | [Yes][SY074] |
 
 ### 075 · Pokédex reveals an unidentified ghost
 
@@ -1298,13 +1302,13 @@ The matchup table assigned immunity to the defending type.
 
 Registration ran before the identity was meant to be known.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H20] | [Yes][T324] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H20] | [Yes][T324] | No | No | No | No | No | No |
 
 ### 076 · Party screen reveals a ghost
 
-**Protected** · [CWE-203] · [T324], [H21], [B50]
+**Protected** · [CWE-203] · [T324], [H21], [B50], [SY076]
 
 **Before** Returning from party stats can expose the hidden opponent.
 
@@ -1314,13 +1318,13 @@ Registration ran before the identity was meant to be known.
 
 The menu return used the underlying species rather than the encounter’s display state.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H21] | [Yes][T324] | [Yes][B50] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H21] | [Yes][T324] | [Yes][B50] | No | No | No | No | [Yes][SY076] |
 
 ### 077 · Poké Doll clears the Tower encounter
 
-**Protected** · [CWE-841] · [T324], [H47], [B11]
+**Protected** · [CWE-841] · [T324], [H47], [B11], [SY077]
 
 **Before** Escaping the story fight can count as defeating Marowak.
 
@@ -1330,9 +1334,9 @@ The menu return used the underlying species rather than the encounter’s displa
 
 The progression script accepted the escape result as a win.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H47] | [Yes][T324] | [Yes][B11] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H47] | [Yes][T324] | [Yes][B11] | No | No | No | No | [Yes][SY077] |
 
 ### 078 · Psywave splits a link battle
 
@@ -1346,9 +1350,9 @@ The progression script accepted the escape result as a win.
 
 One side accepted a roll the other side rejected.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H12] | [Yes][T334] | [Yes][B23] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H12] | [Yes][T334] | [Yes][B23] | No | [Yes][M] | No | No | No |
 
 ### 079 · Low-level Psywave hangs
 
@@ -1362,13 +1366,13 @@ One side accepted a roll the other side rejected.
 
 The random range contained no accepted nonzero result.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T334] | [Yes][B24] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T334] | [Yes][B24] | No | No | No | No | No |
 
 ### 080 · Interrupted Fly or Dig leaves immunity
 
-**Protected** · [CWE-459] · [T337], [H13], [B17], [M]
+**Protected** · [CWE-459] · [T337], [H13], [B17], [M], [SY080]
 
 **Before** A fully paralyzed combatant can remain unreachable after its attack stops.
 
@@ -1378,13 +1382,13 @@ The random range contained no accepted nonzero result.
 
 The interrupted branch skipped part of the move cleanup.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H13] | [Yes][T337] | [Yes][B17] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H13] | [Yes][T337] | [Yes][B17] | No | [Yes][M] | No | No | [Yes][SY080] |
 
 ### 081 · Recovery fails at 255 or 511 missing HP
 
-**Protected** · [CWE-697] · [T340], [H14], [B13], [B27], [M], [D23]
+**Protected** · [CWE-697] · [T340], [H14], [B13], [B27], [M], [D23], [SY081]
 
 **Before** Recover, Softboiled or Rest can fail despite a large HP deficit.
 
@@ -1394,13 +1398,13 @@ The interrupted branch skipped part of the move cleanup.
 
 The comparison confused certain low-byte differences with equality.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H14] | [Yes][T340] | [Yes][B13] | No | [Yes][M] | No | [Yes][D23] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H14] | [Yes][T340] | [Yes][B13] | No | [Yes][M] | No | [Yes][D23] | [Yes][SY081] |
 
 ### 082 · Freeze during Hyper Beam locks turns
 
-**Protected** · [CWE-459] · [T350], [H16], [B14]
+**Protected** · [CWE-459] · [T350], [H16], [B14], [SY082]
 
 **Before** After freezing and thawing the user can remain unable to select an action.
 
@@ -1410,9 +1414,9 @@ The comparison confused certain low-byte differences with equality.
 
 Recharge survived interruption while its normal completion path was lost.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H16] | [Yes][T350] | [Yes][B14] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H16] | [Yes][T350] | [Yes][B14] | No | No | No | No | [Yes][SY082] |
 
 ### 083 · Sleep bypasses checks during recharge
 
@@ -1426,9 +1430,9 @@ Recharge survived interruption while its normal completion path was lost.
 
 The recharge shortcut jumped directly to setting the sleep timer.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T350] | [Yes][B15] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T350] | [Yes][B15] | No | [Yes][M] | No | No | No |
 
 ### 084 · Skipped Hyper Beam recharge
 
@@ -1442,13 +1446,13 @@ The recharge shortcut jumped directly to setting the sleep timer.
 
 Several exits skipped or reset the recharge state.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T350] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T350] | No | No | [Yes][M] | No | No | No |
 
 ### 085 · Mirror Move trapping desynchronization
 
-**Protected** · [CWE-670] · [T358], [B22], [M]
+**Protected** · [CWE-670] · [T358], [B22], [M], [SY085]
 
 **Before** After a trapped switch the two games can execute different moves.
 
@@ -1458,9 +1462,9 @@ Several exits skipped or reset the recharge state.
 
 One side retained the copied move while the other retained the selecting move.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T358] | [Yes][B22] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T358] | [Yes][B22] | No | [Yes][M] | No | No | [Yes][SY085] |
 
 ### 086 · Transform move rearrangement leaks into party data
 
@@ -1474,13 +1478,13 @@ One side retained the copied move while the other retained the selecting move.
 
 Temporary battle slots were treated as permanent move slots.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H26] | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H26] | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 087 · Every transformed capture becomes Ditto
 
-**Protected** · [CWE-684] · [T361], [H19], [B34], [S]
+**Protected** · [CWE-684] · [T361], [H19], [B34], [S], [SY087]
 
 **Before** Catching a transformed wild Pokémon can change its original species to Ditto.
 
@@ -1490,9 +1494,9 @@ Temporary battle slots were treated as permanent move slots.
 
 The capture path treated the transformed flag as proof of species.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H19] | [Yes][T361] | [Yes][B34] | [Yes][S] | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H19] | [Yes][T361] | [Yes][B34] | [Yes][S] | No | No | No | [Yes][SY087] |
 
 ### 088 · Learning erases Transform
 
@@ -1506,9 +1510,9 @@ The capture path treated the transformed flag as proof of species.
 
 The learner copied the party moves back over temporary battle data.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 089 · Transform refunds PP to the wrong slot
 
@@ -1522,9 +1526,9 @@ The learner copied the party moves back over temporary battle data.
 
 A temporary move index was reused in permanent storage.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 090 · Transform redraw uses Ditto colors
 
@@ -1538,9 +1542,9 @@ A temporary move index was reused in permanent storage.
 
 The drawing code assumed the user was Ditto.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 091 · Transformed criticals use original stats
 
@@ -1554,9 +1558,9 @@ The drawing code assumed the user was Ditto.
 
 The critical path bypassed the transformed stat source.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 092 · Repeated Transform changes permanent DVs
 
@@ -1570,9 +1574,9 @@ The critical path bypassed the transformed stat source.
 
 A second copy replaced the backup of the opponent’s original values.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No | No |
 
 ### 093 · Endless Transform battle
 
@@ -1586,9 +1590,9 @@ A second copy replaced the backup of the opponent’s original values.
 
 Each transformation reset PP without checking either transformation flag.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T500] | [Yes][B34] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T500] | [Yes][B34] | No | [Yes][M] | No | No | No |
 
 ### 094 · Struggle cannot finish a Ghost battle
 
@@ -1602,13 +1606,13 @@ Each transformation reset PP without checking either transformation flag.
 
 The last-resort attack inherited Normal immunity.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T500] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T500] | No | No | [Yes][M] | No | No | No |
 
 ### 095 · PP Up bits hide exhaustion
 
-**Base** · [H10]
+**Base** · [H10], [SY095]
 
 **Before** A move with zero PP but remaining boost bits can delay Struggle.
 
@@ -1618,13 +1622,13 @@ The last-resort attack inherited Normal immunity.
 
 Testing the entire packed byte mistakes metadata for remaining PP.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H10] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H10] | No | No | No | No | No | No | [Yes][SY095] |
 
 ### 096 · Substitute faints its user
 
-**Protected** · [CWE-193] · [H4], [T373], [M], [D27]
+**Protected** · [CWE-193] · [H4], [T373], [M], [D27], [SY096]
 
 **Before** Paying exactly the remaining HP can reduce the user to zero.
 
@@ -1634,13 +1638,13 @@ Testing the entire packed byte mistakes metadata for remaining PP.
 
 The affordability check accepted equality.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H4] | [Yes][T373] | No | No | [Yes][M] | No | [Yes][D27] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H4] | [Yes][T373] | No | No | [Yes][M] | No | [Yes][D27] | [Yes][SY096] |
 
 ### 097 · Draining through a substitute
 
-**Protected** · [CWE-1025] · [T373], [H6], [B30], [D28]
+**Protected** · [CWE-1025] · [T373], [H6], [B30], [D28], [SY097]
 
 **Before** Drain attacks can hit a decoy and give inconsistent healing.
 
@@ -1650,13 +1654,13 @@ The affordability check accepted equality.
 
 The substitute check overwrote the move effect being compared.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H6] | [Yes][T373] | [Yes][B30] | No | No | No | [Yes][D28] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H6] | [Yes][T373] | [Yes][B30] | No | No | No | [Yes][D28] | [Yes][SY097] |
 
 ### 098 · Confusion hurts the opposite substitute
 
-**Protected** · [CWE-670] · [T373], [B31], [M]
+**Protected** · [CWE-670] · [T373], [B31], [M], [SY098]
 
 **Before** Self-damage can hit a decoy on the wrong side or disappear.
 
@@ -1666,9 +1670,9 @@ The substitute check overwrote the move effect being compared.
 
 The damage routine entered the normal opponent-targeting path.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | [Yes][B31] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | [Yes][B31] | No | [Yes][M] | No | No | [Yes][SY098] |
 
 ### 099 · Status moves pass through a substitute
 
@@ -1682,9 +1686,9 @@ The damage routine entered the normal opponent-targeting path.
 
 Individual effect handlers omitted the protection check.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No | No |
 
 ### 100 · Explosion survives a broken decoy
 
@@ -1698,9 +1702,9 @@ Individual effect handlers omitted the protection check.
 
 Breaking the decoy returned before self-KO.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | [Yes][B58] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | [Yes][B58] | No | [Yes][M] | No | No | No |
 
 ### 101 · Recoil disappears on a decoy break
 
@@ -1714,9 +1718,9 @@ Breaking the decoy returned before self-KO.
 
 The early break path skipped recoil processing.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No | No |
 
 ### 102 · Hyper Beam skips recovery on a decoy
 
@@ -1730,9 +1734,9 @@ The early break path skipped recoil processing.
 
 The break handler skipped the recharge effect.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No | No |
 
 ### 103 · Pay Day loses its payout
 
@@ -1746,9 +1750,9 @@ The break handler skipped the recharge effect.
 
 Coin processing was bypassed with the target’s other effects.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No | No |
 
 ### 104 · Secondary confusion disappears on a break
 
@@ -1762,9 +1766,9 @@ Coin processing was bypassed with the target’s other effects.
 
 Protection was treated as still active after the break.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No | No |
 
 ### 105 · Multi-hit sequence stops at a decoy
 
@@ -1778,13 +1782,13 @@ Protection was treated as still active after the break.
 
 The break path terminated the entire move.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No | No |
 
 ### 106 · Leech Seed amplifies Toxic
 
-**Protected** · [CWE-682] · [T389], [B33], [M]
+**Protected** · [CWE-682] · [T389], [B33], [M], [SY106]
 
 **Before** The two effects can accelerate each other’s damage.
 
@@ -1794,9 +1798,9 @@ The break path terminated the entire move.
 
 Both effects advanced the same counter.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No | [Yes][SY106] |
 
 ### 107 · Toxic survives a cure
 
@@ -1810,9 +1814,9 @@ Both effects advanced the same counter.
 
 The visible condition was reset separately from its escalation state.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No | No |
 
 ### 108 · Blaine wastes healing items
 
@@ -1826,13 +1830,13 @@ The visible condition was reset separately from its escalation state.
 
 The earlier comparison used an incorrect injury threshold.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H18] | [Yes][T394] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H18] | [Yes][T394] | No | No | No | No | No | No |
 
 ### 109 · Cooltrainer switches too often
 
-**Protected** · [CWE-670] · [T399], [H17]
+**Protected** · [CWE-670] · [T399], [H17], [SY109]
 
 **Before** A failed switch roll can still produce a switch.
 
@@ -1842,13 +1846,13 @@ The earlier comparison used an incorrect injury threshold.
 
 Execution fell through into the switch handler.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H17] | [Yes][T399] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H17] | [Yes][T399] | No | No | No | No | No | [Yes][SY109] |
 
 ### 110 · Counter reuses old damage
 
-**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M]
+**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M], [SY110]
 
 **Before** Counter can return damage from another turn or respond to a changed menu cursor.
 
@@ -1858,9 +1862,9 @@ Execution fell through into the switch handler.
 
 The engine consulted shared damage and selected moves after the relevant hit had passed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | [Yes][Y66] | [Yes][H8] | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | [Yes][Y66] | [Yes][H8] | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No | [Yes][SY110] |
 
 ### 111 · Counter overcounts decoy damage
 
@@ -1874,9 +1878,9 @@ The engine consulted shared damage and selected moves after the relevant hit had
 
 The move recorded potential damage instead of actual HP loss.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No | No |
 
 ### 112 · Metronome’s Counter always fails
 
@@ -1890,9 +1894,9 @@ The move recorded potential damage instead of actual HP loss.
 
 The old check relied on how the move was selected.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T402] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | No | No | No | No | No | No |
 
 ### 113 · Counter announces a meaningless critical
 
@@ -1906,13 +1910,13 @@ The old check relied on how the move was selected.
 
 A fixed-damage move passed through the ordinary critical test.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T402] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | No | No | No | No | No | No |
 
 ### 114 · Incorrect dual-type effectiveness message
 
-**Protected** · [CWE-682] · [T410], [H5], [B49]
+**Protected** · [CWE-682] · [T410], [H5], [B49], [SY114]
 
 **Before** A neutral combination can display a weakness or resistance message.
 
@@ -1922,13 +1926,13 @@ A fixed-damage move passed through the ordinary critical test.
 
 The last type comparison replaced the first result.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H5] | [Yes][T410] | [Yes][B49] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H5] | [Yes][T410] | [Yes][B49] | No | No | No | No | [Yes][SY114] |
 
 ### 115 · Bide inherits damage after a faint
 
-**Protected** · [CWE-459] · [T413], [H9]
+**Protected** · [CWE-459] · [T413], [H9], [SY115]
 
 **Before** A replacement can inherit part of its predecessor’s stored damage.
 
@@ -1938,9 +1942,9 @@ The last type comparison replaced the first result.
 
 A two-byte accumulator was only partly cleared.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H9] | [Yes][T413] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H9] | [Yes][T413] | No | No | No | No | No | [Yes][SY115] |
 
 ### 116 · Bide hits hidden targets
 
@@ -1954,13 +1958,13 @@ A two-byte accumulator was only partly cleared.
 
 The guaranteed-hit path skipped the separate visibility check.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T413] | [Yes][B03] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T413] | [Yes][B03] | No | [Yes][M] | No | No | No |
 
 ### 117 · Victory music plays on a blackout
 
-**Protected** · [CWE-696] · [T418], [H77], [B46]
+**Protected** · [CWE-696] · [T418], [H77], [B46], [SY117]
 
 **Before** A double knockout can trigger the victory theme even when the player loses the whole team.
 
@@ -1970,13 +1974,13 @@ The guaranteed-hit path skipped the separate visibility check.
 
 The music cue was played before determining the result.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H77] | [Yes][T418] | [Yes][B46] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H77] | [Yes][T418] | [Yes][B46] | No | No | No | No | [Yes][SY117] |
 
 ### 118 · Jump Kick always costs one HP on a miss
 
-**Protected** · [CWE-682] · [T421], [B18], [M]
+**Protected** · [CWE-682] · [T421], [B18], [M], [SY118]
 
 **Before** Crash damage can be only one HP regardless of attack strength.
 
@@ -1986,9 +1990,9 @@ The music cue was played before determining the result.
 
 Failure discarded the damage needed to calculate the penalty.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T421] | [Yes][B18] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T421] | [Yes][B18] | No | [Yes][M] | No | No | [Yes][SY118] |
 
 ### 119 · Reflect or Light Screen wraps defense
 
@@ -2002,9 +2006,9 @@ Failure discarded the damage needed to calculate the penalty.
 
 The doubled stat was narrowed before enforcing a maximum.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D21] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D21] | No |
 
 ### 120 · Opposing Reflect changes confusion damage
 
@@ -2018,9 +2022,9 @@ The doubled stat was narrowed before enforcing a maximum.
 
 The self-hit reused an opponent defense adjustment.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D32] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D32] | No |
 
 ### 121 · Damage calculation freezes
 
@@ -2034,9 +2038,9 @@ The self-hit reused an opponent defense adjustment.
 
 Dividing a defense from one to three by four rounded it to zero.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T429] | [Yes][B08] | No | No | No | [Yes][D22] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T429] | [Yes][B08] | No | No | No | [Yes][D22] | No |
 
 ### 122 · Exp. All divides the reward twice
 
@@ -2050,13 +2054,13 @@ Dividing a defense from one to three by four rounded it to zero.
 
 The second pass reused values already divided on the first.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H23] | [Yes][T438] | [Yes][B09] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H23] | [Yes][T438] | [Yes][B09] | No | No | No | No | No |
 
 ### 123 · Badge boosts stack repeatedly
 
-**Protected** · [CWE-682] · [T441], [B28]
+**Protected** · [CWE-682] · [T441], [B28], [SY123]
 
 **Before** Changing a stat can multiply unrelated badge bonuses again.
 
@@ -2066,13 +2070,13 @@ The second pass reused values already divided on the first.
 
 The recalculation started from an already boosted value.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T441] | [Yes][B28] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | [Yes][B28] | No | No | No | No | [Yes][SY123] |
 
 ### 124 · Stat changes erase or repeat status penalties
 
-**Protected** · [CWE-682] · [T441], [B28], [M]
+**Protected** · [CWE-682] · [T441], [B28], [M], [SY124]
 
 **Before** Burn or paralysis can disappear from a stat calculation or compound after another change.
 
@@ -2082,13 +2086,13 @@ The recalculation started from an already boosted value.
 
 The updater mixed modified and base stats across unrelated stages.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T441] | [Yes][B28] | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | [Yes][B28] | No | [Yes][M] | No | No | [Yes][SY124] |
 
 ### 125 · Cures erase stage changes
 
-**Protected** · [CWE-459] · [T441], [H24]
+**Protected** · [CWE-459] · [T441], [H24], [SY125]
 
 **Before** Healing a status can erase boosts or leave a penalty behind.
 
@@ -2098,9 +2102,9 @@ The updater mixed modified and base stats across unrelated stages.
 
 The cure path restored raw stats without reconstructing battle modifiers.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H24] | [Yes][T441] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H24] | [Yes][T441] | No | No | No | No | No | [Yes][SY125] |
 
 ### 126 · Stat cap and stage diverge
 
@@ -2114,9 +2118,9 @@ The cure path restored raw stats without reconstructing battle modifiers.
 
 The code updated the stage first and inconsistently undid the change.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No | No |
 
 ### 127 · A stat drop raises a capped stat
 
@@ -2130,13 +2134,13 @@ The code updated the stage first and inconsistently undid the change.
 
 The old cap applied in the increasing direction only.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No | No |
 
 ### 128 · Multiple levels skip moves
 
-**Protected** · [CWE-193] · [T461], [B19]
+**Protected** · [CWE-193] · [T461], [B19], [SY128]
 
 **Before** A large experience award can bypass an intermediate move.
 
@@ -2146,9 +2150,9 @@ The old cap applied in the increasing direction only.
 
 Only the final level was checked.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T461] | [Yes][B19] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T461] | [Yes][B19] | No | No | No | No | [Yes][SY128] |
 
 ### 129 · Mimic displays impossible PP
 
@@ -2162,9 +2166,9 @@ Only the final level was checked.
 
 The display used the copied move ID to find a limit that belonged to the original slot.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T464] | [Yes][B53] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T464] | [Yes][B53] | No | No | No | No | No |
 
 ### 130 · Learning cancels Mimic
 
@@ -2178,9 +2182,9 @@ The display used the copied move ID to find a limit that belonged to the origina
 
 The level-up code replaced the entire active moveset.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B21] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B21] | No | No | No | No | No |
 
 ### 131 · Binding spends PP below zero
 
@@ -2194,13 +2198,13 @@ The level-up code replaced the entire active moveset.
 
 An unchecked decrement borrowed through a packed byte.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T469] | [Yes][B29] | No | [Yes][M] | No | [Yes][D20] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T469] | [Yes][B29] | No | [Yes][M] | No | [Yes][D20] | No |
 
 ### 132 · Mid-turn thaw desynchronizes peers
 
-**Protected** · [CWE-665] · [T472], [B07], [M], [D32]
+**Protected** · [CWE-665] · [T472], [B07], [M], [D32], [SY132]
 
 **Before** A thawed Pokémon can execute a stale command on one console.
 
@@ -2210,9 +2214,9 @@ An unchecked decrement borrowed through a packed byte.
 
 The frozen side retained an old move index when it could not select a move.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T472] | [Yes][B07] | No | [Yes][M] | No | [Yes][D32] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T472] | [Yes][B07] | No | [Yes][M] | No | [Yes][D32] | [Yes][SY132] |
 
 ### 133 · Minimized substitute redraw
 
@@ -2226,9 +2230,9 @@ The frozen side retained an old move index when it could not select a move.
 
 The older redraw path did not preserve the distinction between the two display states.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H71] | [Yes][T479] | [Yes][B56] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H71] | [Yes][T479] | [Yes][B56] | No | No | No | No | No |
 
 ### 134 · Dungeon gets the wrong transition
 
@@ -2242,9 +2246,9 @@ The older redraw path did not preserve the distinction between the two display s
 
 The scan assumed the ranges were sorted and stopped early.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H53] | [Yes][T484] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H53] | [Yes][T484] | No | No | No | No | No | No |
 
 ### 135 · Repeated attacks lose accuracy each turn
 
@@ -2258,15 +2262,15 @@ The scan assumed the ranges were sorted and stopped early.
 
 The modified chance overwrote the base value used on the next turn.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | [Yes][T505] | No | No | [Yes][M] | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T505] | No | No | [Yes][M] | No | No | No |
 
 ## Menus, map events and audiovisual effects
 
 ### 136 · Max Ether and Max Elixir at full PP
 
-**Protected** · [CWE-697] · [H7]
+**Protected** · [CWE-697] · [H7], [SY136]
 
 **Before** A fully restored move with PP Ups can appear to need another refill.
 
@@ -2278,13 +2282,13 @@ The comparison included the two bits that encode PP Ups.
 
 [item_effects.asm L2453](../engine/items/item_effects.asm#L2453)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H7] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H7] | No | No | No | No | No | No | [Yes][SY136] |
 
 ### 137 · Psychic wave leaves the screen shifted
 
-**Protected** · [CWE-665], [CWE-459] · [H11]
+**Protected** · [CWE-665], [CWE-459] · [H11], [SY137]
 
 **Before** The top of the wave can be misaligned and scrolling can outlast the animation.
 
@@ -2294,9 +2298,9 @@ The comparison included the two bits that encode PP Ups.
 
 Scroll initialization missed the first scanlines and cleanup omitted the final reset.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H11] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H11] | No | No | No | No | No | No | [Yes][SY137] |
 
 ### 138 · Recall praise after healing
 
@@ -2310,9 +2314,9 @@ Scroll initialization missed the first scanlines and cleanup omitted the final r
 
 Unsigned subtraction treated a gain as a large loss.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H15] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H15] | No | No | No | No | No | No | No |
 
 ### 139 · Wrong move replacement sound
 
@@ -2326,13 +2330,13 @@ Unsigned subtraction treated a gain as a large loss.
 
 The original sound call assumed the needed audio bank was already active.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H22] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H22] | No | No | No | No | No | No | No |
 
 ### 140 · Trainer healing leaves an obsolete HUD
 
-**Protected** · [CWE-684] · [H25]
+**Protected** · [CWE-684] · [H25], [SY140]
 
 **Before** An opponent can recover HP or lose a status while its display still shows the old condition.
 
@@ -2342,13 +2346,13 @@ The original sound call assumed the needed audio bank was already active.
 
 The item changed the record without redrawing the affected fields.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H25] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H25] | No | No | No | No | No | No | [Yes][SY140] |
 
 ### 141 · Cinnabar shore inherits encounters
 
-**Base** · [H27], [W23], [B42], [B43]
+**Base** · [H27], [W23], [B42], [B43], [SY141]
 
 **Before** Coastal water can produce Pokémon from another area, including Safari encounters or data left by the catching tutorial.
 
@@ -2358,9 +2362,9 @@ The item changed the record without redrawing the affected fields.
 
 An inconsistent tile test allowed a shore encounter to use stale land encounter data.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H27] | No | [Yes][W23] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H27] | No | [Yes][W23] | No | No | No | No | [Yes][SY141] |
 
 ### 142 · Decorative forest grass
 
@@ -2374,9 +2378,9 @@ An inconsistent tile test allowed a shore encounter to use stale land encounter 
 
 The earlier sampling point could select the decorative part of a grass block.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H28] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H28] | No | No | No | No | No | No | No |
 
 ### 143 · Adding to a full item stack
 
@@ -2390,9 +2394,9 @@ The earlier sampling point could select the decorative part of a grass block.
 
 The earlier search could continue past the end when a matching stack was full.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H30] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H30] | No | No | No | No | No | No | No |
 
 ### 144 · Instant text after the Bike Shop
 
@@ -2406,13 +2410,13 @@ The earlier search could continue past the end when a matching stack was full.
 
 A temporary text-speed override survived a menu exit.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H31] | No | [Yes][G25] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H31] | No | [Yes][G25] | No | No | No | No | No |
 
 ### 145 · Sign on the Route 16 boundary
 
-**Protected** · [CWE-684] · [H32]
+**Protected** · [CWE-684] · [H32], [SY145]
 
 **Before** Reading the sign from Route 17 can display unrelated text.
 
@@ -2422,13 +2426,13 @@ A temporary text-speed override survived a menu exit.
 
 The neighboring map had a sign event without the corresponding text pointer.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H32] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H32] | No | No | No | No | No | No | [Yes][SY145] |
 
 ### 146 · Jump lands on a person
 
-**Protected** · [CWE-754], [CWE-362] · [H35], [W35]
+**Protected** · [CWE-754], [CWE-362] · [H35], [W35], [SY146]
 
 **Before** A ledge jump can put the player on the same square as an NPC.
 
@@ -2440,13 +2444,13 @@ Scripted jumps skipped ordinary collision checks and left time for another sprit
 
 [ledges.asm L42](../engine/overworld/ledges.asm#L42) · [movement.asm L184](../engine/overworld/movement.asm#L184)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H35] | No | [Yes][W35] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H35] | No | [Yes][W35] | No | No | No | No | [Yes][SY146] |
 
 ### 147 · Bicycle music after a fall
 
-**Protected** · [CWE-459] · [H36], [W29]
+**Protected** · [CWE-459] · [H36], [W29], [SY147]
 
 **Before** Walking after a fall can sound like riding the bicycle.
 
@@ -2456,9 +2460,9 @@ Scripted jumps skipped ordinary collision checks and left time for another sprit
 
 The falling path could clear the riding state before updating the soundtrack.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H36] | No | [Yes][W29] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H36] | No | [Yes][W29] | No | No | No | No | [Yes][SY147] |
 
 ### 148 · Escape Rope faces the wrong way
 
@@ -2472,13 +2476,13 @@ The falling path could clear the riding state before updating the soundtrack.
 
 The caller omitted the direction table address in HL.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H37] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H37] | No | No | No | No | No | No | No |
 
 ### 149 · Itemfinder misses coordinate zero
 
-**Latent** · [CWE-193] · [H38]
+**Latent** · [CWE-193] · [H38], [SY149]
 
 **Before** A hidden item on the top or left boundary would fall outside the search.
 
@@ -2488,13 +2492,13 @@ The caller omitted the direction table address in HL.
 
 The lower limit clips a valid zero coordinate.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H38] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H38] | No | No | No | No | No | No | [Yes][SY149] |
 
 ### 150 · Asymmetric NPC roaming
 
-**Latent** · CWE pending verification · [H39]
+**Latent** · CWE pending verification · [H39], [SY150]
 
 **Before** A walker can have a different range on opposite sides of its origin.
 
@@ -2504,9 +2508,9 @@ The lower limit clips a valid zero coordinate.
 
 The positive and negative displacement tests use different limits.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H39] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H39] | No | No | No | No | No | No | [Yes][SY150] |
 
 ### 151 · NPC vanishes on the screen edge
 
@@ -2520,13 +2524,13 @@ The positive and negative displacement tests use different limits.
 
 An inclusive screen edge was treated as the first invisible position.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H40] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H40] | No | No | No | No | No | No | No |
 
 ### 152 · NPC pauses for 256 ticks
 
-**Protected** · [CWE-191] · [H41]
+**Protected** · [CWE-191] · [H41], [SY152]
 
 **Before** A walker with no delay left can wait a full timer cycle.
 
@@ -2538,9 +2542,9 @@ Decrementing zero wrapped the timer to 255.
 
 [movement.asm L352](../engine/overworld/movement.asm#L352)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H41] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H41] | No | No | No | No | No | No | [Yes][SY152] |
 
 ### 153 · Wrong side of the binoculars
 
@@ -2556,13 +2560,13 @@ The text routine interpreted a remote address in the local ROM bank.
 
 [Route12Gate2F.asm L72](../scripts/Route12Gate2F.asm#L72)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H43] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H43] | No | No | No | No | No | No | No |
 
 ### 154 · Trainer result strings alias
 
-**Protected** · [CWE-688] · [H44]
+**Protected** · [CWE-688] · [H44], [SY154]
 
 **Before** A battle can use the same line for two different outcomes.
 
@@ -2574,9 +2578,9 @@ The second text lookup overwrote the register holding the first result.
 
 [trainers.asm L109](../home/trainers.asm#L109)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H44] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H44] | No | No | No | No | No | No | [Yes][SY154] |
 
 ### 155 · Oversized sprites damage the Hall of Fame
 
@@ -2590,13 +2594,13 @@ The second text lookup overwrote the register holding the first result.
 
 The decoder trusted image dimensions without checking its SRAM allocation.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H48] | No | [Yes][G02] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H48] | No | [Yes][G02] | No | No | No | No | No |
 
 ### 156 · Strength smoke changes another sprite
 
-**Protected** · [CWE-193] · [H50]
+**Protected** · [CWE-193] · [H50], [SY156]
 
 **Before** Moving a boulder can change a neighboring sprite’s appearance.
 
@@ -2606,13 +2610,13 @@ The decoder trusted image dimensions without checking its SRAM allocation.
 
 A backward step reached the preceding sprite’s attributes.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H50] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H50] | No | No | No | No | No | No | [Yes][SY156] |
 
 ### 157 · Surf through a blocking sprite
 
-**Base** · [H52]
+**Base** · [H52], [SY157]
 
 **Before** A water move can overlap a person or object.
 
@@ -2622,13 +2626,13 @@ A backward step reached the preceding sprite’s attributes.
 
 The water path could ignore an occupied destination.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H52] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H52] | No | No | No | No | No | No | [Yes][SY157] |
 
 ### 158 · Slot graphics read past their end
 
-**Protected** · [CWE-126] · [H54]
+**Protected** · [CWE-126] · [H54], [SY158]
 
 **Before** Opening the slots can copy unrelated graphics data.
 
@@ -2638,13 +2642,13 @@ The water path could ignore an occupied destination.
 
 The transfer count exceeded the available tile data.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H54] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H54] | No | No | No | No | No | No | [Yes][SY158] |
 
 ### 159 · Lucky machine misses the first seven
 
-**Protected** · [CWE-570] · [T243], [H55]
+**Protected** · [CWE-570] · [T243], [H55], [SY159]
 
 **Before** The first reel ignores a seven during its special stop check.
 
@@ -2654,13 +2658,13 @@ The transfer count exceeded the available tile data.
 
 The branch tested carry where only an equality test could succeed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H55] | [Yes][T243] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H55] | [Yes][T243] | No | No | No | No | No | [Yes][SY159] |
 
 ### 160 · Lucky machine stops on the wrong pair
 
-**Protected** · [CWE-670], [CWE-697] · [T243], [H56]
+**Protected** · [CWE-670], [CWE-697] · [T243], [H56], [SY160]
 
 **Before** The second reel can miss the bonus pair or accept an ordinary match.
 
@@ -2670,13 +2674,13 @@ The branch tested carry where only an equality test could succeed.
 
 The stop path failed to require both a match and a qualifying symbol.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H56] | [Yes][T243] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H56] | [Yes][T243] | No | No | No | No | No | [Yes][SY160] |
 
 ### 161 · Forty hidden coins pay twenty
 
-**Protected** · [CWE-670] · [H57], [W05]
+**Protected** · [CWE-670] · [H57], [W05], [SY161]
 
 **Before** The bag gains half the announced number of coins.
 
@@ -2688,13 +2692,13 @@ The 40-coin event took the 20-coin award path.
 
 [hidden_items.asm L85](../engine/events/hidden_items.asm#L85)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H57] | No | [Yes][W05] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H57] | No | [Yes][W05] | No | No | No | No | [Yes][SY161] |
 
 ### 162 · Intro star count
 
-**Protected** · [CWE-682] · [H58]
+**Protected** · [CWE-682] · [H58], [SY162]
 
 **Before** The opening animation counts stars that are outside the display.
 
@@ -2704,13 +2708,13 @@ The 40-coin event took the 20-coin award path.
 
 The loop included two off-screen entries in the active count.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H58] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H58] | No | No | No | No | No | No | [Yes][SY162] |
 
 ### 163 · Healing monitor copies an extra tile
 
-**Protected** · [CWE-126] · [H59]
+**Protected** · [CWE-126] · [H59], [SY163]
 
 **Before** The healing display can pick up data past the monitor graphic.
 
@@ -2720,13 +2724,13 @@ The loop included two off-screen entries in the active count.
 
 The transfer requested three tiles from a two-tile source.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H59] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H59] | No | No | No | No | No | No | [Yes][SY163] |
 
 ### 164 · TM and HM names change on selection
 
-**Protected** · [CWE-665], [CWE-843] · [H60]
+**Protected** · [CWE-665], [CWE-843] · [H60], [SY164]
 
 **Before** A machine can display the right name in a list and the wrong name when selected.
 
@@ -2738,9 +2742,9 @@ Selection reused a stale list type and the lookup interpreted IDs from other lis
 
 [list_menu.asm L149](../home/list_menu.asm#L149) · [names2.asm L43](../home/names2.asm#L43)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H60] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H60] | No | No | No | No | No | No | [Yes][SY164] |
 
 ### 165 · Naming screen ED graphic
 
@@ -2754,13 +2758,13 @@ Selection reused a stale list type and the lookup interpreted IDs from other lis
 
 The original copy could access video memory during a restricted display phase.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H62] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H62] | No | No | No | No | No | No | No |
 
 ### 166 · NPC movement pointer carry
 
-**Latent** · [CWE-190] · [H64]
+**Latent** · [CWE-190] · [H64], [SY166]
 
 **Before** A different memory layout could send a sprite update to the wrong page.
 
@@ -2770,9 +2774,9 @@ The original copy could access video memory during a restricted display phase.
 
 Only the low byte of the address is updated.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H64] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H64] | No | No | No | No | No | No | [Yes][SY166] |
 
 ### 167 · Misaligned collision pair scan
 
@@ -2786,9 +2790,9 @@ Only the low byte of the address is updated.
 
 A failed first comparison left the scanner on the second byte of the same pair.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H65] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H65] | No | No | No | No | No | No | No |
 
 ### 168 · Oak walks into a wall
 
@@ -2802,13 +2806,13 @@ A failed first comparison left the scanner on the second byte of the same pair.
 
 The script checks movement completion without confirming the warp. A missed warp in Yellow remains unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H68] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H68] | No | No | No | No | No | No | No |
 
 ### 169 · Faint and trainer sprites tear
 
-**Protected** · [CWE-662] · [H69]
+**Protected** · [CWE-662] · [H69], [SY169]
 
 **Before** A sprite can appear split while moving off screen.
 
@@ -2818,13 +2822,13 @@ The script checks movement completion without confirming the warp. A missed warp
 
 The display transfer could observe a partially updated picture.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H69] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H69] | No | No | No | No | No | No | [Yes][SY169] |
 
 ### 170 · Final slide tile disappears
 
-**Protected** · [CWE-193] · [H70]
+**Protected** · [CWE-193] · [H70], [SY170]
 
 **Before** Part of the opponent vanishes early during the slide.
 
@@ -2834,9 +2838,9 @@ The display transfer could observe a partially updated picture.
 
 The boundary comparison excluded tile $30.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H70] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H70] | No | No | No | No | No | No | [Yes][SY170] |
 
 ### 171 · Incomplete sprites during VBlank
 
@@ -2850,9 +2854,9 @@ The boundary comparison excluded tile $30.
 
 The earlier transfer did not distinguish a complete frame from one under construction.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H72] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H72] | No | No | No | No | No | No | No |
 
 ### 172 · Trainer Card transition on a replacement LCD
 
@@ -2866,9 +2870,9 @@ The earlier transfer did not distinguish a complete frame from one under constru
 
 A display delay has been suggested. The timing requirement has not been established.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H73] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H73] | No | No | No | No | No | No | No |
 
 ### 173 · Opponent Double-Edge points the wrong way
 
@@ -2882,9 +2886,9 @@ A display delay has been suggested. The timing requirement has not been establis
 
 The transformation applied only part of the required reflection.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H74] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H74] | No | No | No | No | No | No | No |
 
 ### 174 · Sprite 15 turns after dialogue
 
@@ -2898,13 +2902,13 @@ The transformation applied only part of the required reflection.
 
 The earlier facing update touched an unrelated sprite slot.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H75] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H75] | No | No | No | No | No | No | No |
 
 ### 175 · Pewter guide exits from the wrong square
 
-**Protected** · [CWE-682] · [H76]
+**Protected** · [CWE-682] · [H76], [SY175]
 
 **Before** The guide appears offset during his departure.
 
@@ -2916,13 +2920,13 @@ The initial horizontal coordinate did not match the scripted positions.
 
 [PewterCity.asm L135](../scripts/PewterCity.asm#L135)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H76] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H76] | No | No | No | No | No | No | [Yes][SY175] |
 
 ### 176 · Oak’s Lab music timing
 
-**Unverified** · CWE pending verification · [H78]
+**Unverified** · CWE pending verification · [H78], [SY176]
 
 **Before** Music can reportedly start incorrectly during the lab sequence.
 
@@ -2932,13 +2936,13 @@ The initial horizontal coordinate did not match the scripted positions.
 
 The flag clear immediately precedes playback. An interrupt-related cause remains unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H78] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H78] | No | No | No | No | No | No | [Yes][SY176] |
 
 ### 177 · Hidden item jingle during a fade
 
-**Unverified** · CWE pending verification · [H79]
+**Unverified** · CWE pending verification · [H79], [SY177]
 
 **Before** A pickup sound may be lost during a music transition.
 
@@ -2948,9 +2952,9 @@ The flag clear immediately precedes playback. An interrupt-related cause remains
 
 The sound call lacks a fade check. Reachable overlap has not been demonstrated.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H79] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H79] | No | No | No | No | No | No | [Yes][SY177] |
 
 ### 178 · Upward pitch slide jumps
 
@@ -2964,13 +2968,13 @@ The sound call lacks a fade check. Reachable overlap has not been demonstrated.
 
 The calculation discarded a borrow before subtracting the high bytes.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H80] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H80] | No | No | No | No | No | No | No |
 
 ### 179 · Articuno and museum cries
 
-**Unverified** · CWE pending verification · [H81], [W30]
+**Unverified** · CWE pending verification · [H81], [W30], [SY179]
 
 **Before** A binocular or museum popup reportedly omits or interrupts a cry.
 
@@ -2980,9 +2984,9 @@ The calculation discarded a borrow before subtracting the high bytes.
 
 The cry precedes one popup and the shared display does not explicitly play a fossil cry. The cause is unresolved.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H81] | No | [Yes][W30] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H81] | No | [Yes][W30] | No | No | No | No | [Yes][SY179] |
 
 ### 180 · Incorrect cry in Oak’s introduction
 
@@ -2996,13 +3000,13 @@ The cry precedes one popup and the shared display does not explicitly play a fos
 
 The earlier script paired a sprite with another species’ sound.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H82] | No | [Yes][G20] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H82] | No | [Yes][G20] | No | No | No | No | No |
 
 ### 181 · Oak’s overlapping instructions
 
-**Base** · [H83], [W45]
+**Base** · [H83], [W45], [SY181]
 
 **Before** Part of the Poké Ball tutorial can overwrite text already on screen.
 
@@ -3012,9 +3016,9 @@ The earlier script paired a sprite with another species’ sound.
 
 The original text did not advance before printing the next instruction.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H83] | No | [Yes][W45] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H83] | No | [Yes][W45] | No | No | No | No | [Yes][SY181] |
 
 ### 182 · Misleading trade evolution text
 
@@ -3028,9 +3032,9 @@ The original text did not advance before printing the next instruction.
 
 The wording assumed the traded Pokémon would evolve.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H84] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H84] | No | No | No | No | No | No | No |
 
 ### 183 · Route 8 chemistry abbreviation
 
@@ -3044,13 +3048,13 @@ The wording assumed the traded Pokémon would evolve.
 
 The concern is editorial. No control-flow or data error was identified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H85] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H85] | No | No | No | No | No | No | No |
 
 ### 184 · No lucky machine
 
-**Protected** · [CWE-129] · [T243], [H86]
+**Protected** · [CWE-129] · [T243], [H86], [SY184]
 
 **Before** Entering the Game Corner can award the bonus to an unusable seat.
 
@@ -3060,9 +3064,9 @@ The concern is editorial. No control-flow or data error was identified.
 
 The roll and the one-based machine identifiers used different ranges.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H86] | [Yes][T243] | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H86] | [Yes][T243] | No | No | No | No | No | [Yes][SY184] |
 
 ### 185 · Route 8 guard faces the wrong way
 
@@ -3076,9 +3080,9 @@ The roll and the one-based machine identifiers used different ranges.
 
 The scene selected an inconsistent facing direction.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H87] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H87] | No | No | No | No | No | No | No |
 
 ### 186 · Trapped in Mr. Fuji’s house
 
@@ -3092,13 +3096,13 @@ The scene selected an inconsistent facing direction.
 
 The special entry path omitted the flag set by normal arrival.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H90] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H90] | No | No | No | No | No | No | No |
 
 ### 187 · Tower rival reads extra coordinates
 
-**Protected** · [CWE-125] · [H91]
+**Protected** · [CWE-125] · [H91], [SY187]
 
 **Before** The second-floor rival script can interpret following instructions as player positions.
 
@@ -3110,13 +3114,13 @@ The coordinate list lacked its required $FF terminator.
 
 [PokemonTower2F.asm L62](../scripts/PokemonTower2F.asm#L62)
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H91] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H91] | No | No | No | No | No | No | [Yes][SY187] |
 
 ### 188 · Mt. Moon battles stay disabled
 
-**Base** · [H92]
+**Base** · [H92], [SY188]
 
 **Before** Leaving during the fossil sequence can suppress later encounters.
 
@@ -3126,13 +3130,13 @@ The coordinate list lacked its required $FF terminator.
 
 An interrupted event could bypass its usual cleanup.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H92] | No | No | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H92] | No | No | No | No | No | No | [Yes][SY188] |
 
 ### 189 · Holding A keeps the save dialog open
 
-**Choice** · [H94], [G21]
+**Choice** · [H94], [G21], [SY189]
 
 **Before** The confirmation remains visible until the button is released.
 
@@ -3142,9 +3146,9 @@ An interrupted event could bypass its usual cleanup.
 
 The dialog waits for button release by design. No defect was established.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | [Yes][H94] | No | [Yes][G21] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H94] | No | [Yes][G21] | No | No | No | No | [Yes][SY189] |
 
 ## Data integrity and exceptional states
 
@@ -3160,9 +3164,9 @@ The dialog waits for button release by design. No defect was established.
 
 Removal trusted the requested quantity and could subtract past zero.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G04] | No | No | No | [Yes][D43] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G04] | No | No | No | [Yes][D43] | No |
 
 ### 191 · List cursor leaves the inventory
 
@@ -3176,9 +3180,9 @@ Removal trusted the requested quantity and could subtract past zero.
 
 A cursor position or sentinel alone was treated as proof of a valid entry.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D43] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D43] | No |
 
 ### 192 · Party list and stored Pokémon disagree
 
@@ -3192,9 +3196,9 @@ A cursor position or sentinel alone was treated as proof of a valid entry.
 
 Checking only the outer count missed contradictions between the two representations.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G06] | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G06] | No | No | No | [Yes][D44] | No |
 
 ### 193 · Name runs into the next field
 
@@ -3208,9 +3212,9 @@ Checking only the outer count missed contradictions between the two representati
 
 Readers relied on a terminator that had never been verified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] | No |
 
 ### 194 · Damaged PC box becomes trusted
 
@@ -3224,9 +3228,9 @@ Readers relied on a terminator that had never been verified.
 
 The update trusted data outside the write and recomputed more checksums than it owned.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] | No |
 
 ### 195 · Rejected save looks successful
 
@@ -3240,9 +3244,9 @@ The update trusted data outside the write and recomputed more checksums than it 
 
 The success message did not depend on the save result.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] | No |
 
 ### 196 · Reordered save bytes escape detection
 
@@ -3256,9 +3260,9 @@ The success message did not depend on the save result.
 
 A plain sum ignores byte positions.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D44] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] | No |
 
 ### 197 · Missing item action
 
@@ -3272,9 +3276,9 @@ A plain sum ignores byte positions.
 
 The code assumed every menu value identified a callable item effect.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D45] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] | No |
 
 ### 198 · Invalid move disrupts the menu
 
@@ -3288,9 +3292,9 @@ The code assumed every menu value identified a callable item effect.
 
 Name and effect lookups trusted the move byte independently.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B32] | No | No | No | [Yes][D45] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B32] | No | No | No | [Yes][D45] | No |
 
 ### 199 · Invalid map script or movement
 
@@ -3304,9 +3308,9 @@ Name and effect lookups trusted the move byte independently.
 
 Saved addresses and indices were accepted without checking the current table.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D45] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] | No |
 
 ### 200 · Dialogue runs an unintended command
 
@@ -3320,9 +3324,9 @@ Saved addresses and indices were accepted without checking the current table.
 
 The interpreter trusted both the command number and the origin of the text.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D45] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] | No |
 
 ### 201 · Cable transfer escapes its buffer
 
@@ -3336,9 +3340,9 @@ The interpreter trusted both the command number and the origin of the text.
 
 The transfer assumed a correctly framed message and in-range offsets.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D46] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D46] | No |
 
 ### 202 · Empty link selection
 
@@ -3352,9 +3356,9 @@ The transfer assumed a correctly framed message and in-range offsets.
 
 The selection was used before checking it against the received party count.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | No | No | No | No | [Yes][D46] |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D46] | No |
 
 ### 203 · Encounter changes a bag quantity
 
@@ -3368,9 +3372,9 @@ The selection was used before checking it against the received party count.
 
 The report suggests an out-of-range species flag. An independent path in this build remains unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G03] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G03] | No | No | No | No | No |
 
 ### 204 · Unexpected Rhydon
 
@@ -3384,9 +3388,9 @@ The report suggests an out-of-range species flag. An independent path in this bu
 
 The report describes fallback behavior for an unknown species. No ordinary encounter has been established.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G09] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G09] | No | No | No | No | No |
 
 ### 205 · Time Capsule eligibility mismatch
 
@@ -3400,9 +3404,9 @@ The report describes fallback behavior for an unknown species. No ordinary encou
 
 The local party checks do not establish what the other game accepts.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G17] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G17] | No | No | No | No | No |
 
 ### 206 · Trade evolution introduces a later move
 
@@ -3416,9 +3420,9 @@ The local party checks do not establish what the other game accepts.
 
 The report depends on when the peer checks moves relative to evolution.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G18] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G18] | No | No | No | No | No |
 
 ### 207 · Route 6 enters the wrong event
 
@@ -3432,9 +3436,9 @@ The report depends on when the peer checks moves relative to evolution.
 
 An inherited trainer script is a candidate. The exact event transition is unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W01] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W01] | No | No | No | No | No |
 
 ### 208 · Walking through solid tiles
 
@@ -3448,9 +3452,9 @@ An inherited trainer script is a candidate. The exact event transition is unconf
 
 The source groups multiple entry states. No single missing check explains every case.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W15] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W15] | No | No | No | No | No |
 
 ### 209 · Shop inventory changes after a malformed name
 
@@ -3464,9 +3468,9 @@ The source groups multiple entry states. No single missing check explains every 
 
 A text overrun is suspected. The specific shop path has not been reproduced.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W16] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W16] | No | No | No | No | No |
 
 ### 210 · NPCs copy the player’s image
 
@@ -3480,9 +3484,9 @@ A text overrun is suspected. The specific shop path has not been reproduced.
 
 The report depends on bypassing the gate wall. The exact sprite initialization error is unknown.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W31] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W31] | No | No | No | No | No |
 
 ### 211 · Saving on a cut tree
 
@@ -3496,9 +3500,9 @@ The report depends on bypassing the gate wall. The exact sprite initialization e
 
 Map reconstruction can restore vegetation independently of saved player coordinates. The reload case still needs a replay.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W32] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W32] | No | No | No | No | No |
 
 ### 212 · Zoo Chansey looks away
 
@@ -3512,9 +3516,9 @@ Map reconstruction can restore vegetation independently of saved player coordina
 
 The reported approach requires crossing a wall. No reachable dialogue fault was found.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W52] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W52] | No | No | No | No | No |
 
 ### 213 · Battle continues after a capture
 
@@ -3528,9 +3532,9 @@ The reported approach requires crossing a wall. No reachable dialogue fault was 
 
 The report depends on a reserved species value. The termination path remains unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B16] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B16] | No | No | No | No | No |
 
 ### 214 · Invalid trainer damages party data
 
@@ -3544,9 +3548,9 @@ The report depends on a reserved species value. The termination path remains unc
 
 The report starts outside the valid trainer set. Full coverage of abnormal initialization remains unverified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B36] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B36] | No | No | No | No | No |
 
 ### 215 · Battle sprites appear reversed
 
@@ -3560,9 +3564,9 @@ The report starts outside the valid trainer set. Full coverage of abnormal initi
 
 A persistent flip setting is a possible cause. No valid-species trigger was identified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B51] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B51] | No | No | No | No | No |
 
 ## Gameplay and presentation choices
 
@@ -3578,13 +3582,13 @@ A persistent flip setting is a possible cause. No valid-species trigger was iden
 
 The item writes its duration directly. No stacking rule is specified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W10] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W10] | No | No | No | No | No |
 
 ### 217 · Elevator moves on the same floor
 
-**Choice** · [W36]
+**Choice** · [W36], [SY217]
 
 **Before** Selecting the current floor still plays the ride sequence.
 
@@ -3594,9 +3598,9 @@ The item writes its duration directly. No stacking rule is specified.
 
 The menu shares a path for all destinations and the resulting floor is correct.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W36] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W36] | No | No | No | No | [Yes][SY217] |
 
 ### 218 · Stationary characters lack turning art
 
@@ -3610,9 +3614,9 @@ The menu shares a path for all destinations and the resulting floor is correct.
 
 Unused graphics alone establish no missing movement.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W41] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W41] | No | No | No | No | No |
 
 ### 219 · Marowak changes between attempts
 
@@ -3626,9 +3630,9 @@ Unused graphics alone establish no missing movement.
 
 The encounter shares the normal generation path. A fixed individual would require a new rule.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B12] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B12] | No | No | No | No | No |
 
 ### 220 · Low-health alarm interrupts sound
 
@@ -3642,9 +3646,9 @@ The encounter shares the normal generation path. A fixed individual would requir
 
 Competing sounds share a limited set of channels. No replacement priority was specified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B25] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B25] | No | No | No | No | No |
 
 ### 221 · Different switch sequences
 
@@ -3658,9 +3662,9 @@ Competing sounds share a limited set of channels. No replacement priority was sp
 
 The two presentation paths differ. A battle-state disagreement has not been demonstrated.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B57] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B57] | No | No | No | No | No |
 
 ## Reports specific to other versions
 
@@ -3676,9 +3680,9 @@ The two presentation paths differ. A battle-state disagreement has not been demo
 
 The report concerns a menu that assumes at least one entry.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G13] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G13] | No | No | No | No | No |
 
 ### 223 · Catch into a full box
 
@@ -3692,9 +3696,9 @@ The report concerns a menu that assumes at least one entry.
 
 The reported path lacks an effective capacity check.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G14] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G14] | No | No | No | No | No |
 
 ### 224 · Select carries between lists
 
@@ -3708,9 +3712,9 @@ The reported path lacks an effective capacity check.
 
 The earlier interface reused a pending position across contexts.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G15] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G15] | No | No | No | No | No |
 
 ### 225 · Transfer changes species 255
 
@@ -3724,9 +3728,9 @@ The earlier interface reused a pending position across contexts.
 
 The conversion belongs to an external service. Its implementation was not inspected.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G19] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G19] | No | No | No | No | No |
 
 ### 226 · Title screen shows through the player
 
@@ -3740,9 +3744,9 @@ The conversion belongs to an external service. Its implementation was not inspec
 
 The report concerns title art or layering in another release. The exact cause was not established.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G22] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G22] | No | No | No | No | No |
 
 ### 227 · Trade palette persists
 
@@ -3756,9 +3760,9 @@ The report concerns title art or layering in another release. The exact cause wa
 
 The earlier screen transition failed to restore the intended palette.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G24] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G24] | No | No | No | No | No |
 
 ### 228 · Jigglypuff has the wrong colors
 
@@ -3772,9 +3776,9 @@ The earlier screen transition failed to restore the intended palette.
 
 The reported palette choice belongs to Blue.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][G26] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G26] | No | No | No | No | No |
 
 ### 229 · Fishing produces Dragonite
 
@@ -3788,9 +3792,9 @@ The reported palette choice belongs to Blue.
 
 The incorrect selection is version-specific. The exact instruction was not verified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W18] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W18] | No | No | No | No | No |
 
 ### 230 · Pewter escort bypass
 
@@ -3804,9 +3808,9 @@ The incorrect selection is version-specific. The exact instruction was not verif
 
 The old event can be interrupted before movement finishes.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W20] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W20] | No | No | No | No | No |
 
 ### 231 · Two rivals on screen
 
@@ -3820,9 +3824,9 @@ The old event can be interrupted before movement finishes.
 
 The earlier scene fails to keep the two appearances mutually exclusive.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W21] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W21] | No | No | No | No | No |
 
 ### 232 · Unintended eastward jump
 
@@ -3836,9 +3840,9 @@ The earlier scene fails to keep the two appearances mutually exclusive.
 
 The report concerns a version-specific jump check. The precise cause is unverified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W24] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W24] | No | No | No | No | No |
 
 ### 233 · Silph elevator destinations exchange places
 
@@ -3852,9 +3856,9 @@ The report concerns a version-specific jump check. The precise cause is unverifi
 
 The earlier list permits a rearrangement operation on fixed data.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W25] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W25] | No | No | No | No | No |
 
 ### 234 · One hidden pickup removes several
 
@@ -3868,9 +3872,9 @@ The earlier list permits a rearrangement operation on fixed data.
 
 Collection state was shared between unrelated locations.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W26] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W26] | No | No | No | No | No |
 
 ### 235 · Starter sequence freezes
 
@@ -3884,9 +3888,9 @@ Collection state was shared between unrelated locations.
 
 Yellow uses a different starter script. The earlier stall was not traced here.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W43] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W43] | No | No | No | No | No |
 
 ### 236 · Pewter tips sign typo
 
@@ -3900,9 +3904,9 @@ Yellow uses a different starter script. The earlier stall was not traced here.
 
 The error is in the older text asset.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W46] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W46] | No | No | No | No | No |
 
 ### 237 · Overworld sprites appear at the wrong coordinates
 
@@ -3916,9 +3920,9 @@ The error is in the older text asset.
 
 The source describes an earlier placement issue. Its relationship to interrupted initialization remains unconfirmed.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W47] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W47] | No | No | No | No | No |
 
 ### 238 · Walking on a water square
 
@@ -3932,13 +3936,13 @@ The source describes an earlier placement issue. Its relationship to interrupted
 
 The report concerns terrain handling in other versions. The precise check was not verified.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][W48] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W48] | No | No | No | No | No |
 
 ### 239 · Swift performs an accuracy check
 
-**Other** · [B37]
+**Other** · [B37], [SY239]
 
 **Before** Swift can miss under certain conditions in Japanese releases.
 
@@ -3948,9 +3952,9 @@ The report concerns terrain handling in other versions. The precise check was no
 
 The older move path conditionally used normal accuracy logic.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B37] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B37] | No | No | No | No | [Yes][SY239] |
 
 ### 240 · Wrong side faints during binding
 
@@ -3964,9 +3968,9 @@ The older move path conditionally used normal accuracy logic.
 
 The reported sequence loses track of the affected side.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B39] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B39] | No | No | No | No | No |
 
 ### 241 · A fainted lead gains experience
 
@@ -3980,9 +3984,9 @@ The reported sequence loses track of the affected side.
 
 The old eligibility check admitted a fainted participant.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B40] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B40] | No | No | No | No | No |
 
 ### 242 · Saffron Gym battle anomalies
 
@@ -3996,9 +4000,9 @@ The old eligibility check admitted a fainted participant.
 
 The report groups older battle scripts. A shared root cause was not established.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B41] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B41] | No | No | No | No | No |
 
 ### 243 · Stadium seed and poison interaction
 
@@ -4012,9 +4016,9 @@ The report groups older battle scripts. A shared root cause was not established.
 
 The console battle implementation is separate. The handheld correction only applies to Yellow.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B44] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B44] | No | No | No | No | No |
 
 ### 244 · Stadium sleep and recharge
 
@@ -4028,9 +4032,9 @@ The console battle implementation is separate. The handheld correction only appl
 
 This is a console battle-state report. Its code was not inspected.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B45] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B45] | No | No | No | No | No |
 
 ### 245 · Status effect recolors the attacker
 
@@ -4044,9 +4048,9 @@ This is a console battle-state report. Its code was not inspected.
 
 The earlier animation applies a palette to the wrong combatant.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B55] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B55] | No | No | No | No | No |
 
 ### 246 · Whirlwind text leaves the box
 
@@ -4060,9 +4064,137 @@ The earlier animation applies a palette to the wrong combatant.
 
 The affected message layout is specific to the earlier Japanese releases.
 
-| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No | No | No | No | [Yes][B59] | No | No | No | No |
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B59] | No | No | No | No | No |
+
+## Map data, elevators and interactions
+
+### 247 · North–South Underground Path reads into the next map
+
+**Changed** · [CWE-126] · [SY247]
+
+**Before** The map loader reads four blocks from the East–West Underground Path as an extra row at the south end of the tunnel.
+
+**After** The loader reads exactly the 92 blocks in the North–South map.
+
+#### Developer mistake
+
+The map header declared 24 rows of four blocks. The [block file](../maps/UndergroundPathNorthSouth.blk) contains only 23 rows. [Yellow++](https://github.com/mirko93s/yellowplusplus/commit/16f8e15afa79e23cae938f9e33c7248546a63831) also records this mismatch.
+
+[map_constants.asm L199](../constants/map_constants.asm#L199)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY247] |
+
+### 248 · Continue forgets the elevator destination
+
+**Changed** · [CWE-665] · [SY248]
+
+**Before** If the player saves after a ride but before leaving the elevator, both exits lead back to the boarding floor after Continue.
+
+**After** Both doors lead to the selected floor after Continue in Celadon Department Store, the Rocket Hideout and Silph Co. Cancelling the menu leaves the destination unchanged.
+
+#### Developer mistake
+
+The menu updated both live exits but left the saved map and warp number pointing to the boarding floor. On load, the elevator script rebuilt both exits from that stale pair.
+
+[elevator.asm L40](../engine/events/elevator.asm#L40)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY248] |
+
+### 249 · Elevator shake overwrites the top visible row
+
+**Changed** · [CWE-193] · [SY249]
+
+**Before** Preparing the elevator shake can replace the top row of the screen with tiles from the row below.
+
+**After** The animation prepares two rows above the screen and two below, leaving the visible rows intact.
+
+#### Developer mistake
+
+The redraw routine copies two rows at a time. Starting one row above the viewport put the second copy inside it.
+
+[elevator.asm L2](../engine/overworld/elevator.asm#L2)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY249] |
+
+### 250 · Rocket Hideout door sound repeats
+
+**Changed** · [CWE-665] · [SY250]
+
+**Before** After the guard is defeated, the door on B1F plays its opening sound each time the player returns.
+
+**After** The sound plays when the door first opens. Later visits keep the door open and silent.
+
+#### Developer mistake
+
+The script checked the event flag a second time after playing the sound and never set it.
+
+[RocketHideoutB1F.asm L25](../scripts/RocketHideoutB1F.asm#L25)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY250] |
+
+### 251 · Mimic leaves old battle text under its prompt
+
+**Changed** · [CWE-459] · [SY251]
+
+**Before** The last line of the preceding battle message can remain visible under “Which technique?” when the player chooses a move to copy.
+
+**After** The menu clears the message area before drawing the prompt. The text box border stays intact.
+
+#### Developer mistake
+
+The one-line prompt overwrote only the first line of a two-line message. The menu reused the remaining tiles without clearing them.
+
+[core.asm L2741](../engine/battle/core.asm#L2741)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY251] |
+
+### 252 · Healing an empty party overruns party and sprite data
+
+**Changed** · [CWE-191] · [SY252]
+
+**Before** If the party count is zero, the healing machine and PP restoration loops can each run 256 times and write beyond their allocated data.
+
+**After** The nurse says goodbye without starting treatment. The animation and party healing routines also return immediately if another caller supplies an empty party.
+
+#### Developer mistake
+
+Both loops processed a member before decrementing an eight-bit counter. Starting at zero wrapped the counter to 255. [Yellow Legacy](https://github.com/cRz-Shadows/Pokemon_Yellow_Legacy/commit/479c3c7478da275fb4d9cf3bb5e2a41e8c47b817) and Static Yellow also check for an empty party at the nurse.
+
+[pokecenter.asm L2](../engine/events/pokecenter.asm#L2) · [heal_party.asm L3](../engine/events/heal_party.asm#L3) · [healing_machine.asm L2](../engine/overworld/healing_machine.asm#L2)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY252] |
+
+### 253 · Celadon shopper sends players to the wrong city
+
+**Changed** · [CWE-684] · [SY253]
+
+**Before** A shopper looking for a Poké Doll on the fourth floor of Celadon Department Store says Copycat lives in Cerulean City.
+
+**After** The shopper correctly names Saffron City.
+
+#### Developer mistake
+
+The dialogue hard-coded the wrong city for Copycat’s house.
+
+[CeladonMart4F.asm L4](../text/CeladonMart4F.asm#L4)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | No | [Yes][SY253] |
 
 [B01]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#0_damage_glitch
 [B02]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#1%2F256_miss_glitch
@@ -4264,10 +4396,89 @@ The affected message layout is specific to the earlier Japanese releases.
 [H94]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#multiple-dialogs-are-able-to-be-held-on-screen-with-the-A-button
 [L]: https://archives.glitchcity.info/forums/board-107/thread-7130/page-0.html
 [M]: https://www.smogon.com/resources/competitive/rb/rby_mechanics_guide
-[P23]: bugs_and_glitches.md#L23
-[P38]: bugs_and_glitches.md#L38
-[P56]: bugs_and_glitches.md#L56
+[P23]: https://github.com/TiKevin83/pokeyellow/blob/75d4704f5f656609b99c0dc4fdbce32bfec801f0/docs/bugs_and_glitches.md#L23
+[P38]: https://github.com/TiKevin83/pokeyellow/blob/75d4704f5f656609b99c0dc4fdbce32bfec801f0/docs/bugs_and_glitches.md#L38
+[P56]: https://github.com/TiKevin83/pokeyellow/blob/75d4704f5f656609b99c0dc4fdbce32bfec801f0/docs/bugs_and_glitches.md#L56
 [S]: https://forums.serebii.net/threads/missingno-and-glitches-talk-about-them-here.76413/page-109
+[SY011]: https://github.com/CreamElDudJafar/StaticYellow/commit/0dd0c357aebca680fe52ae8c1e4668990c19d05e
+[SY014]: https://github.com/CreamElDudJafar/StaticYellow/commit/e7c9ba3ce4179f4a24a86e833129f39f8fa86f6b
+[SY016]: https://github.com/CreamElDudJafar/StaticYellow/commit/54ad7d8b645ba288155a545c6e33aa2d4702377f
+[SY027]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L5621-L5622
+[SY034]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/docs/bugs_and_glitches.md#L22
+[SY035]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/docs/bugs_and_glitches.md#L37
+[SY036]: https://github.com/CreamElDudJafar/StaticYellow/commit/59088474a43f85dc4cf65a90f6ca92c1b104c4ee
+[SY048]: https://github.com/CreamElDudJafar/StaticYellow/commit/e9506702f380eaa083bcd23faecb45a39b79ae72
+[SY049]: https://github.com/CreamElDudJafar/StaticYellow/commit/eb5d140591429e7e66a9aa8ea36a8d0b21102deb
+[SY052]: https://github.com/CreamElDudJafar/StaticYellow/commit/678ed3ca2ab6a61c603ffec9eed97831b5d53868
+[SY069]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/pokemon/evos_moves.asm#L12
+[SY071]: https://github.com/CreamElDudJafar/StaticYellow/commit/99ec3a47560432166e86d9114c77088bcb6570c8
+[SY072]: https://github.com/CreamElDudJafar/StaticYellow/commit/f6db3bd022f70c5148f10b671c1ce632524a3b64
+[SY073]: https://github.com/CreamElDudJafar/StaticYellow/commit/8323a863fd924b6d25f164db413ec41d182f6b0e
+[SY074]: https://github.com/CreamElDudJafar/StaticYellow/commit/981cf3ed1808f4a86c220125cef1acf86499d5fb
+[SY076]: https://github.com/CreamElDudJafar/StaticYellow/commit/b9749c1ba46ed67783f0b5d072c915ada83f5e66
+[SY077]: https://github.com/CreamElDudJafar/StaticYellow/commit/fdf86ce0c0ecee6aa38a659f0b275c810163d443
+[SY080]: https://github.com/CreamElDudJafar/StaticYellow/commit/3e540c64456b0f5bfbd38f3602f9f0a64d143c4d
+[SY081]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/move_effects/heal.asm#L14-L16
+[SY082]: https://github.com/CreamElDudJafar/StaticYellow/commit/55667ae649d64c9468349c74e50a9ca8b66b1322
+[SY085]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L385
+[SY087]: https://github.com/CreamElDudJafar/StaticYellow/commit/f1af379234a23ea2ebc6af1b619bf9f5e3b3e708
+[SY095]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L3035
+[SY096]: https://github.com/CreamElDudJafar/StaticYellow/commit/6785533ebc0c12efb7c6e91f73d59ae223eb9587
+[SY097]: https://github.com/CreamElDudJafar/StaticYellow/commit/70f44fc7fb06d48b24d9574801f8bc4a0f0d1827
+[SY098]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L5264-L5269
+[SY106]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L598
+[SY109]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/trainer_ai.asm#L742-L745
+[SY110]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/docs/bugs_and_glitches.md#L58
+[SY114]: https://github.com/CreamElDudJafar/StaticYellow/commit/96f6afb9fbd765122f8a8f44e0d1b076f7cb5561
+[SY115]: https://github.com/CreamElDudJafar/StaticYellow/commit/9c17042f377eb2aad3445ce750e0ec02404ae47a
+[SY117]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L839-L840
+[SY118]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L4155-L4156
+[SY123]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/effects.asm#L539-L540
+[SY124]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/effects.asm#L733-L737
+[SY125]: https://github.com/CreamElDudJafar/StaticYellow/commit/28403b175273d77ad7c80c4b09d0fd6842fd5859
+[SY128]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/experience.asm#L195
+[SY132]: https://github.com/CreamElDudJafar/StaticYellow/commit/7216540e93e76275aea0cf0e3212d37ddefddaef
+[SY136]: https://github.com/CreamElDudJafar/StaticYellow/commit/c1ca0591dba1ae98132eee75ed75ffb351f85036
+[SY137]: https://github.com/CreamElDudJafar/StaticYellow/commit/005a7c0e6007b8443adc86de570b639b3e7476eb
+[SY140]: https://github.com/CreamElDudJafar/StaticYellow/commit/e6142990d2a1bc4094bf326ee5a74688e953a8ab
+[SY141]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L2232-L2237
+[SY145]: https://github.com/CreamElDudJafar/StaticYellow/commit/15d05f24a222f01adcfe886b6871176d22e258bb
+[SY146]: https://github.com/CreamElDudJafar/StaticYellow/commit/de20c5a745c6e87caca17118acc397ac9918904e
+[SY147]: https://github.com/CreamElDudJafar/StaticYellow/commit/808caaf2b20a470af34145fafaf024d6b9bc07f0
+[SY149]: https://github.com/CreamElDudJafar/StaticYellow/commit/56d4e77ca0626aeec4946fcc7d8d69dba2d545d0
+[SY150]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/overworld/movement.asm#L675-L680
+[SY152]: https://github.com/CreamElDudJafar/StaticYellow/commit/2a845291d6d8e6ba9e11acc3fa7158e9555537de
+[SY154]: https://github.com/CreamElDudJafar/StaticYellow/commit/00b27d58a1b306ebf6522354ee65002eef624b3a
+[SY156]: https://github.com/CreamElDudJafar/StaticYellow/commit/9f5abd85557dc6049a4a9dc021a9d563ce4e3ee6
+[SY157]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/home/overworld.asm#L1768-L1772
+[SY158]: https://github.com/CreamElDudJafar/StaticYellow/commit/087ed9ee1a30f90136c3a745f8e10e02e76e2ed2
+[SY159]: https://github.com/CreamElDudJafar/StaticYellow/commit/ff95af9bec81ca26f0e79472835ee539ef078f59
+[SY160]: https://github.com/CreamElDudJafar/StaticYellow/commit/71fe93a71c8ff12b0b78f4fd9e92ba416c209749
+[SY161]: https://github.com/CreamElDudJafar/StaticYellow/commit/cac3a72f8fbb357ece742a7c1ad760227916a8c2
+[SY162]: https://github.com/CreamElDudJafar/StaticYellow/commit/20dec32f9db32b01c3341b8a91ac55f7fcf9daf0
+[SY163]: https://github.com/CreamElDudJafar/StaticYellow/commit/86b2c4234ca5b923737b7965a902fc7671b870f4
+[SY164]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/home/names2.asm#L21-L29
+[SY166]: https://github.com/CreamElDudJafar/StaticYellow/commit/be6b0667a27a2c165cd826882d45051518964fe7
+[SY169]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L1358
+[SY170]: https://github.com/CreamElDudJafar/StaticYellow/commit/c1d3c9e6e789157eb79d8b5f174828c4474cbb61
+[SY175]: https://github.com/CreamElDudJafar/StaticYellow/commit/1b6aba0190f03518c1c5cd427da715ebc15128eb
+[SY176]: https://github.com/CreamElDudJafar/StaticYellow/commit/7b596db6a844f8d8b95820b55cf087573aa0b613
+[SY177]: https://github.com/CreamElDudJafar/StaticYellow/commit/f873dc0ee1d1bf7c46c3fa410c0a56668713991f
+[SY179]: https://github.com/CreamElDudJafar/StaticYellow/commit/8994e749ac6a26cf46f09719cf0285e7467b26ca
+[SY181]: https://github.com/CreamElDudJafar/StaticYellow/commit/e162ed46ed7aa3f60c0b039c9d61d968074a3aa8
+[SY184]: https://github.com/CreamElDudJafar/StaticYellow/commit/ca85358ff6b80527ec48ff0e6362de431e45f5de
+[SY187]: https://github.com/CreamElDudJafar/StaticYellow/commit/96cb476fd20da0b3deced15fa6915e9713a008f3
+[SY188]: https://github.com/CreamElDudJafar/StaticYellow/commit/3cc949f442ee2445e4cd13eb7451161475d370d3
+[SY189]: https://github.com/CreamElDudJafar/StaticYellow/commit/4a0240abc560f28fa4afbea27d5581c00380bcd6
+[SY217]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/events/elevator.asm#L37-L40
+[SY239]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/battle/core.asm#L5712
+[SY247]: https://github.com/CreamElDudJafar/StaticYellow/commit/ab998498f1ea5ee9f35abc4594b5fd54e11e35df
+[SY248]: https://github.com/CreamElDudJafar/StaticYellow/commit/c5960b84e876e1a4d1a1d17de4e4793139713b58
+[SY249]: https://github.com/CreamElDudJafar/StaticYellow/commit/ce2e891c495c8b3705b83d07ee53486fe871dacd
+[SY250]: https://github.com/CreamElDudJafar/StaticYellow/commit/028cfec4b8f38f2016c99adc1943766aed652a0c
+[SY251]: https://github.com/CreamElDudJafar/StaticYellow/commit/75c71cc438794e3cf6931192d24f494dd8b9094c
+[SY252]: https://github.com/CreamElDudJafar/StaticYellow/blob/eee46f5e2b7466ae3c9da447552879f074741a6e/engine/events/pokecenter.asm#L16-L18
+[SY253]: https://github.com/CreamElDudJafar/StaticYellow/commit/5c31bbdab47708ab92ba2ebeffe6094cd31dc972
 [T1]: tcrf-bugs.md#L1
 [T109]: tcrf-bugs.md#L109
 [T112]: tcrf-bugs.md#L112

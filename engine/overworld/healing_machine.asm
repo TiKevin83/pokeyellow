@@ -1,4 +1,10 @@
 AnimateHealingMachine:
+; CWE-191 An empty party would draw 256 balls past the sprite allocation.
+IF DEF(_BUGFIX)
+	ld a, [wPartyCount]
+	and a
+	ret z
+ENDC
 	ld de, PokeCenterFlashingMonitorAndHealBall
 	ld hl, vChars0 tile $7c
 ; CWE-126 Copying a third tile reads past the two healing machine tiles.

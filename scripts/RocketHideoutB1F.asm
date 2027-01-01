@@ -22,8 +22,12 @@ RocketHideoutB1FDoorCallbackScript:
 .play_sound_door_open
 	ld a, SFX_GO_INSIDE
 	call PlaySound
-	; BUG: should be SetEvent to avoid the SFX playing every time you enter the map
+; CWE-665 Remember that the door opened so re-entry stays silent.
+IF DEF(_BUGFIX)
+	SetEvent EVENT_ENTERED_ROCKET_HIDEOUT
+ELSE
 	CheckEventHL EVENT_ENTERED_ROCKET_HIDEOUT
+ENDC
 .door_open
 	ld a, $e ; Floor Block
 .set_door_block
