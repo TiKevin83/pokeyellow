@@ -1,4 +1,8 @@
 MACRO map_const
+; CWE-129 Map slots with zero dimensions cannot supply script pointers.
+IF DEF(_BUGFIX)
+	DEF _VALID_MAP_{d:const_value} EQU (\2 != 0 && \3 != 0)
+ENDC
 	const \1
 	DEF \1_WIDTH EQU \2
 	DEF \1_HEIGHT EQU \3

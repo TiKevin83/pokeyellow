@@ -4,6 +4,7 @@ DecrementPP:
 	cp STRUGGLE
 	ret z                ; if the pokemon is using "struggle", there's nothing to do
 	                     ; we don't decrement PP for "struggle"
+; CWE-129 Check the move slot before indexing either PP array.
 IF DEF(_BUGFIX)
 	ld a, [wPlayerMoveListIndex]
 	cp NUM_MOVES
@@ -36,6 +37,7 @@ ENDC
 
 	ld hl, wPartyMon1PP  ; PP of first move (in party)
 	ld a, [wPlayerMonNumber] ; which mon in party is active
+; CWE-129 Check the party slot before calculating its PP address.
 IF DEF(_BUGFIX)
 	cp PARTY_LENGTH
 	ret nc
@@ -48,6 +50,7 @@ ENDC
 	ld b, 0
 	add hl, bc           ; calculate the address in memory of the PP we need to decrement
 	                     ; based on the move chosen.
+; CWE-191 Decrementing zero PP would borrow from the PP Up bits.
 IF DEF(_BUGFIX)
 	ld a, [hl]
 	and PP_MASK

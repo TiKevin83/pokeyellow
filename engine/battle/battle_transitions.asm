@@ -99,6 +99,7 @@ GetBattleTransitionID_WildOrTrainer:
 	ret
 
 GetBattleTransitionID_CompareLevels:
+; CWE-125 Bound the search for a conscious party member.
 IF DEF(_BUGFIX)
 	; Scripted battles can have no party, or no conscious party member.
 	; Reject corrupt counts and bound the scan to the actual party.
@@ -115,6 +116,7 @@ ENDC
 	ld a, [hli]
 	or [hl]
 	jr nz, .notFainted
+; CWE-125 Stop before reading HP past the last party member.
 IF DEF(_BUGFIX)
 	dec b
 	jr z, .allFainted
@@ -123,6 +125,7 @@ ENDC
 	add hl, de
 	jr .faintedLoop
 .notFainted
+; CWE-125 Restore the transition flags after the bounded scan succeeds.
 IF DEF(_BUGFIX)
 	pop bc
 ENDC
@@ -138,6 +141,7 @@ ENDC
 	ld a, 1
 	ld [wBattleTransitionSpiralDirection], a
 	ret
+; CWE-125 Restore the same flags when the scan exhausts the party.
 IF DEF(_BUGFIX)
 .allFainted
 	pop bc
@@ -174,6 +178,10 @@ GetBattleTransitionID_IsDungeonMap:
 	ld a, e
 	cp d
 	jr nc, .match
+; CWE-697 A later range may contain a lower map ID.
+IF DEF(_BUGFIX)
+	jr .loop2
+ENDC
 .noMatch2
 	res BIT_DUNGEON_BATTLE_TRANSITION, c
 	ret

@@ -1,3 +1,4 @@
+; CWE-561 Omit unreferenced text to free ROM space for Trainer Fly handling.
 IF !DEF(_BUGFIX)
 PokemonText:: ; unreferenced
 	text_far _PokemonText
@@ -7,6 +8,11 @@ ENDC
 ; this function is used to display sign messages, sprite dialog, etc.
 ; INPUT: [hSpriteIndex] = sprite ID or [hTextID] = text ID
 DisplayTextID::
+; CWE-129 Check the map before either bank switch in the dialogue path.
+IF DEF(_BUGFIX)
+	farcall ValidateCurrentMap
+	ret c
+ENDC
 	ASSERT hSpriteIndex == hTextID ; these are at the same memory location
 	ldh a, [hLoadedROMBank]
 	push af
@@ -14,16 +20,27 @@ DisplayTextID::
 	ld hl, wTextPredefFlag
 	bit BIT_TEXT_PREDEF, [hl]
 	res BIT_TEXT_PREDEF, [hl]
+; CWE-822 Use the fixed predef table regardless of the saved pointer.
+IF DEF(_BUGFIX)
+	ld hl, TextPredefs - 1
+ENDC
 	jr nz, .skipSwitchToMapBank
 	ld a, [wCurMap]
 	call SwitchToMapRomBank
+; CWE-822 Resolve map dialogue through the ROM header and known alternates.
+IF DEF(_BUGFIX)
+	farcall ResolveMapTextTable
+ENDC
 .skipSwitchToMapBank
 	ld a, 30 ; half a second
 	ldh [hFrameCounter], a ; used as joypad poll timer
+; CWE-822 Only original builds take an unrestricted table pointer from WRAM.
+IF !DEF(_BUGFIX)
 	ld hl, wCurMapTextPtr
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a ; hl = map text pointer
+ENDC
 	ld d, $00
 	ldh a, [hTextID]
 	ld [wSpriteIndex], a
@@ -47,6 +64,11 @@ DisplayTextID::
 	ld hl, wMapSpriteData ; NPC text entries
 	ldh a, [hSpriteIndex]
 	dec a
+; CWE-129 Reject invalid sprite slots before reading map sprite data.
+IF DEF(_BUGFIX)
+	cp NUM_SPRITESTATEDATA_STRUCTS - 1
+	jp nc, CloseTextDisplay
+ENDC
 	add a
 	ld e, a
 	ld d, 0
@@ -57,6 +79,12 @@ DisplayTextID::
 .skipSpriteHandling
 ; look up the address of the text in the map's text entries
 	dec a
+; CWE-129 Check the one-based text ID against the ROM table length.
+IF DEF(_BUGFIX)
+	cp [hl]
+	jp nc, CloseTextDisplay
+	inc hl
+ENDC
 	ld e, a
 	ld d, 0
 	add hl, de
@@ -64,6 +92,11 @@ DisplayTextID::
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a ; hl = address of the text
+; CWE-822 Only interpret map text stored in ROM.
+IF DEF(_BUGFIX)
+	bit 7, h
+	jp nz, CloseTextDisplay
+ENDC
 	ld a, [hl] ; a = first byte of text
 
 ; check first byte of text for special cases

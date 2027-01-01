@@ -207,6 +207,8 @@ ELSE
 	jp MainMenu
 ENDC
 
+; CWE-561 No title-screen branch enters the printer or cry tests.
+IF !DEF(_BUGFIX)
 .printerDebug ; unreferenced
 	callfar PrinterDebug
 	jp .loop
@@ -225,6 +227,7 @@ ENDC
 	ld [wTitleScreenResetCounter], a
 	ld [wTitleScreenResetCounter + 1], a
 	jp .titleScreenLoop
+ENDC
 
 .doTitlescreenReset
 	ld [wAudioFadeOutControl], a

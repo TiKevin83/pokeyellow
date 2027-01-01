@@ -66,7 +66,7 @@ ReadTrainerHeaderInfo::
 	jr z, .readPointer
 	cp TRAINER_LOST_BATTLE_TEXT
 	jr nz, .done
-; fix the end battle text (2)
+; CWE-684 Return the lost-battle text pointer in HL. The epilogue restores DE.
 IF !DEF(_BUGFIX)
 	ld a, [hli] ; TRAINER_LOST_BATTLE_TEXT pointer is overwritten afterwards (XXX why, bug?)
 	ld d, [hl]
@@ -142,7 +142,7 @@ ENDC
 .trainerEngaging
 	ld hl, wStatusFlags7
 	set BIT_TRAINER_BATTLE, [hl]
-; Part of bugfixes around trainer fly
+; CWE-665 Start each encounter with fresh movement and cancellation flags.
 IF DEF(_BUGFIX)
 	ld hl, wStatusFlags5
 	res 0, [hl] ; Clear NPC movement flag to avoid softlock if this trainer doesn't move
@@ -163,7 +163,7 @@ ENDC
 
 ; display the before battle text after the enemy trainer has walked up to the player's sprite
 DisplayEnemyTrainerTextAndStartBattle::
-; Part of bugfixes around trainer fly
+; CWE-841 Abort the old encounter script after Trainer Fly changes maps.
 IF DEF(_BUGFIX)
 	ld a, [wStatusFlags5]
 	and $8
@@ -232,7 +232,7 @@ ResetButtonPressedAndMapScript::
 	ldh [hJoyPressed], a
 	ldh [hJoyReleased], a
 	ld [wCurMapScript], a        ; reset battle status
-; Part of fixes around trainer fly
+; CWE-459 Clear movement and engagement flags when resetting the script.
 IF DEF(_BUGFIX)
 	ld hl, wStatusFlags5
 	res 0, [hl]                  ; Clear NPC movement flag to avoid potential softlocks

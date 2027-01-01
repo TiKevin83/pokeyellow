@@ -119,6 +119,12 @@ PlayerPCDeposit:
 	cp $ff
 	jp z, .loop
 .next
+; CWE-191 Confirm the source can be debited before crediting the destination.
+IF DEF(_BUGFIX)
+	ld de, wNumBagItems
+	farcall ValidateTransfer
+	jp c, PlayerPCMenu
+ENDC
 	ld hl, wNumBoxItems
 	call AddItemToInventory
 	jr c, .roomAvailable
@@ -173,6 +179,12 @@ PlayerPCWithdraw:
 	cp $ff
 	jp z, .loop
 .next
+; CWE-191 Confirm the source can be debited before crediting the destination.
+IF DEF(_BUGFIX)
+	ld de, wNumBoxItems
+	farcall ValidateTransfer
+	jp c, PlayerPCMenu
+ENDC
 	ld hl, wNumBagItems
 	call AddItemToInventory
 	jr c, .roomAvailable

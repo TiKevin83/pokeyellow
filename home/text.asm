@@ -336,11 +336,17 @@ NextTextCommand::
 	ld a, [hli]
 	cp TX_END
 	jr nz, .TextCommand
+.done
 	pop af
 	ld [wLetterPrintingDelayFlags], a
 	ret
 
 .TextCommand:
+; CWE-129 Reject unknown text commands before the sound lookup.
+IF DEF(_BUGFIX)
+	cp TX_FAR + 1
+	jr nc, .done
+ENDC
 	push hl
 	cp TX_FAR
 	jp z, TextCommand_FAR
@@ -467,6 +473,11 @@ TextCommand_SCROLL::
 TextCommand_START_ASM::
 ; run assembly code
 	pop hl
+; CWE-94 Never execute inline assembly from a RAM text stream.
+IF DEF(_BUGFIX)
+	bit 7, h
+	jp nz, NextTextCommand.done
+ENDC
 	ld de, NextTextCommand
 	push de
 	jp hl

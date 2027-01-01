@@ -10,6 +10,13 @@ FightDebugMenu:
 	set BIT_TEST_BATTLE, [hl]
 
 	ld hl, wNumBagItems
+; CWE-665 Initialize the terminator before adding debug items.
+IF DEF(_BUGFIX)
+	xor a
+	ld [hli], a
+	dec a
+	ld [hld], a
+ENDC
 	ld de, .ItemTable
 .loop
 	ld a, [de]

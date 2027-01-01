@@ -1,4 +1,13 @@
 UseItem_::
+; CWE-129 Reject nonexistent items before indexing either handler table.
+IF DEF(_BUGFIX)
+	farcall ValidateItemUse
+	jr nc, .valid
+	xor a
+	ld [wActionResultOrTookBattleTurn], a
+	ret
+.valid
+ENDC
 	ld a, 1
 	ld [wActionResultOrTookBattleTurn], a ; initialise to success value
 	ld a, [wCurItem]
@@ -101,6 +110,10 @@ ItemUsePtrTable:
 	dw ItemUsePPRestore  ; ELIXER
 	dw ItemUsePPRestore  ; MAX_ELIXER
 
+; CWE-129 Keep dispatch bounds in sync with the ordinary item IDs.
+IF DEF(_BUGFIX)
+	ASSERT @ - ItemUsePtrTable == NUM_ITEMS * 2
+ENDC
 ItemUseBall:
 
 ; Balls can't be used out of battle.
@@ -488,9 +501,8 @@ ItemUseBall:
 	ld hl, wEnemyBattleStatus3
 	bit TRANSFORMED, [hl]
 	jr z, .notTransformed
-; there's no reason to assume that a transformed pokemon is a ditto
-; if a player battles with a ditto with transform against a wild pokemon with mirror move
-; it could copy TRANSFORM and then if it uses it be caught as a ditto improperly
+; CWE-684 Preserve the original species on capture. A wild Pokémon
+; can copy Transform with Mirror Move even if it is not Ditto.
 IF !DEF(_BUGFIX)
 	ld a, DITTO
 	ld [wEnemyMonSpecies2], a
@@ -761,6 +773,19 @@ ItemUseSurfboard:
 
 ; uses a simulated button press to make the player move forward
 .makePlayerMoveForward
+; CWE-697 Simulate the same facing used for the water tile check.
+IF DEF(_BUGFIX)
+	ld a, [wSpritePlayerStateData1FacingDirection]
+	cp SPRITE_FACING_UP
+	ld b, PAD_UP
+	jr z, .storeSimulatedButtonPress
+	cp SPRITE_FACING_DOWN
+	ld b, PAD_DOWN
+	jr z, .storeSimulatedButtonPress
+	cp SPRITE_FACING_LEFT
+	ld b, PAD_LEFT
+	jr z, .storeSimulatedButtonPress
+ELSE
 	ld a, [wPlayerDirection] ; direction the player is going
 	bit PLAYER_DIR_BIT_UP, a
 	ld b, PAD_UP
@@ -771,6 +796,7 @@ ItemUseSurfboard:
 	bit PLAYER_DIR_BIT_LEFT, a
 	ld b, PAD_LEFT
 	jr nz, .storeSimulatedButtonPress
+ENDC
 	ld b, PAD_RIGHT
 .storeSimulatedButtonPress
 	ld a, b
@@ -937,6 +963,8 @@ ItemUseMedicine:
 	ld a, [wCurPartySpecies]
 	ld e, a
 	ld [wCurSpecies], a
+; CWE-670 Award item happiness only after a successful use.
+IF !DEF(_BUGFIX)
 	pop af
 	push af
 	cp CALCIUM + 1
@@ -947,6 +975,7 @@ ItemUseMedicine:
 	pop de
 	pop hl
 .noHappinessBoost
+ENDC
 	pop af
 	ld [wCurItem], a
 	pop af
@@ -1004,6 +1033,10 @@ ItemUseMedicine:
 ; if it is active in battle
 	xor a
 	ld [wBattleMonStatus], a ; remove the status ailment in the in-battle pokemon data
+; CWE-682 Rebuild only the active battler, preserving stages and badges.
+IF DEF(_BUGFIX)
+	call .restoreBattleStats
+ELSE
 	push hl
 	ld hl, wPlayerBattleStatus3
 	res BADLY_POISONED, [hl] ; heal Toxic status
@@ -1013,13 +1046,6 @@ ItemUseMedicine:
 	ld de, wBattleMonStats
 	ld bc, NUM_STATS * 2
 	call CopyData ; copy party stats to in-battle stat data
-; Fix broken effects of curing burn or paralysis on stats
-IF DEF(_BUGFIX)
-	xor a
-	ld [wCalculateWhoseStats], a
-	callfar CalculateModifiedStats
-	callfar ApplyBadgeStatBoosts
-ELSE
 	predef DoubleOrHalveSelectedStats
 ENDC
 	jp .doneHealing
@@ -1307,6 +1333,10 @@ ENDC
 	jr nz, .calculateHPBarCoords
 	xor a
 	ld [wBattleMonStatus], a ; remove the status ailment in the in-battle pokemon data
+; CWE-459 Full Restore also clears Toxic and rebuilds staged stats.
+IF DEF(_BUGFIX)
+	call .restoreBattleStats
+ENDC
 .calculateHPBarCoords
 	hlcoord 4, -1
 	ld bc, 2 * SCREEN_WIDTH
@@ -1326,6 +1356,12 @@ ENDC
 	and a ; using Softboiled?
 	jr nz, .skipRemovingItem ; no item to remove if using Softboiled
 	push hl
+; CWE-670 Only eligible medicine counts.
+IF DEF(_BUGFIX)
+	ld a, [wCurItem]
+	cp CALCIUM + 1
+	call c, .itemHappiness
+ENDC
 	call RemoveUsedItem
 	pop hl
 .skipRemovingItem
@@ -1453,8 +1489,41 @@ ENDC
 	call PlaySound
 	ld hl, VitaminStatRoseText
 	call PrintText
+; CWE-670 A capped vitamin never reaches this path.
+IF DEF(_BUGFIX)
+	call .itemHappiness
+ENDC
 	jp RemoveUsedItem
 
+; CWE-459 Both cures reset Toxic without disturbing overworld party data.
+IF DEF(_BUGFIX)
+.restoreBattleStats
+	ld a, [wIsInBattle]
+	and a
+	ret z
+	push de
+	xor a
+	ld [wPlayerToxicCounter], a
+	ld hl, wPlayerBattleStatus3
+	res BADLY_POISONED, [hl]
+	callfar RebuildPlayerBattleStats
+	pop de
+	ret
+
+ENDC
+; CWE-672 Use the recipient while preserving the menu index.
+IF DEF(_BUGFIX)
+.itemHappiness
+	ld a, [wWhichPokemon]
+	push af
+	ld a, [wUsedItemOnWhichPokemon]
+	ld [wWhichPokemon], a
+	farcall_ModifyPikachuHappiness PIKAHAPPY_USEDITEM
+	pop af
+	ld [wWhichPokemon], a
+	ret
+
+ENDC
 .vitaminNoEffect
 	pop hl
 	ld hl, VitaminNoEffectText
@@ -1770,8 +1839,8 @@ ItemUsePokeDoll:
 	dec a
 	jp nz, ItemUseNotTime
 	ld a, $01
-	; Bugfix for Poke Doll Enabling a Sequence Break in Lavender Tower
-	; Marks the result of battles where poke doll is used as a loss
+; CWE-841 Count a Poké Doll escape as a loss so it cannot bypass
+; the Pokémon Tower ghost encounter.
 IF DEF(_BUGFIX)
 	ld [wBattleResult], a
 ENDC
@@ -2856,6 +2925,15 @@ TossItem_::
 	pop hl
 	and a
 	jr nz, .tooImportantToToss
+; CWE-191 Only confirm a toss that can remove the selected stack quantity.
+IF DEF(_BUGFIX)
+	push hl
+	ld d, h
+	ld e, l
+	farcall ValidateTransfer
+	pop hl
+	ret c
+ENDC
 	push hl
 	ld a, [wCurItem]
 	ld [wNamedObjectIndex], a
@@ -2917,6 +2995,11 @@ TooImportantToTossText:
 IsKeyItem_::
 	ld a, $01
 	ld [wIsKeyItem], a
+; CWE-129 Treat unknown IDs as protected before testing a key-item flag.
+IF DEF(_BUGFIX)
+	farcall ValidateItemUse
+	ret c
+ENDC
 	ld a, [wCurItem]
 	cp HM01 ; is the item an HM or TM?
 	jr nc, .checkIfItemIsHM
@@ -2924,8 +3007,13 @@ IsKeyItem_::
 	push af
 	ld hl, KeyItemFlags
 	ld de, wBuffer
+; CWE-125 Copy only the bytes occupied by the bit array.
+IF DEF(_BUGFIX)
+	ld bc, (NUM_ITEMS + 7) / 8
+ELSE
 	ld bc, 15 ; only 11 bytes are actually used
 	ASSERT 15 >= (NUM_ITEMS + 7) / 8
+ENDC
 	call CopyData
 	pop af
 	dec a

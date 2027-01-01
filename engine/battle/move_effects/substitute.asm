@@ -37,7 +37,7 @@ SubstituteEffect_:
 	sbc 0
 	pop bc
 	jr c, .notEnoughHP ; underflow means user would be left with negative health
-; Reject zero remaining HP using both bytes, preserving the high byte for storage.
+; CWE-193 Paying exactly the HP cost must fail. Test both remaining HP bytes.
 IF DEF(_BUGFIX)
 	ld e, a
 	or d

@@ -1,10 +1,10 @@
 MainMenu:
-; Ensure we initialize wRandomSeed if it isn't carrying over from a previous save
+; CWE-665 A fresh game needs a nonzero Xorshift state before loading a save.
 IF DEF(_BUGFIX)
 	xor a
 	ld [wRandomSeed], a
-	ld [wRandomSeed], a
-	ld [wRandomSeed], a
+	ld [wRandomSeed+1], a
+	ld [wRandomSeed+2], a
 	inc a
 	ld [wRandomSeed+3], a
 ENDC

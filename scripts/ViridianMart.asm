@@ -75,14 +75,15 @@ ViridianMartScript2:
 	ret
 
 ViridianMart_TextPointers:
-	dw ViridianMartClerkSayHiToOakText
-	dw ViridianMartYoungsterText
-	dw ViridianMartCooltrainerMText
-	const_def 4
+; CWE-129 Count the initial three entries along with the quest dialogue.
+	def_text_pointers
+	dw_const ViridianMartClerkSayHiToOakText, TEXT_VIRIDIANMART_CLERK_BEFORE_PARCEL
+	dw_const ViridianMartYoungsterText,       TEXT_VIRIDIANMART_YOUNGSTER_BEFORE_PARCEL
+	dw_const ViridianMartCooltrainerMText,    TEXT_VIRIDIANMART_COOLTRAINER_M_BEFORE_PARCEL
 	dw_const ViridianMartClerkYouCameFromPalletTownText, TEXT_VIRIDIANMART_CLERK_YOU_CAME_FROM_PALLET_TOWN
 	dw_const ViridianMartClerkParcelQuestText,           TEXT_VIRIDIANMART_CLERK_PARCEL_QUEST
 
-ViridianMart_TextPointers2:
+ViridianMart_TextPointers2::
 	; This becomes the primary text pointers table when Oak's parcel has been delivered.
 	def_text_pointers
 	dw_const ViridianMartClerkText,        TEXT_VIRIDIANMART_CLERK

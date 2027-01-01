@@ -2,6 +2,11 @@
 ; [wListMenuID] = list menu ID
 ; [wListPointer] = address of the list (2 bytes)
 DisplayListMenuID::
+; CWE-125 Check item lists and scroll positions before drawing.
+IF DEF(_BUGFIX)
+	farcall ValidateListMenu
+	ret c
+ENDC
 	xor a
 	ldh [hAutoBGTransferEnabled], a ; disable auto-transfer
 	ld a, 1

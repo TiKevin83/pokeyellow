@@ -35,17 +35,28 @@ VendingMachineMenu::
 	ld a, [wCurrentMenuItem]
 	cp 3 ; chose Cancel?
 	jr z, .notThirsty
+; CWE-682 Compare the selected drink's BCD price before delivery.
+IF DEF(_BUGFIX)
+	call LoadVendingMachineItem
+	ld de, wPlayerMoney
+	ld hl, hVendingMachinePrice
+	ld c, 3
+	call StringCmp
+ELSE
 	xor a
 	ldh [hMoney], a
 	ldh [hMoney + 2], a
 	ld a, $2
 	ldh [hMoney + 1], a
 	call HasEnoughMoney
+ENDC
 	jr nc, .enoughMoney
 	ld hl, VendingMachineText4
 	jp PrintText
 .enoughMoney
+IF !DEF(_BUGFIX)
 	call LoadVendingMachineItem
+ENDC
 	ldh a, [hVendingMachineItem]
 	ld b, a
 	ld c, 1

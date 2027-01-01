@@ -151,7 +151,10 @@ INCLUDE "engine/slots/game_corner_slots2.asm"
 
 SECTION "Slot Machines", ROMX
 
+; CWE-561 Yellow replaces the Red and Blue title animation.
+IF !DEF(_BUGFIX)
 INCLUDE "engine/movie/title_rb.asm"
+ENDC
 INCLUDE "engine/slots/slot_machine.asm"
 INCLUDE "engine/slots/game_corner_slots.asm"
 
@@ -262,7 +265,10 @@ INCLUDE "engine/events/hidden_events/pokecenter_pc.asm"
 
 SECTION "Version Graphics", ROMX
 
+; CWE-1164 The Blue version graphic is unused in Yellow.
+IF !DEF(_BUGFIX)
 INCLUDE "gfx/version.asm"
+ENDC
 
 
 SECTION "bank1C", ROMX
@@ -325,8 +331,8 @@ ENDC
 
 SECTION "bank30", ROMX
 
-; This whole bank is garbage data.
-IF !DEF(_DEBUG)
+; CWE-1164 Only the original non-debug ROMs need this bank of filler.
+IF !DEF(_DEBUG) && !DEF(_BUGFIX)
 	INCBIN "garbage/bank30.2bpp"
 ENDC
 
@@ -342,6 +348,14 @@ INCLUDE "engine/printer/printer2.asm"
 INCLUDE "engine/overworld/npc_movement_2.asm"
 
 
+SECTION "Shared Bugfix Routines", ROMX
+
+; CWE-20 Validate shared data before copying it or selecting handlers.
+IF DEF(_BUGFIX)
+INCLUDE "engine/integrity.asm"
+ENDC
+
+
 SECTION "bank3C", ROMX
 
 INCLUDE "engine/overworld/advance_player_sprite.asm"
@@ -351,7 +365,10 @@ INCLUDE "engine/overworld/specific_script_flags.asm"
 
 SECTION "Try Pikachu Movement", ROMX
 
+; CWE-561 Only the unused Func_0db5 calls this alternate loader.
+IF !DEF(_BUGFIX)
 INCLUDE "engine/overworld/unused_load_toggleable_object_data.asm"
+ENDC
 INCLUDE "engine/events/try_pikachu_movement.asm"
 
 
@@ -382,7 +399,10 @@ SECTION "Battle Engine 9", ROMX
 
 INCLUDE "engine/movie/title_yellow.asm"
 INCLUDE "engine/menus/link_menu.asm"
+; CWE-561 The duplicate input loop and its cursor routine have no callers.
+IF !DEF(_BUGFIX)
 INCLUDE "engine/menus/unused_input.asm"
+ENDC
 INCLUDE "engine/overworld/field_move_messages.asm"
 INCLUDE "engine/items/inventory.asm"
 INCLUDE "gfx/trainer_card.asm"

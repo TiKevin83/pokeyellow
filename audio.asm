@@ -536,7 +536,8 @@ INCLUDE "audio/music/surfingpikachu.asm"
 INCLUDE "audio/music/yellowunusedsong.asm"
 INCLUDE "audio/music/meetjessiejames.asm"
 
-IF !DEF(_DEBUG)
+; CWE-1164 Only the original non-debug ROMs need this trailing filler.
+IF !DEF(_DEBUG) && !DEF(_BUGFIX)
 	INCBIN "garbage/bank20.2bpp", 185
 ENDC
 

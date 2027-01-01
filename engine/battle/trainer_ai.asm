@@ -259,6 +259,10 @@ AIMoveChoiceModification4:
 	ret
 
 ReadMove:
+; CWE-129 Check the AI move before reading its stats.
+IF DEF(_BUGFIX)
+	call CheckedMoveID
+ENDC
 	push hl
 	push de
 	push bc
@@ -352,8 +356,7 @@ CooltrainerMAI:
 
 CooltrainerFAI:
 	cp 25 percent + 1
-; The intended 25% chance to consider switching will not apply.
-; Uncomment the line below to fix this.
+; CWE-670 Without this return the AI ignores its 25% switching check.
 IF DEF(_BUGFIX)
 	ret nc
 ENDC
@@ -560,7 +563,7 @@ AIPrintItemUseAndUpdateHPBar:
 	xor a
 	ld [wHPBarType], a
 	predef UpdateHPBar2
-; fix to update enemy pokemon status HUD when healing items are used
+; CWE-684 Refresh the status display after the AI restores HP.
 IF DEF(_BUGFIX)
 	push af
 	farcall DrawEnemyHUDAndHPBar
@@ -650,7 +653,7 @@ AICureStatus:
 	ld [wEnemyMonStatus], a ; clear status of active enemy
 	ld hl, wEnemyBattleStatus3
 	res BADLY_POISONED, [hl]
-; fix to update enemy pokemon status HUD when healing items are used
+; CWE-684 Remove the stale status indicator after the AI cures a condition.
 IF DEF(_BUGFIX)
 	push af
 	farcall DrawEnemyHUDAndHPBar
@@ -658,12 +661,15 @@ IF DEF(_BUGFIX)
 ENDC
 	ret
 
+; CWE-561 No trainer AI calls the X Accuracy routine.
+IF !DEF(_BUGFIX)
 AIUseXAccuracy: ; unreferenced
 	call AIPlayRestoringSFX
 	ld hl, wEnemyBattleStatus2
 	set USING_X_ACCURACY, [hl]
 	ld a, X_ACCURACY
 	jp AIPrintItemUse
+ENDC
 
 AIUseGuardSpec:
 	call AIPlayRestoringSFX
@@ -672,12 +678,15 @@ AIUseGuardSpec:
 	ld a, GUARD_SPEC
 	jp AIPrintItemUse
 
+; CWE-561 No trainer AI calls the Dire Hit routine.
+IF !DEF(_BUGFIX)
 AIUseDireHit: ; unreferenced
 	call AIPlayRestoringSFX
 	ld hl, wEnemyBattleStatus2
 	set GETTING_PUMPED, [hl]
 	ld a, DIRE_HIT
 	jp AIPrintItemUse
+ENDC
 
 AICheckIfHPBelowFraction:
 ; return carry if enemy trainer's current HP is below 1 / a of the maximum

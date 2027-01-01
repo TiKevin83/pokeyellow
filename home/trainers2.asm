@@ -42,6 +42,7 @@ IsFightingJessieJames::
 	ld de, JessieJamesPic
 	cp $2e
 	jr c, .dummy
+; CWE-1164 This second load repeats the pointer already in DE.
 IF !DEF(_BUGFIX)
 	ld de, JessieJamesPic ; possibly meant to add another pic
 ENDC

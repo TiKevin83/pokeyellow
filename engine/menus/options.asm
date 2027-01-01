@@ -10,9 +10,7 @@
 DEF NUM_OPTIONS EQU const_value ; 8
 
 DisplayOptionMenu_:
-	; This section fixes the Fast Options glitch
-	; The code as written applies any direction button presses done simultaneous with selecting the menu
-	; To each option while rendering the menu
+; CWE-665 Clear the opening direction input before it changes every option.
 IF DEF(_BUGFIX)
 	call JoypadLowSensitivity
 	xor a

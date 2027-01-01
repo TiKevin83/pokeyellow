@@ -582,12 +582,15 @@ JustAMomentText::
 	text_far _JustAMomentText
 	text_end
 
+; CWE-561 Keep the live PC script below this unused entry.
+IF !DEF(_BUGFIX)
 UnusedOpenBillsPC: ; unreferenced
 	ld a, [wSpritePlayerStateData1FacingDirection]
 	cp SPRITE_FACING_UP
 	ret nz
 	call EnableAutoTextBoxDrawing
 	tx_pre_jump OpenBillsPCText
+ENDC
 
 OpenBillsPCText::
 	script_bills_pc

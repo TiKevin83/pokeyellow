@@ -8,6 +8,18 @@ NamePointers::
 	dw wEnemyMonOT ; enemy's OT names list
 	dw TrainerNames
 
+; CWE-129 Substitute Struggle before looking up nonexistent move data.
+IF DEF(_BUGFIX)
+CheckedMoveID::
+	dec a
+	cp NUM_ATTACKS
+	jr c, .valid
+	ld a, STRUGGLE - 1
+.valid
+	inc a
+	ret
+
+ENDC
 GetName::
 ; arguments:
 ; [wNameListIndex] = which name
@@ -15,6 +27,16 @@ GetName::
 ; [wPredefBank] = bank of list
 ;
 ; returns pointer to name in de
+; CWE-129 Bound move names even when the caller bypasses battle selection.
+IF DEF(_BUGFIX)
+	ld a, [wNameListType]
+	cp MOVE_NAME
+	jr nz, .loadIndex
+	ld a, [wNameListIndex]
+	call CheckedMoveID
+	ld [wNameListIndex], a
+.loadIndex
+ENDC
 	ld a, [wNameListIndex]
 	ld [wNamedObjectIndex], a
 

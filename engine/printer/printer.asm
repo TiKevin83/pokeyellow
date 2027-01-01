@@ -384,6 +384,8 @@ PrintFanClubPortrait::
 	call Printer_PlayMapMusic
 	ret
 
+; CWE-561 Only the unreachable title-screen test calls PrinterDebug.
+IF !DEF(_BUGFIX)
 PrinterDebug:
 	push af
 	push bc
@@ -429,6 +431,7 @@ PrinterDebug:
 	pop bc
 	pop af
 	ret
+ENDC
 
 Printer_StopIfPressB:
 	ldh a, [hJoyHeld]

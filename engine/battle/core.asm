@@ -287,6 +287,12 @@ EnemyRanText:
 	text_end
 
 MainInBattleLoop:
+; CWE-672 Forget Counter damage before either side chooses an action.
+IF DEF(_BUGFIX)
+	xor a
+	ld [wCounterDamage], a
+	ld [wCounterDamage + 1], a
+ENDC
 	call ReadPlayerMonCurHPAndStatus
 	ld hl, wBattleMonHP
 	ld a, [hli]
@@ -344,8 +350,26 @@ MainInBattleLoop:
 	call DrawHUDsAndHPBars
 	pop af
 	jr nz, MainInBattleLoop ; if the player didn't select a move, jump
+; CWE-665 Send no action for a frozen player instead of a stale menu slot.
 .selectEnemyMove
+IF DEF(_BUGFIX)
+	ld a, [wBattleMonStatus]
+	bit FRZ, a
+	jr z, .playerNotFrozen
+	ld a, CANNOT_MOVE
+	ld [wPlayerSelectedMove], a
+.playerNotFrozen
+ENDC
 	call SelectEnemyMove
+; CWE-665 A frozen combatant made no selection, even if thawed mid-turn.
+IF DEF(_BUGFIX)
+	ld a, [wEnemyMonStatus]
+	bit FRZ, a
+	jr z, .enemyNotFrozen
+	ld a, CANNOT_MOVE
+	ld [wEnemySelectedMove], a
+.enemyNotFrozen
+ENDC
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
 	jr nz, .noLinkBattle
@@ -369,9 +393,14 @@ MainInBattleLoop:
 	ld b, 0
 	add hl, bc
 	ld a, [hl]
-	cp METRONOME ; a MIRROR MOVE check is missing, might lead to a desync in link battles
-	             ; when combined with multi-turn moves
+; CWE-670 Both peers restart the original move after a trapped switch.
+IF DEF(_BUGFIX)
+	cp MIRROR_MOVE
+	jr z, .restartMove
+ENDC
+	cp METRONOME
 	jr nz, .specialMoveNotUsed
+.restartMove
 	ld [wPlayerSelectedMove], a
 .specialMoveNotUsed
 	callfar SwitchEnemyMon
@@ -501,6 +530,10 @@ HandlePoisonBurnLeechSeed:
 	ld a, BURN_PSN_ANIM
 	call PlayMoveAnimation   ; play burn/poison animation
 	pop hl
+; CWE-682 Only poison and burn enter the status damage path.
+IF DEF(_BUGFIX)
+	scf
+ENDC
 	call HandlePoisonBurnLeechSeed_DecreaseOwnHP
 .notBurnedOrPoisoned
 	ld de, wPlayerBattleStatus2
@@ -524,6 +557,10 @@ HandlePoisonBurnLeechSeed:
 	pop af
 	ldh [hWhoseTurn], a
 	pop hl
+; CWE-682 Leech Seed always uses the base tick.
+IF DEF(_BUGFIX)
+	and a
+ENDC
 	call HandlePoisonBurnLeechSeed_DecreaseOwnHP
 	call HandlePoisonBurnLeechSeed_IncreaseEnemyHP
 	push hl
@@ -557,6 +594,11 @@ HurtByLeechSeedText:
 ; hl: HP pointer
 ; bc (out): total damage
 HandlePoisonBurnLeechSeed_DecreaseOwnHP:
+; CWE-682 Preserve the damage source while calculating the base tick.
+IF DEF(_BUGFIX)
+	ld d, 0
+	rl d
+ENDC
 	push hl
 	push hl
 	ld bc, $e      ; skip to max HP
@@ -578,6 +620,11 @@ HandlePoisonBurnLeechSeed_DecreaseOwnHP:
 	jr nz, .nonZeroDamage
 	inc c         ; damage is at least 1
 .nonZeroDamage
+; CWE-682 Do not advance Toxic on Leech Seed.
+IF DEF(_BUGFIX)
+	dec d
+	jr nz, .noToxic
+ENDC
 	ld hl, wPlayerBattleStatus3
 	ld de, wPlayerToxicCounter
 	ldh a, [hWhoseTurn]
@@ -765,6 +812,10 @@ FaintEnemyPokemon:
 	xor a
 	ld [wPlayerBideAccumulatedDamage], a
 	ld hl, wEnemyStatsToDouble ; clear enemy statuses
+; CWE-459 Clear both bytes as on a player faint.
+IF DEF(_BUGFIX)
+	ld [wPlayerBideAccumulatedDamage + 1], a
+ENDC
 	ld [hli], a
 	ld [hli], a
 	ld [hli], a
@@ -800,8 +851,11 @@ FaintEnemyPokemon:
 	jr .sfxplayed
 .wild_win
 	call EndLowHealthAlarm
+; CWE-696 Defer wild victory until the party survives the last hit.
+IF !DEF(_BUGFIX)
 	ld a, MUSIC_DEFEATED_WILD_MON
 	call PlayBattleVictoryMusic
+ENDC
 .sfxplayed
 ; bug: win sfx is played for wild battles before checking for player mon HP
 ; this can lead to odd scenarios where both player and enemy faint, as the win sfx plays yet the player never won the battle
@@ -818,6 +872,15 @@ FaintEnemyPokemon:
 	ld a, d
 	and a
 	ret z
+; CWE-696 Play the wild victory theme only after AnyPartyAlive.
+IF DEF(_BUGFIX)
+	ld a, [wIsInBattle]
+	cp WILD_BATTLE
+	jr nz, .announceFaint
+	ld a, MUSIC_DEFEATED_WILD_MON
+	call PlayBattleVictoryMusic
+.announceFaint
+ENDC
 	ld hl, EnemyMonFaintedText
 	call PrintText
 	call PrintEmptyString
@@ -914,8 +977,17 @@ ReplaceFaintedEnemyMon:
 ; link battle
 	call LinkBattleExchangeData
 	ld a, [wSerialExchangeNybbleReceiveData]
+; CWE-129 A replacement must identify an occupied slot, or the battle ends.
+IF DEF(_BUGFIX)
+	call CheckLinkSwitch
+	jr c, .notRunning
+	xor a
+	ret
+.notRunning
+ELSE
 	cp LINKBATTLE_RUN
 	ret z
+ENDC
 	call LoadScreenTilesFromBuffer1
 .notLinkBattle
 	call EnemySendOut
@@ -1228,7 +1300,7 @@ SlideDownFaintedMonPic:
 	push de
 	push hl
 	ld b, PIC_HEIGHT - 1 ; number of rows
-; fix tearing during sliding animations
+; CWE-662 Pause background transfers while moving the fainted sprite.
 IF DEF(_BUGFIX)
 	xor a
 	ld [hAutoBGTransferEnabled], a
@@ -1257,7 +1329,7 @@ ENDC
 	add hl, bc
 	ld de, SevenSpacesText
 	call PlaceString
-; fix tearing during sliding animations
+; CWE-662 Resume transfers once the entire frame is ready.
 IF DEF(_BUGFIX)
 	xor a
 	inc a
@@ -1289,7 +1361,7 @@ SlideTrainerPicOffScreen:
 	push bc
 	push hl
 	ld b, PIC_HEIGHT ; number of rows
-; fix tearing during sliding animations
+; CWE-662 Pause background transfers while shifting the trainer sprite.
 IF DEF(_BUGFIX)
 	xor a
 	ld [hAutoBGTransferEnabled], a
@@ -1319,7 +1391,7 @@ ENDC
 	add hl, de
 	dec b
 	jr nz, .rowLoop
-; fix tearing during sliding animations
+; CWE-662 Resume transfers after updating every row.
 IF DEF(_BUGFIX)
 	xor a
 	inc a
@@ -1817,8 +1889,18 @@ SendOutMon:
 	call RunPaletteCommand
 	ld hl, wEnemyBattleStatus1
 	res USING_TRAPPING_MOVE, [hl]
+; CWE-684 Use a ball in the lab and the same entrance on both link screens.
+IF DEF(_BUGFIX)
+	ld a, [wCurMap]
+	cp OAKS_LAB
+	jr z, .ball
+	ld a, [wLinkState]
+	cp LINK_STATE_BATTLING
+	jr z, .ball
+ENDC
 	callfar IsThisPartyMonStarterPikachu
 	jr c, .starterPikachu
+.ball
 	ld a, $1
 	ldh [hWhoseTurn], a
 	ld a, POOF_ANIM
@@ -2514,7 +2596,7 @@ PartyMenuOrRockOrRun:
 	ld [wCurSpecies], a
 	call GetMonHeader
 	ld de, vFrontPic
-; ensure we don't identify ghost encounters when reloading battle sprites
+; CWE-203 Reloading the menu must keep an unidentified ghost disguised.
 IF DEF(_BUGFIX)
 	call IsGhostBattle
 	push af
@@ -2955,7 +3037,7 @@ NoMovesLeftText:
 	text_end
 
 SwapMovesInMenu:
-; Prevent move swapping while transformed
+; CWE-684 Swapping copied moves would reorder the permanent moveset.
 IF DEF(_BUGFIX)
 	ld a, [wPlayerBattleStatus3]
 	bit TRANSFORMED, a
@@ -3078,7 +3160,16 @@ PrintMenuItem:
 	                            ; isn't actually selected (just pointed to by the cursor)
 	ld a, [wPlayerMonNumber]
 	ld [wWhichPokemon], a
+; CWE-682 Use the permanent move for Mimic PP and battle data for Transform.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerBattleStatus3]
+	and 1 << TRANSFORMED
+	jr z, .ppSource
 	ld a, BATTLE_MON_DATA
+.ppSource
+ELSE
+	ld a, BATTLE_MON_DATA
+ENDC
 	ld [wMonDataLocation], a
 	callfar GetMaxPP
 	ld hl, wCurrentMenuItem
@@ -3120,6 +3211,17 @@ DisabledText:
 TypeText:
 	db "TYPE@"
 
+; CWE-129 Only slots 4 through 4 + party count - 1 encode switches. Carry if valid.
+IF DEF(_BUGFIX)
+CheckLinkSwitch:
+	sub NUM_MOVES
+	cp PARTY_LENGTH
+	ret nc
+	ld hl, wEnemyPartyCount
+	cp [hl]
+	ret
+
+ENDC
 SelectEnemyMove:
 	ld a, [wLinkState]
 	sub LINK_STATE_BATTLING
@@ -3133,8 +3235,20 @@ SelectEnemyMove:
 	jp z, .linkedOpponentUsedStruggle
 	cp LINKBATTLE_NO_ACTION
 	jr z, .unableToSelectMove
+; CWE-129 Reject unknown link actions before they can select a party record.
+IF DEF(_BUGFIX)
+	cp NUM_MOVES
+	jr c, .move
+	call CheckLinkSwitch
+	ret c
+	ld a, LINKBATTLE_RUN
+	ld [wSerialExchangeNybbleReceiveData], a
+	ret
+.move
+ELSE
 	cp 4
 	ret nc
+ENDC
 	ld [wEnemyMoveListIndex], a
 	ld c, a
 	ld hl, wEnemyMonMoves
@@ -3281,10 +3395,17 @@ ENDC
 ExecutePlayerMove:
 	xor a
 	ldh [hWhoseTurn], a ; set player's turn
+; CWE-670 Still report frozen status when the skipped turn arrives.
+IF DEF(_BUGFIX)
+	ld a, [wBattleMonStatus]
+	bit FRZ, a
+	jr nz, .checkFrozen
+ENDC
 	ld a, [wPlayerSelectedMove]
 	ASSERT CANNOT_MOVE == $ff
 	inc a
 	jp z, ExecutePlayerMoveDone ; if the player cannot move, skip most of their turn
+.checkFrozen
 	xor a
 	ld [wMoveMissed], a
 	ld [wMonIsDisobedient], a
@@ -3668,8 +3789,8 @@ CheckPlayerStatusConditions:
 	ld hl, wPlayerBattleStatus1
 	ld a, [hl]
 	
+; CWE-459 Clear invulnerability when Fly or Dig is interrupted.
 IF DEF(_BUGFIX)
-	; the original code forgot to clear the invulnerability status of Fly or Dig
 	and ~((1 << STORING_ENERGY) | (1 << THRASHING_ABOUT) | (1 << CHARGING_UP) | (1 << USING_TRAPPING_MOVE) | (1 << INVULNERABLE))
 ELSE
 	; clear bide, thrashing, charging up, and trapping moves such as warp (already cleared for confusion damage)
@@ -3739,6 +3860,14 @@ ENDC
 	ld [hl], a
 	ld a, BIDE
 	ld [wPlayerMoveNum], a
+; CWE-670 Bide skips accuracy checks but still respects Fly and Dig.
+IF DEF(_BUGFIX)
+	ld a, [wEnemyBattleStatus1]
+	and 1 << INVULNERABLE
+	jr z, .bideReady
+	ld [wMoveMissed], a
+.bideReady
+ENDC
 	ld hl, HandleIfPlayerMoveMissed ; skip damage calculation, DecrementPP and MoveHitTest
 	jp .returnToHL
 
@@ -3841,9 +3970,12 @@ ConfusedNoMoreText:
 	text_far _ConfusedNoMoreText
 	text_end
 
+; CWE-1164 This battle text pointer is unused.
+IF !DEF(_BUGFIX)
 SavingEnergyText: ; unreferenced
 	text_far _SavingEnergyText
 	text_end
+ENDC
 
 UnleashedEnergyText:
 	text_far _UnleashedEnergyText
@@ -3906,9 +4038,20 @@ HandleSelfConfusionDamage:
 	ld [hli], a
 	xor a
 	ld [hl], a
+; CWE-682 Confusion self-damage ignores the opposing Reflect.
+IF DEF(_BUGFIX)
+	ld hl, wEnemyBattleStatus3
+	ld a, [hl]
+	push af
+	res HAS_REFLECT_UP, [hl]
+ENDC
 	call GetDamageVarsForPlayerAttack
 	call CalculateDamage ; ignores AdjustDamageForMoveType (type-less damage), RandomizeDamage,
 	                     ; and MoveHitTest (always hits)
+IF DEF(_BUGFIX)
+	pop af
+	ld [wEnemyBattleStatus3], a
+ENDC
 	pop af
 	pop hl
 	ld [hl], a
@@ -3956,9 +4099,7 @@ PrintMoveFailureText:
 	ret nz
 
 	; if you get here, the mon used jump kick or hi jump kick and missed
-	ld hl, wDamage ; since the move missed, wDamage will always contain 0 at this point.
-	                ; Thus, recoil damage will always be equal to 1
-	                ; even if it was intended to be potential damage/8.
+	ld hl, wDamage ; crash damage is one eighth of potential damage, minimum 1
 	ld a, [hli]
 	ld b, [hl]
 	srl a
@@ -4270,6 +4411,14 @@ GetDamageVarsForPlayerAttack:
 	ld a, [wCriticalHitOrOHKO]
 	and a ; check for critical hit
 	jr z, .scaleStats
+; CWE-682 Critical hits use the unmodified stats copied by Transform.
+IF DEF(_BUGFIX)
+	ld hl, wEnemyMonUnmodifiedDefense
+	ld a, [hli]
+	ld b, a
+	ld c, [hl]
+	ld hl, wPlayerMonUnmodifiedAttack
+ELSE
 ; in the case of a critical hit, reset the player's attack and the enemy's defense to their base values
 	ld c, STAT_DEFENSE
 	call GetEnemyMonStat
@@ -4283,6 +4432,7 @@ GetDamageVarsForPlayerAttack:
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	pop bc
+ENDC
 	jr .scaleStats
 .specialAttack
 	ld hl, wEnemyMonSpecial
@@ -4302,6 +4452,14 @@ GetDamageVarsForPlayerAttack:
 	ld a, [wCriticalHitOrOHKO]
 	and a ; check for critical hit
 	jr z, .scaleStats
+; CWE-682 Critical hits use the unmodified stats copied by Transform.
+IF DEF(_BUGFIX)
+	ld hl, wEnemyMonUnmodifiedSpecial
+	ld a, [hli]
+	ld b, a
+	ld c, [hl]
+	ld hl, wPlayerMonUnmodifiedSpecial
+ELSE
 ; in the case of a critical hit, reset the player's and enemy's specials to their base values
 	ld c, STAT_SPECIAL
 	call GetEnemyMonStat
@@ -4315,10 +4473,12 @@ GetDamageVarsForPlayerAttack:
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	pop bc
+ENDC
 ; if either the offensive or defensive stat is too large to store in a byte, scale both stats by dividing them by 4
 ; this allows values with up to 10 bits (values up to 1023) to be handled
 ; anything larger will wrap around
 .scaleStats
+; CWE-190 Limit enemy defense before scaling it for a player attack.
 IF DEF(_BUGFIX)
 	call CapBattleDefense
 ENDC
@@ -4386,6 +4546,14 @@ GetDamageVarsForEnemyAttack:
 	ld a, [wCriticalHitOrOHKO]
 	and a ; check for critical hit
 	jr z, .scaleStats
+; CWE-682 Critical hits use the unmodified stats copied by Transform.
+IF DEF(_BUGFIX)
+	ld hl, wPlayerMonUnmodifiedDefense
+	ld a, [hli]
+	ld b, a
+	ld c, [hl]
+	ld hl, wEnemyMonUnmodifiedAttack
+ELSE
 ; in the case of a critical hit, reset the player's defense and the enemy's attack to their base values
 	ld hl, wPartyMon1Defense
 	ld a, [wPlayerMonNumber]
@@ -4399,6 +4567,7 @@ GetDamageVarsForEnemyAttack:
 	call GetEnemyMonStat
 	ld hl, hProduct + 2
 	pop bc
+ENDC
 	jr .scaleStats
 .specialAttack
 	ld hl, wBattleMonSpecial
@@ -4418,6 +4587,14 @@ GetDamageVarsForEnemyAttack:
 	ld a, [wCriticalHitOrOHKO]
 	and a ; check for critical hit
 	jr z, .scaleStats
+; CWE-682 Critical hits use the unmodified stats copied by Transform.
+IF DEF(_BUGFIX)
+	ld hl, wPlayerMonUnmodifiedSpecial
+	ld a, [hli]
+	ld b, a
+	ld c, [hl]
+	ld hl, wEnemyMonUnmodifiedSpecial
+ELSE
 ; in the case of a critical hit, reset the player's and enemy's specials to their base values
 	ld hl, wPartyMon1Special
 	ld a, [wPlayerMonNumber]
@@ -4431,10 +4608,12 @@ GetDamageVarsForEnemyAttack:
 	call GetEnemyMonStat
 	ld hl, hProduct + 2
 	pop bc
+ENDC
 ; if either the offensive or defensive stat is too large to store in a byte, scale both stats by dividing them by 4
 ; this allows values with up to 10 bits (values up to 1023) to be handled
 ; anything larger will wrap around
 .scaleStats
+; CWE-190 Limit player defense before scaling it for an enemy attack.
 IF DEF(_BUGFIX)
 	call CapBattleDefense
 ENDC
@@ -4473,6 +4652,8 @@ ENDC
 	and a
 	ret
 
+; CWE-1164 The battle stat snapshots replace recalculation.
+IF !DEF(_BUGFIX)
 ; get stat c of enemy mon
 ; c: stat to get (STAT_* constant)
 GetEnemyMonStat:
@@ -4516,6 +4697,8 @@ GetEnemyMonStat:
 	pop de
 	ret
 
+ENDC
+; CWE-190 Prevent doubled defenses from wrapping during scaling.
 IF DEF(_BUGFIX)
 ; Reflect/Light Screen can double a valid stat beyond the ten-bit range
 ; supported by damage scaling. Cap BC before narrowing it to one byte.
@@ -4540,6 +4723,7 @@ CalculateDamage:
 ;   d: base power
 ;   e: level
 
+; CWE-369 Keep the damage divisor nonzero after stat scaling.
 IF DEF(_BUGFIX)
 	; Scaling a defense of 1-3 can produce zero. Guard the divisor at its
 	; point of use, including callers such as confusion self-damage.
@@ -4716,7 +4900,10 @@ JumpToOHKOMoveEffect:
 	dec a
 	ret
 
+; CWE-1164 CriticalHitTest uses HighCriticalMoves below.
+IF !DEF(_BUGFIX)
 INCLUDE "data/battle/unused_critical_hit_moves.asm"
+ENDC
 
 ; determines if attack is a critical hit
 ; Azure Heights claims "the fastest pokémon (who are, not coincidentally,
@@ -4750,11 +4937,12 @@ CriticalHitTest:
 	ld c, [hl]                   ; read move id
 	ld a, [de]
 	bit GETTING_PUMPED, a        ; test for focus energy
-; bug: using focus energy causes a shift to the right instead of left,
-; resulting in 1/4 the usual crit chance
+; CWE-682 Dire Hit and Focus Energy share GETTING_PUMPED. The original
+; shifts quarter the ordinary threshold, rounding down. Fort Knox applies
+; x4 to floor(base Speed / 2) here and another x4 for a high-critical move.
 IF DEF(_BUGFIX)
 	jr z, .noFocusEnergyUsed      
-	sla b                        ; (effective (base speed/2)*2)
+	sla b                        ; B starts at 0-127, so this cannot carry
 	jr c, .guaranteedCriticalHit
 	sla b                        ; (effective (base speed/2)*4)
 	jr c, .guaranteedCriticalHit
@@ -4775,17 +4963,15 @@ ENDC
 	jr z, .HighCritical          ; if so, the move about to be used is a high critical hit ratio move
 	inc a                        ; move on to the next move, FF terminates loop
 	jr nz, .Loop                 ; check the next move in HighCriticalMoves
-; Fixing the focus energy code reveals that the crit rate would still be capped at 50%
-; This shift can then simply be removed in a simpler implementation of fixing focus energy
-; Which would also fix the 50% cap
-; This also removes the additional 2x difference making high critical hit moves x8
-; Making High Critical Hit Chance Moves and Focus Energy a consistent x4 multiplier
+; CWE-682 Only the original path needs to undo its initial doubling
+; for ordinary moves. Its high-critical moves get x8 instead of x4.
 IF !DEF(_BUGFIX)
 	srl b                        ; /2 for regular move (effective (base speed / 2))
 ENDC
 	jr .SkipHighCritical         ; continue as a normal move
 .HighCritical
-	sla b                        ; *2 for high critical hit moves - effective (base speed/2)*4)) or effective (base speed/2)*2) if bugs fixed
+	sla b                        ; double the threshold after any Focus Energy boost
+; CWE-190 A carry on either doubling means the threshold reached 256.
 IF DEF(_BUGFIX)
 	jr c, .guaranteedCriticalHit
 ELSE
@@ -4793,7 +4979,8 @@ ELSE
 	ld b, $ff                    ; cap at 255/256
 .noCarry
 ENDC
-	sla b                        ; *4 for high critical moves - effective (base speed/2)*8)) or effective (base speed/2)*4) if bugs fixed
+	sla b                        ; second doubling completes the x4 multiplier
+; CWE-190 Check the second doubling before using the byte-sized result.
 IF DEF(_BUGFIX)
 	jr c, .guaranteedCriticalHit
 ELSE
@@ -4801,7 +4988,8 @@ ELSE
 	ld b, $ff
 ENDC
 .SkipHighCritical
-; The original code here can "gen 1 miss" a critical hit even when the chance is guaranteed
+; CWE-193 The original $ff cap can miss on a roll of $ff. This check
+; is redundant here since boosted thresholds below 256 are multiples of four.
 IF DEF(_BUGFIX)
 	ld a, b
 	inc a ; optimization of "cp $ff"
@@ -4813,7 +5001,7 @@ ENDC
 	rlc a
 	cp b                         ; check a against calculated crit rate
 	ret nc                       ; no critical hit if no borrow
-; adding this label in the bugfix code enables several optimizations
+; CWE-193 A guaranteed critical skips the roll entirely.
 IF DEF(_BUGFIX)
 .guaranteedCriticalHit
 ENDC
@@ -4824,6 +5012,62 @@ ENDC
 INCLUDE "data/battle/critical_hit_moves.asm"
 
 ; function to determine if Counter hits and if so, how much damage it does
+; CWE-672 Record only an actual Normal or Fighting hit, independent of the menu.
+IF DEF(_BUGFIX)
+RecordCounterDamage:
+	ld a, [hli] ; move number
+	; CWE-682 Struggle deals typeless damage.
+	cp STRUGGLE
+	ret z
+	cp COUNTER
+	ret z
+	inc hl
+	ld a, [hli] ; power
+	and a
+	ret z
+	ld a, [hl]
+	and a
+	jr z, .eligible
+	cp FIGHTING
+	ret nz
+.eligible
+	ld a, [wDamage]
+	ld [wCounterDamage], a
+	ld a, [wDamage + 1]
+	ld [wCounterDamage + 1], a
+	ret
+
+HandleCounterMove:
+	ldh a, [hWhoseTurn]
+	and a
+	ld a, [wPlayerMoveNum]
+	jr z, .check
+	ld a, [wEnemyMoveNum]
+.check
+	cp COUNTER
+	ret nz
+	; CWE-682 Counter is fixed damage, including when called by Metronome.
+	xor a
+	ld [wCriticalHitOrOHKO], a
+	inc a
+	ld [wMoveMissed], a
+	ld hl, wCounterDamage
+	ld a, [hli]
+	or [hl]
+	ret z
+	ld a, [hld]
+	add a
+	ld [wDamage + 1], a
+	ld a, [hl]
+	adc a
+	ld [wDamage], a
+	xor a
+	ld [wMoveMissed], a
+	call MoveHitTest
+	xor a
+	ret
+
+ELSE
 HandleCounterMove:
 ; The variables checked by Counter are updated whenever the cursor points to a new move in the battle selection menu.
 ; This is irrelevant for the opponent's side outside of link battles, since the move selection is controlled by the AI.
@@ -4889,6 +5133,28 @@ HandleCounterMove:
 	xor a
 	ret
 
+ENDC
+; CWE-835 Use one damage when no positive roll is below the level-one bound.
+IF DEF(_BUGFIX)
+RollPsywaveDamage:
+	ld a, [hl]
+	ld b, a
+	srl a
+	add b
+	ld b, 1
+	cp 2
+	ret c
+	ld b, a
+.loop
+	call BattleRandom
+	and a
+	jr z, .loop
+	cp b
+	jr nc, .loop
+	ld b, a
+	ret
+
+ENDC
 ApplyAttackToEnemyPokemon:
 	ld a, [wPlayerMoveEffect]
 	cp OHKO_EFFECT
@@ -4934,6 +5200,10 @@ ApplyAttackToEnemyPokemon:
 	ld b, DRAGON_RAGE_DAMAGE ; 40
 	cp DRAGON_RAGE
 	jr z, .storeDamage
+; CWE-682 Both link peers must consume the same Psywave draws.
+IF DEF(_BUGFIX)
+	call RollPsywaveDamage
+ELSE
 ; Psywave
 	ld a, [hl]
 	ld b, a
@@ -4948,6 +5218,7 @@ ApplyAttackToEnemyPokemon:
 	cp b
 	jr nc, .loop
 	ld b, a
+ENDC
 .storeDamage ; store damage value at b
 	ld hl, wDamage
 	xor a
@@ -4962,9 +5233,21 @@ ApplyDamageToEnemyPokemon:
 	ld a, [hl]
 	or b
 	jr z, ApplyAttackToEnemyPokemonDone ; we're done if damage is 0
+; CWE-670 Self-damage bypasses substitutes and cannot be countered.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	and a
+	jr nz, .subtract
+	ld hl, wPlayerMoveNum
+	call RecordCounterDamage
+	ld hl, wDamage + 1
+ENDC
 	ld a, [wEnemyBattleStatus2]
 	bit HAS_SUBSTITUTE_UP, a ; does the enemy have a substitute?
 	jp nz, AttackSubstitute
+IF DEF(_BUGFIX)
+.subtract
+ENDC
 ; subtract the damage from the pokemon's current HP
 ; also, save the current HP at wHPBarOldHP
 	ld a, [hld]
@@ -5053,6 +5336,10 @@ ApplyAttackToPlayerPokemon:
 	ld b, DRAGON_RAGE_DAMAGE
 	cp DRAGON_RAGE
 	jr z, .storeDamage
+; CWE-682 Both link peers must consume the same Psywave draws.
+IF DEF(_BUGFIX)
+	call RollPsywaveDamage
+ELSE
 ; Psywave
 	ld a, [hl]
 	ld b, a
@@ -5067,6 +5354,7 @@ ApplyAttackToPlayerPokemon:
 	cp b
 	jr nc, .loop
 	ld b, a
+ENDC
 .storeDamage
 	ld hl, wDamage
 	xor a
@@ -5081,9 +5369,21 @@ ApplyDamageToPlayerPokemon:
 	ld a, [hl]
 	or b
 	jr z, ApplyAttackToPlayerPokemonDone ; we're done if damage is 0
+; CWE-670 Self-damage bypasses substitutes and cannot be countered.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	and a
+	jr z, .subtract
+	ld hl, wEnemyMoveNum
+	call RecordCounterDamage
+	ld hl, wDamage + 1
+ENDC
 	ld a, [wPlayerBattleStatus2]
 	bit HAS_SUBSTITUTE_UP, a ; does the player have a substitute?
 	jp nz, AttackSubstitute
+IF DEF(_BUGFIX)
+.subtract
+ENDC
 ; subtract the damage from the pokemon's current HP
 ; also, save the current HP at wHPBarOldHP and the new HP at wHPBarNewHP
 	ld a, [hld]
@@ -5146,6 +5446,31 @@ AttackSubstitute:
 	ld de, wPlayerSubstituteHP
 	ld bc, wPlayerBattleStatus2
 .applyDamageToSubstitute
+; CWE-682 Break on exact damage and limit Counter to remaining substitute HP.
+IF DEF(_BUGFIX)
+	ld hl, wDamage
+	ld a, [hli]
+	and a
+	jr nz, .substituteBroke
+	ld a, [de]
+	cp [hl]
+	jr c, .substituteBroke
+	jr z, .substituteBroke
+	sub [hl]
+	ld [de], a
+	ret
+.substituteBroke
+	ld hl, wCounterDamage
+	ld a, [hli]
+	or [hl]
+	jr z, .clear
+	ld a, [de]
+	ld [hld], a
+	ld [hl], 0
+.clear
+	xor a
+	ld [de], a
+ELSE
 	ld hl, wDamage
 	ld a, [hli]
 	and a
@@ -5158,6 +5483,7 @@ AttackSubstitute:
 .substituteBroke
 ; If the target's Substitute breaks, wDamage isn't updated with the amount of HP
 ; the Substitute had before being attacked.
+ENDC
 	ld h, b
 	ld l, c
 	res HAS_SUBSTITUTE_UP, [hl] ; unset the substitute bit
@@ -5172,6 +5498,8 @@ AttackSubstitute:
 	ldh a, [hWhoseTurn]
 	xor $01
 	ldh [hWhoseTurn], a
+; CWE-670 Preserve self-KO, recoil, recharge, Pay Day and remaining hits.
+IF !DEF(_BUGFIX)
 	ld hl, wPlayerMoveEffect ; value for player's turn
 	and a
 	jr z, .nullifyEffect
@@ -5179,6 +5507,7 @@ AttackSubstitute:
 .nullifyEffect
 	xor a
 	ld [hl], a ; zero the effect of the attacker's move
+ENDC
 	jp DrawHUDsAndHPBars
 
 SubstituteTookDamageText:
@@ -5274,6 +5603,10 @@ MirrorMoveFailedText:
 
 ; function used to reload move data for moves like Mirror Move and Metronome
 ReloadMoveData:
+; CWE-129 Check copied moves before indexing Moves.
+IF DEF(_BUGFIX)
+	call CheckedMoveID
+ENDC
 	ld [wNamedObjectIndex], a
 	dec a
 	ld hl, Moves
@@ -5323,29 +5656,56 @@ MetronomePickMove:
 IncrementMovePP:
 	ldh a, [hWhoseTurn]
 	and a
+; CWE-682 Only the player spends PP via DecrementPP.
+IF DEF(_BUGFIX)
+	ret nz
+ENDC
 ; values for player turn
 	ld hl, wBattleMonPP
 	ld de, wPartyMon1PP
 	ld a, [wPlayerMoveListIndex]
+IF !DEF(_BUGFIX)
 	jr z, .next
 ; values for enemy turn
 	ld hl, wEnemyMonPP
 	ld de, wEnemyMon1PP
 	ld a, [wEnemyMoveListIndex]
+ENDC
 .next
+; CWE-129 Validate the copied move slot before refunding PP.
+IF DEF(_BUGFIX)
+	cp NUM_MOVES
+	ret nc
+ENDC
 	ld b, $00
 	ld c, a
 	add hl, bc
 	inc [hl] ; increment PP in the currently battling pokemon memory location
+; CWE-668 Transformed moves have no corresponding permanent PP slot.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerBattleStatus3]
+	bit TRANSFORMED, a
+	ret nz
+ENDC
 	ld h, d
 	ld l, e
 	add hl, bc
+; CWE-129 Use the active party slot for permanent refunds.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerMonNumber]
+ELSE
 	ldh a, [hWhoseTurn]
 	and a
 	ld a, [wPlayerMonNumber] ; value for player turn
 	jr z, .updatePP
 	ld a, [wEnemyMonPartyPos] ; value for enemy turn
+ENDC
 .updatePP
+; CWE-129 Reject invalid party indices on refunds.
+IF DEF(_BUGFIX)
+	cp PARTY_LENGTH
+	ret nc
+ENDC
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	inc [hl] ; increment PP in the party memory location
@@ -5353,6 +5713,17 @@ IncrementMovePP:
 
 ; function to adjust the base damage of an attack to account for type effectiveness
 AdjustDamageForMoveType:
+; CWE-682 Struggle is typeless so Ghost battles can end.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	and a
+	ld a, [wPlayerMoveNum]
+	jr z, .checkStruggle
+	ld a, [wEnemyMoveNum]
+.checkStruggle
+	cp STRUGGLE
+	ret z
+ENDC
 ; values for player turn
 	ld hl, wBattleMonType
 	ld a, [hli]
@@ -5429,7 +5800,7 @@ AdjustDamageForMoveType:
 	ld b, a
 	ld a, [hl] ; a = damage multiplier
 	ldh [hMultiplier], a
-; fix the reported type effectiveness of moves used on dual type pokemon
+; CWE-682 Combine both type matchups when reporting effectiveness.
 IF DEF(_BUGFIX)
 	and a  ; cp NO_EFFECT
 	jr z, .gotMultiplier
@@ -5559,8 +5930,8 @@ MoveHitTest:
 	ret z ; Swift never misses (this was fixed from the Japanese versions)
 	call CheckTargetSubstitute ; substitute check (note that this overwrites a)
 	jr z, .checkForDigOrFlyStatus
-; The fix for Swift broke this code. It's supposed to prevent HP draining moves from working on Substitutes.
-; Since CheckTargetSubstitute overwrites a with either $00 or $01, it never works.
+; CWE-1025 CheckTargetSubstitute overwrites A. Compare the move effect
+; when deciding whether a draining move can hit a Substitute.
 IF DEF(_BUGFIX)
 	ld a, [de] ; reload the attacker's move effect after checking the target
 ENDC
@@ -5623,14 +5994,11 @@ ENDC
 	ret nz ; if so, always hit regardless of accuracy/evasion
 .calcHitChance
 	call CalcHitChance ; scale the move accuracy according to attacker's accuracy and target's evasion
-; In the original code, wPlayerMoveAccuracy is not reset each turn before being scaled
-; which affects multi turn moves like Rage and Thrash which don't reload the accuracy between turns
-; we load explicitly from a separate scaled variable here to fix this
+; CWE-682 Both sides use this roll without changing the base accuracy.
 IF DEF(_BUGFIX)
-	ld a, [wScaledPlayerMoveAccuracy]
+	ld b, a
 ELSE
 	ld a, [wPlayerMoveAccuracy]
-ENDC
 	ld b, a
 	ldh a, [hWhoseTurn]
 	and a
@@ -5638,9 +6006,8 @@ ENDC
 	ld a, [wEnemyMoveAccuracy]
 	ld b, a
 .doAccuracyCheck
-; if the random number generated is greater than or equal to the scaled accuracy, the move misses
-; note that this means that even the highest accuracy is still just a 255/256 chance, not 100%
-; The following snippet is taken from Pokemon Crystal, it fixes the above bug.
+ENDC
+; CWE-193 Use Crystal's maximum accuracy check to avoid missing on a roll of $ff.
 IF DEF(_BUGFIX)
     ld a, b
     cp $FF ; Is the value $FF?
@@ -5651,6 +6018,21 @@ ENDC
 	jr nc, .moveMissed
 	ret
 .moveMissed
+; CWE-682 Keep potential damage until Jump Kick computes its crash penalty.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	and a
+	ld a, [wPlayerMoveEffect]
+	jr z, .checkKick
+	ld a, [wEnemyMoveEffect]
+.checkKick
+	cp JUMP_KICK_EFFECT
+	jr nz, .clearDamage
+	ld a, 1
+	ld [wMoveMissed], a
+	ret
+.clearDamage
+ENDC
 	xor a
 	ld hl, wDamage ; zero the damage
 	ld [hli], a
@@ -5671,16 +6053,7 @@ ENDC
 
 ; values for player turn
 CalcHitChance:
-; In the original code, wPlayerMoveAccuracy is not reset each turn before being scaled
-; which affects multi turn moves like Rage and Thrash which don't reload the accuracy between turns
-; we explicitly reset the scaled accuracy from wPlayerMoveAccuracy each turn here to fix this
-IF DEF(_BUGFIX)
-	ld a, [wPlayerMoveAccuracy]
-	ld [wScaledPlayerMoveAccuracy], a
-	ld hl, wScaledPlayerMoveAccuracy
-ELSE
 	ld hl, wPlayerMoveAccuracy
-ENDC
 	ldh a, [hWhoseTurn]
 	and a
 	ld a, [wPlayerMonAccuracyMod]
@@ -5705,7 +6078,9 @@ ENDC
 	ldh [hMultiplicand + 1], a
 	ld a, [hl]
 	ldh [hMultiplicand + 2], a ; set multiplicand to move accuracy
+IF !DEF(_BUGFIX)
 	push hl
+ENDC
 	ld d, $02 ; loop has two iterations
 ; loop to do the calculations, the first iteration multiplies by the accuracy ratio and
 ; the second iteration multiplies by the evasion ratio
@@ -5746,8 +6121,11 @@ ENDC
 ; if calculated hit chance over 0xFF
 	ld a, $ff ; set the hit chance to 0xFF
 .storeAccuracy
+; CWE-682 Return the scaled result in A without modifying either base accuracy.
+IF !DEF(_BUGFIX)
 	pop hl
 	ld [hl], a ; store the hit chance in the move accuracy variable
+ENDC
 	ret
 
 ; multiplies damage by a random percentage from ~85% to 100%
@@ -5789,10 +6167,17 @@ RandomizeDamage:
 
 ; for more detailed commentary, see equivalent function for player side (ExecutePlayerMove)
 ExecuteEnemyMove:
+; CWE-670 Still report frozen status when the skipped turn arrives.
+IF DEF(_BUGFIX)
+	ld a, [wEnemyMonStatus]
+	bit FRZ, a
+	jr nz, .checkFrozen
+ENDC
 	ld a, [wEnemySelectedMove]
 	ASSERT CANNOT_MOVE == $ff
 	inc a
 	jp z, ExecuteEnemyMoveDone
+.checkFrozen
 	call PrintGhostText
 	jp z, ExecuteEnemyMoveDone
 	ld a, [wLinkState]
@@ -5802,6 +6187,11 @@ ExecuteEnemyMove:
 	ld a, [wSerialExchangeNybbleReceiveData]
 	cp LINKBATTLE_STRUGGLE
 	jr z, .executeEnemyMove
+; CWE-665 Process frozen status on both peers so Mirror Move sees the same history.
+IF DEF(_BUGFIX)
+	cp LINKBATTLE_NO_ACTION
+	jr z, .executeEnemyMove
+ENDC
 	cp 4
 	ret nc
 .executeEnemyMove
@@ -6128,8 +6518,19 @@ CheckEnemyStatusConditions:
 	ld [hli], a
 	xor a
 	ld [hl], a
+; CWE-682 Confusion self-damage ignores the opposing Reflect.
+IF DEF(_BUGFIX)
+	ld hl, wPlayerBattleStatus3
+	ld a, [hl]
+	push af
+	res HAS_REFLECT_UP, [hl]
+ENDC
 	call GetDamageVarsForEnemyAttack
 	call CalculateDamage
+IF DEF(_BUGFIX)
+	pop af
+	ld [wPlayerBattleStatus3], a
+ENDC
 	pop af
 	pop hl
 	ld [hl], a
@@ -6169,6 +6570,10 @@ CheckEnemyStatusConditions:
 	call PrintText
 .monHurtItselfOrFullyParalysed
 	ld hl, wEnemyBattleStatus1
+; CWE-459 Interrupting enemy Fly or Dig must clear invulnerability too.
+IF DEF(_BUGFIX)
+	res INVULNERABLE, [hl]
+ENDC
 	ld a, [hl]
 	; clear bide, thrashing about, charging up, and multi-turn moves such as warp
 	and ~((1 << STORING_ENERGY) | (1 << THRASHING_ABOUT) | (1 << CHARGING_UP) | (1 << USING_TRAPPING_MOVE))
@@ -6234,6 +6639,14 @@ CheckEnemyStatusConditions:
 	ld [hl], a
 	ld a, BIDE
 	ld [wEnemyMoveNum], a
+; CWE-670 Bide skips accuracy checks but still respects Fly and Dig.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerBattleStatus1]
+	and 1 << INVULNERABLE
+	jr z, .bideReady
+	ld [wMoveMissed], a
+.bideReady
+ENDC
 	call SwapPlayerAndEnemyLevels
 	ld hl, HandleIfEnemyMoveMissed ; skip damage calculation, DecrementPP and MoveHitTest
 	jp .enemyReturnToHL
@@ -6307,6 +6720,10 @@ GetCurrentMove:
 	jr nz, .selected
 	ld a, [wPlayerSelectedMove]
 .selected
+; CWE-129 Bound both sides and the debug move before stat and name lookups.
+IF DEF(_BUGFIX)
+	call CheckedMoveID
+ENDC
 	ld [wNameListIndex], a
 	dec a
 	ld hl, Moves
@@ -6463,7 +6880,7 @@ LoadEnemyMonData:
 	ld a, [wEnemyMonSpecies2]
 	ld [wPokedexNum], a
 	predef IndexToPokedex
-; avoid marking a pokemon as seen if it's not identified via the silph scope
+; CWE-203 A new Pokédex entry can reveal an unidentified ghost.
 IF DEF(_BUGFIX)
 	call IsGhostBattle
 	jr z, .noMarkSeen
@@ -6472,8 +6889,14 @@ ENDC
 	dec a
 	ld c, a
 	ld b, FLAG_SET
+; CWE-129 Missing species have no seen bit.
+IF DEF(_BUGFIX)
+	cp NUM_POKEMON
+	jr nc, .noMarkSeen
+ENDC
 	ld hl, wPokedexSeen
 	predef FlagActionPredef ; mark this mon as seen in the pokedex
+; CWE-203 Skip only the seen flag for disguised encounters.
 IF DEF(_BUGFIX)
 .noMarkSeen
 ENDC
@@ -6803,8 +7226,8 @@ ApplyBadgeStatBoosts:
 	ld a, [wObtainedBadges]
 	ld b, a
 	ld hl, wBattleMonAttack
-; loop unrolled to fix badge boosts to match in game text
-; and the way it was fixed in FRLG
+; CWE-684 The Thunder Badge boosts Speed and the Soul Badge boosts Defense.
+; The order of the badge bits differs from the order of stats in RAM.
 IF DEF(_BUGFIX)
 	srl b
 	call c, .applyBoostToStat

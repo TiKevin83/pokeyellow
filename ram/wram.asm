@@ -1229,12 +1229,14 @@ wEnemyHPBarColor:: db
 wPartyMenuHPBarColors:: ds PARTY_LENGTH
 
 wStatusScreenHPBarColor:: db
+; CWE-330 Reserve four bytes for the gameplay generator state.
 IF DEF(_BUGFIX)
-wRandomSeed:: db
+wRandomSeed:: ds 4
 
-	ds 5
+; CWE-672 Only damage from a counterable attack this turn is eligible.
+wCounterDamage:: dw
 
-wScaledPlayerMoveAccuracy:: db
+	ds 1
 
 ELSE
 
@@ -2025,6 +2027,7 @@ wPikachuCollisionCounter:: db
 wPlayerIsTalkingToPikachu:: db
 wPikachuFollowCommandBufferSize:: db
 wPikachuFollowCommandBuffer:: ds 16
+; CWE-129 Use the end of the allocation as the exclusive command bound.
 wPikachuFollowCommandBufferEnd::
 
 wExpressionNumber:: db
@@ -2093,6 +2096,11 @@ wChosenColosseum2Cup:: db
 wPrinterConnectionOpen:: db
 wPrinterOpcode:: db
 wPikachuEmotionModifier:: db
+; CWE-287 Remember Oak’s gift in existing save padding without shifting fields.
+IF DEF(_BUGFIX)
+wStarterPikachuDVs:: dw
+wStarterPikachuRecorded:: db
+ENDC
 wYellowVersionMemoryEnd::
 
 	ds 128 - (wYellowVersionMemoryEnd - wYellowVersionMemory)

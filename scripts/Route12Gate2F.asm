@@ -69,7 +69,7 @@ GateUpstairsScript_PrintIfFacingUp:
 	ld a, [wSpritePlayerStateData1FacingDirection]
 	cp SPRITE_FACING_UP
 	jr z, .up
-; fix the route 12 gate binoculars
+; CWE-684 Show the wrong-side message when the player faces away from the view.
 IF DEF(_BUGFIX)
 	ld hl, RedsHouse1FPrintTVText.WrongSideText
 .up

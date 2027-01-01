@@ -1,6 +1,6 @@
 Random_::
+; CWE-330 Reduce correlations between successive gameplay rolls.
 IF DEF(_BUGFIX)
-; use the more thorough prng to minimize rng correlation effects
 	call XorshiftRandom
 	ldh [hRandomAdd], a
 	call XorshiftRandom
@@ -21,6 +21,7 @@ ELSE
 	ret
 ENDC
 
+; CWE-330 Advance the four-byte state once per random byte.
 IF DEF(_BUGFIX)
 ; luckytyphlosion implementation of xorshift prng
 ; ported from https://github.com/edrosten/8bit_rng

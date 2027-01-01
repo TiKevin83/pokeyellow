@@ -27,6 +27,33 @@ PlayerStepOutFromDoor::
 	res BIT_SCRIPTED_MOVEMENT_STATE, [hl]
 	ret
 
+; CWE-129 Cancel invalid table or function IDs and return control to the player.
+IF DEF(_BUGFIX)
+DispatchNPCMovement::
+	ld a, [wNPCMovementScriptPointerTableNum]
+	dec a
+	cp (.end - .tables) / 2
+	jr nc, _EndNPCMovementScript
+	add a
+	ld d, 0
+	ld e, a
+	ld hl, .tables
+	add hl, de
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
+	ld a, [wNPCMovementScriptFunctionNum]
+	cp [hl]
+	jr nc, _EndNPCMovementScript
+	jp CallFunctionInTable
+
+.tables
+	dw PalletMovementScriptPointerTable
+	dw PewterMuseumGuyMovementScriptPointerTable
+	dw PewterGymGuyMovementScriptPointerTable
+.end
+
+ENDC
 _EndNPCMovementScript::
 	ld hl, wStatusFlags5
 	res BIT_SCRIPTED_MOVEMENT_STATE, [hl]
@@ -45,11 +72,17 @@ _EndNPCMovementScript::
 	ret
 
 PalletMovementScriptPointerTable::
+; CWE-129 Bound this alternate pointer table.
+IF DEF(_BUGFIX)
+	db (.end - .entries) / 2
+.entries
+ENDC
 	dw PalletMovementScript_OakMoveLeft
 	dw PalletMovementScript_PlayerMoveLeft
 	dw PalletMovementScript_WaitAndWalkToLab
 	dw PalletMovementScript_WalkToLab
 	dw PalletMovementScript_Done
+.end
 
 PalletMovementScript_OakMoveLeft:
 	ld a, [wXCoord]
@@ -163,8 +196,14 @@ PalletMovementScript_Done:
 	jp EndNPCMovementScript
 
 PewterMuseumGuyMovementScriptPointerTable::
+; CWE-129 Bound this alternate pointer table.
+IF DEF(_BUGFIX)
+	db (.end - .entries) / 2
+.entries
+ENDC
 	dw PewterMovementScript_WalkToMuseum
 	dw PewterMovementScript_Done
+.end
 
 PewterMovementScript_WalkToMuseum:
 	ld a, BANK(Music_MuseumGuy)
@@ -217,8 +256,14 @@ PewterMovementScript_Done:
 	jp EndNPCMovementScript
 
 PewterGymGuyMovementScriptPointerTable::
+; CWE-129 Bound this alternate pointer table.
+IF DEF(_BUGFIX)
+	db (.end - .entries) / 2
+.entries
+ENDC
 	dw PewterMovementScript_WalkToGym
 	dw PewterMovementScript_Done
+.end
 
 PewterMovementScript_WalkToGym:
 	ld a, BANK(Music_MuseumGuy)

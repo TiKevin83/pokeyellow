@@ -11,6 +11,11 @@ _JumpMoveEffect:
 	ld a, [wEnemyMoveEffect]
 .next
 	dec a ; subtract 1, there is no special effect for 00
+; CWE-129 Reject zero and out-of-range effect IDs.
+IF DEF(_BUGFIX)
+	cp NUM_MOVE_EFFECTS
+	ret nc
+ENDC
 	add a ; x2, 16bit pointers
 	ld hl, MoveEffectPointerTable
 	ld b, 0
@@ -19,6 +24,12 @@ _JumpMoveEffect:
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a
+; CWE-476 Some in-range effects are handled elsewhere and have NULL entries.
+IF DEF(_BUGFIX)
+	ld a, h
+	or l
+	ret z
+ENDC
 	jp hl ; jump to special effect handler
 
 INCLUDE "data/moves/effects_pointers.asm"
@@ -33,12 +44,19 @@ SleepEffect:
 	ld bc, wPlayerBattleStatus2
 
 .sleepEffect
+; CWE-670 Sleep must pass normal checks and cannot cancel recharge.
+IF DEF(_BUGFIX)
+	ld a, [bc]
+	bit HAS_SUBSTITUTE_UP, a
+	jr nz, .didntAffect
+ELSE
 	ld a, [bc]
 	bit NEEDS_TO_RECHARGE, a ; does the target need to recharge? (hyper beam)
 	res NEEDS_TO_RECHARGE, a ; target no longer needs to recharge
 	ld [bc], a
 	jr nz, .setSleepCounter ; if the target had to recharge, all hit tests will be skipped
 	                        ; including the event where the target already has another status
+ENDC
 	ld a, [de]
 	ld b, a
 	and SLP_MASK
@@ -332,7 +350,7 @@ FreezeBurnParalyzeEffect:
 	ld hl, BurnedText
 	jp PrintText
 .freeze2
-; hyper beam bits aren't reset for the opponent's side
+; CWE-459 Clear pending Hyper Beam recharge when the player is frozen.
 IF DEF(_BUGFIX)
 	call ClearHyperBeam
 ENDC
@@ -422,6 +440,34 @@ StatModifierUpEffect:
 	jr nc, .ok
 	ld b, a
 .ok
+; CWE-682 Check the cap before committing either stage of a two-stage raise.
+IF DEF(_BUGFIX)
+	ld a, c
+	cp NUM_STATS - 1
+	jr nc, .commitRaise
+	push hl
+	ld hl, wBattleMonAttack
+	ldh a, [hWhoseTurn]
+	and a
+	jr z, .checkCap
+	ld hl, wEnemyMonAttack
+.checkCap
+	call ReadModifiedStat
+	ld a, [hli]
+	cp HIGH(MAX_STAT_VALUE)
+	jr nz, .belowCap
+	ld a, [hl]
+	cp LOW(MAX_STAT_VALUE)
+	jr z, .atCap
+.belowCap
+	pop hl
+.commitRaise
+	ld [hl], b
+	jr UpdateStatDone
+.atCap
+	pop hl
+	jp PrintNothingHappenedText
+ELSE
 	ld [hl], b
 	ld a, c
 	cp $4
@@ -496,6 +542,7 @@ UpdateStat:
 	ldh a, [hProduct + 3]
 	ld [hl], a
 	pop hl
+ENDC
 UpdateStatDone:
 	ld b, c
 	inc b
@@ -536,14 +583,43 @@ UpdateStatDone:
 	pop af
 	call nz, Bankswitch
 .applyBadgeBoostsAndStatusPenalties
-; Prevent reapplication of badge boosts
+; CWE-682 Rebuild the affected side once from base stats and current stages.
 IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	call RebuildBattleStats
+	ld hl, MonsStatsRoseText
+	jp PrintText
+
+ReadModifiedStat:
+	push bc
+	sla c
+	ld b, 0
+	add hl, bc
+	pop bc
+	ret
+
+; CWE-665 Bankswitch replaces A, so select the player inside this bank.
+RebuildPlayerBattleStats:
 	xor a
+RebuildBattleStats:
 	ld [wCalculateWhoseStats], a
 	ldh a, [hWhoseTurn]
+	push af
+	call CalculateModifiedStats
+	ld a, [wCalculateWhoseStats]
 	and a
-	call z, CalculateModifiedStats
-ENDC
+	jr nz, .enemy
+	call ApplyBurnAndParalysisPenaltiesToPlayer
+	call ApplyBadgeStatBoosts
+	jr .done
+.enemy
+	call ApplyBurnAndParalysisPenaltiesToEnemy
+.done
+	pop af
+	ldh [hWhoseTurn], a
+	ret
+
+ELSE
 	ldh a, [hWhoseTurn]
 	and a
 	call z, ApplyBadgeStatBoosts ; whenever the player uses a stat-up move, badge boosts get reapplied again to every stat,
@@ -559,6 +635,7 @@ RestoreOriginalStatModifier:
 	pop hl
 	dec [hl]
 
+ENDC
 PrintNothingHappenedText:
 	ld hl, NothingHappenedText
 	jp PrintText
@@ -649,6 +726,34 @@ StatModifierDownEffect:
 	jr nz, .ok
 	inc b ; increment mod to 1 (-6) if it would become 0 (-7)
 .ok
+; CWE-682 Validate the floor before changing stages and reuse the capped calculation.
+IF DEF(_BUGFIX)
+	ld a, c
+	cp NUM_STATS - 1
+	jr nc, .commitDrop
+	push hl
+	ld hl, wEnemyMonAttack
+	ldh a, [hWhoseTurn]
+	and a
+	jr z, .checkFloor
+	ld hl, wBattleMonAttack
+.checkFloor
+	call ReadModifiedStat
+	ld a, [hli]
+	and a
+	jr nz, .aboveFloor
+	ld a, [hl]
+	cp 1
+	jr z, .atFloor
+.aboveFloor
+	pop hl
+.commitDrop
+	ld [hl], b
+	jr UpdateLoweredStatDone
+.atFloor
+	pop hl
+	jp CantLowerAnymore
+ELSE
 	ld [hl], b ; save modified mod
 	ld a, c
 	cp $4
@@ -723,6 +828,7 @@ UpdateLoweredStat:
 	ld [hl], a
 	pop de
 	pop hl
+ENDC
 UpdateLoweredStatDone:
 	ld b, c
 	inc b
@@ -734,14 +840,17 @@ UpdateLoweredStatDone:
 	jr nc, .ApplyBadgeBoostsAndStatusPenalties
 	call PlayCurrentMoveAnimation2
 .ApplyBadgeBoostsAndStatusPenalties
-	ldh a, [hWhoseTurn]
-	and a
-; Prevent reapplication of badge boosts
+; CWE-665 Select the target explicitly before rebuilding its stats.
 IF DEF(_BUGFIX)
-	call nz, CalculateModifiedStats
+	ldh a, [hWhoseTurn]
+	xor 1
+	call RebuildBattleStats
+	ld hl, MonsStatsFellText
+	jp PrintText
+
+ELSE
 	ldh a, [hWhoseTurn]
 	and a
-ENDC
 	call nz, ApplyBadgeStatBoosts ; whenever the opponent uses a stat-down move, badge boosts get reapplied again to every stat,
 	                              ; even to those not affected by the stat-down move (will be boosted further)
 	ld hl, MonsStatsFellText
@@ -758,6 +867,7 @@ CantLowerAnymore_Pop:
 	pop hl
 	inc [hl]
 
+ENDC
 CantLowerAnymore:
 	ld a, [de]
 	cp ATTACK_DOWN_SIDE_EFFECT
@@ -1035,9 +1145,12 @@ FlinchSideEffect:
 	ld hl, wPlayerBattleStatus1
 	ld de, wEnemyMoveEffect
 .flinchSideEffect
+; CWE-670 A flinch roll cannot cancel recharge.
+IF !DEF(_BUGFIX)
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
 	call z, ClearHyperBeam
+ENDC
 	ld a, [de]
 	cp FLINCH_SIDE_EFFECT1
 	ld b, 10 percent + 1 ; chance of flinch (FLINCH_SIDE_EFFECT1)
@@ -1048,7 +1161,10 @@ FlinchSideEffect:
 	cp b
 	ret nc
 	set FLINCHED, [hl] ; set mon's status to flinching
+; CWE-670 Flinching delays recharge.
+IF !DEF(_BUGFIX)
 	call ClearHyperBeam
+ENDC
 	ret
 
 OneHitKOEffect:
@@ -1164,8 +1280,11 @@ TrappingEffect:
 .trappingEffect
 	bit USING_TRAPPING_MOVE, [hl]
 	ret nz
+; CWE-670 A trapping attempt cannot consume the target's recharge.
+IF !DEF(_BUGFIX)
 	call ClearHyperBeam ; since this effect is called before testing whether the move will hit,
                         ; the target won't need to recharge even if the trapping move missed
+ENDC
 	set USING_TRAPPING_MOVE, [hl] ; mon is now using a trapping move
 	call BattleRandom ; 3/8 chance for 2 and 3 attacks, and 1/8 chance for 4 and 5 attacks
 	and $3
@@ -1187,7 +1306,12 @@ FocusEnergyEffect:
 RecoilEffect:
 	jpfar RecoilEffect_
 
+; CWE-670 Secondary confusion respects an intact substitute.
 ConfusionSideEffect:
+IF DEF(_BUGFIX)
+	call CheckTargetSubstitute
+	ret nz
+ENDC
 	call BattleRandom
 	cp 10 percent ; chance of confusion
 	ret nc
@@ -1263,6 +1387,14 @@ ClearHyperBeam:
 	ld hl, wPlayerBattleStatus2
 .playerTurn
 	res NEEDS_TO_RECHARGE, [hl] ; mon no longer needs to recharge
+; CWE-459 A frozen mon loses its selection, so release forced moves on both sides.
+IF DEF(_BUGFIX)
+	res USING_RAGE, [hl]
+	dec hl ; BattleStatus1
+	ld a, [hl]
+	and ~((1 << STORING_ENERGY) | (1 << THRASHING_ABOUT) | (1 << CHARGING_UP) | (1 << USING_TRAPPING_MOVE) | (1 << INVULNERABLE))
+	ld [hl], a
+ENDC
 	pop hl
 	ret
 

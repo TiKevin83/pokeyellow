@@ -289,6 +289,10 @@ CeruleanCityRocketText:
 	lb bc, TM_DIG, 1
 	call GiveItem
 	jr c, .Success
+; CWE-670 Open the doorway while leaving the Rocket available for TM28.
+IF DEF(_BUGFIX)
+	farcall CeruleanMoveGuard
+ENDC
 	ld hl, .TM28NoRoomText
 	call PrintText
 	jr .Done

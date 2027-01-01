@@ -781,7 +781,10 @@ INCLUDE "data/maps/headers/Route18.asm"
 INCLUDE "data/maps/objects/Route18.asm"
 Route18_Blocks: INCBIN "maps/Route18.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedPokecenterCopy.blk"
+ENDC
 
 
 SECTION "Maps 14", ROMX
@@ -985,7 +988,10 @@ ViridianForest_Blocks: INCBIN "maps/ViridianForest.blk"
 UndergroundPathNorthSouth_Blocks: INCBIN "maps/UndergroundPathNorthSouth.blk"
 UndergroundPathWestEast_Blocks: INCBIN "maps/UndergroundPathWestEast.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedDiglettsCaveCopy.blk"
+ENDC
 
 SSAnneB1FRooms_Blocks:
 SSAnne2FRooms_Blocks: INCBIN "maps/SSAnne2FRooms.blk"
@@ -1020,7 +1026,10 @@ INCLUDE "scripts/PokemonTower6F.asm"
 INCLUDE "data/maps/objects/PokemonTower6F.asm"
 PokemonTower6F_Blocks: INCBIN "maps/PokemonTower6F.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedEmptyMap.blk"
+ENDC
 
 INCLUDE "data/maps/headers/PokemonTower7F.asm"
 INCLUDE "scripts/PokemonTower7F.asm"

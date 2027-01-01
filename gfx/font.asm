@@ -1,4 +1,7 @@
+; CWE-1164 The English title screen uses a different logo.
+IF !DEF(_BUGFIX)
 PokemonLogoJapanGraphics: INCBIN "gfx/title/pokemon_logo_japan.2bpp"
+ENDC
 FontGraphics:: INCBIN "gfx/font/font.1bpp"
 FontGraphicsEnd::
 

@@ -68,6 +68,10 @@ CableClubNPC::
 	jr nz, .choseNo
 	vc_hook Wireless_TryQuickSave_block_input
 	callfar SaveGameData
+; CWE-393 Skip the success sound and connection if the save was rejected.
+IF DEF(_BUGFIX)
+	jp c, .choseNo
+ENDC
 	call WaitForSoundToFinish
 	ld a, SFX_SAVE
 	call PlaySoundWaitForCurrent
@@ -129,7 +133,8 @@ CableClubNPC::
 	ld [wLetterPrintingDelayFlags], a
 	ret
 
-; seems to be similar of Serial_SyncAndExchangeNybble
+; CWE-561 No link path calls this alternate synchronization routine.
+IF !DEF(_BUGFIX)
 Serial_SyncAndExchangeNybbleDouble:
 	ld a, $ff
 	ld [wSerialExchangeNybbleReceiveData], a
@@ -177,6 +182,7 @@ Serial_SyncAndExchangeNybbleDouble:
 	ld [wLinkTimeoutFrames], a
 	ld [wLinkTimeoutFrames + 1], a
 	ret
+ENDC
 
 CableClubNPCAreaReservedFor2FriendsLinkedByCableText:
 	text_far _CableClubNPCAreaReservedFor2FriendsLinkedByCableText

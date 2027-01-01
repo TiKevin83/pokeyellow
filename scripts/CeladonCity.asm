@@ -6,7 +6,9 @@ CeladonCity_Script:
 	ret
 
 CeladonCity_ScriptPointers:
-	dw CeladonCityScript1
+; CWE-129 Include the one-entry table in script bounds checking.
+	def_script_pointers
+	dw_const CeladonCityScript1, SCRIPT_CELADONCITY_DEFAULT
 
 CeladonCityScript1:
 	ResetEvents EVENT_1B8, EVENT_1BF

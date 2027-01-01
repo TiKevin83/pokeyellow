@@ -22,9 +22,10 @@ sCurBoxData::  ds wBoxDataEnd - wBoxDataStart
 sTileAnimations:: db
 sGameDataEnd::
 sMainDataCheckSum:: db
-; adding this variable allows us to track whether the user turned off the power while saving
+; CWE-754 Record an interrupted save across power cycles.
 IF DEF(_BUGFIX)
 sSaveInProgress:: db
+; CWE-335 Keep the generator state across power cycles.
 sRandomSeed:: db
 	
 	ds 3

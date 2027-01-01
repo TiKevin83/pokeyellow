@@ -209,7 +209,8 @@ ROMX $39
 	"Pikachu Graphics 1"
 ROMX $3A
 	"bank3A"
-; bank $3B is empty
+ROMX $3B
+	"Shared Bugfix Routines"
 ROMX $3C
 	"Pikachu PCM"
 	"bank3C"

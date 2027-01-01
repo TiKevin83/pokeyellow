@@ -1326,8 +1326,8 @@ CheckForTilePairCollisions::
 	jr .retry
 .currentTileMatchesFirstInPair
 	inc hl
-; fix performance issue in collision detection
-; the original code can continue to loop unnecessarily after finding a match in the pair
+; CWE-193 Advance past the second tile so a mismatch resumes at the
+; next tileset ID instead of rereading the tile as an ID.
 IF DEF(_BUGFIX)
 	ld a, [hli]
 ELSE
@@ -1715,6 +1715,11 @@ CollisionCheckOnWater::
 	ret
 
 RunMapScript::
+; CWE-129 Reject unused map IDs before switching banks.
+IF DEF(_BUGFIX)
+	farcall ValidateCurrentMap
+	ret c
+ENDC
 	push hl
 	push de
 	push bc
@@ -1730,7 +1735,14 @@ RunMapScript::
 	call RunNPCMovementScript
 	ld a, [wCurMap]
 	call SwitchToMapRomBank
+; CWE-822 Fetch the script address from the ROM header for this map.
+IF DEF(_BUGFIX)
+	call GetMapHeaderPointer
+	ld de, wCurMapScriptPtr - wCurMapHeader
+	add hl, de
+ELSE
 	ld hl, wCurMapScriptPtr
+ENDC
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a
@@ -1801,10 +1813,13 @@ LoadPlayerSpriteGraphicsCommon::
 ; function to load data from the map header
 LoadMapHeader::
 	farcall MarkTownVisitedAndLoadToggleableObjects
+; CWE-561 Fall through to the shared header loader without the unused entry.
+IF !DEF(_BUGFIX)
 	jr _ContinueLoadMapHeader
 
 LoadUnvisitedMapHeader:: ; unreferenced
 	farcall LoadToggleableObjectData
+ENDC
 _ContinueLoadMapHeader:
 	ld a, [wCurMapTileset]
 	ld [wUnusedCurMapTilesetCopy], a
@@ -1815,8 +1830,11 @@ _ContinueLoadMapHeader:
 	res BIT_NO_PREVIOUS_MAP, a
 	ld [wCurMapTileset], a
 	ldh [hPreviousTileset], a
+; CWE-822 Refresh saved ROM addresses, including connected map headers.
+IF !DEF(_BUGFIX)
 	bit BIT_NO_PREVIOUS_MAP, b
 	ret nz
+ENDC
 	call GetMapHeaderPointer
 	ld de, wCurMapHeader
 	ld c, wCurMapHeaderEnd - wCurMapHeader
@@ -1860,6 +1878,12 @@ _ContinueLoadMapHeader:
 	ld [wObjectDataPointerTemp], a
 	ld a, [hli]
 	ld [wObjectDataPointerTemp + 1], a
+; CWE-822 Retain saved objects and sprites after refreshing the pointers.
+IF DEF(_BUGFIX)
+	ld a, [wUnusedCurMapTilesetCopy]
+	bit BIT_NO_PREVIOUS_MAP, a
+	ret nz
+ENDC
 	push hl
 	ld a, [wObjectDataPointerTemp]
 	ld l, a

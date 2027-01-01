@@ -736,7 +736,12 @@ OaksLab_TextPointers:
 	dw_const OaksLabPikachuDislikesPokeballsText1,      TEXT_OAKSLAB_PIKACHU_DISLIKES_POKEBALLS1
 	dw_const OaksLabPikachuDislikesPokeballsText2,      TEXT_OAKSLAB_PIKACHU_DISLIKES_POKEBALLS2
 
-OaksLab_TextPointers2:
+OaksLab_TextPointers2::
+; CWE-129 Bound this alternate pointer table.
+IF DEF(_BUGFIX)
+	db (.end - .entries) / 2
+.entries
+ENDC
 	dw OaksLabRivalText
 	dw OaksLabEeveePokeBallText
 	dw OaksLabOak1Text
@@ -746,6 +751,7 @@ OaksLab_TextPointers2:
 	dw OaksLabGirlText
 	dw OaksLabScientistText
 	dw OaksLabScientistText
+.end
 
 OaksLabRivalText:
 	text_asm
@@ -1038,6 +1044,16 @@ OaksLabPlayerReceivedMonText:
 	call AddPartyMon
 	ld a, LIGHT_BALL_GSC
 	ld [wPartyMon1CatchRate], a
+; CWE-287 Trainer names and IDs can match across different games.
+IF DEF(_BUGFIX)
+	ld hl, wPartyMon1DVs
+	ld a, [hli]
+	ld [wStarterPikachuDVs], a
+	ld a, [hl]
+	ld [wStarterPikachuDVs + 1], a
+	ld a, TRUE
+	ld [wStarterPikachuRecorded], a
+ENDC
 	call DisablePikachuOverworldSpriteDrawing
 	SetEvent EVENT_GOT_STARTER
 	ld hl, wStatusFlags4

@@ -184,6 +184,8 @@ PrinterLVTileGFX:
 INCBIN "gfx/printer/lv.1bpp"
 PrinterLVTileGFXEnd:
 
+; CWE-561 The remaining helpers and graphics belong to PrinterDebug.
+IF !DEF(_BUGFIX)
 PrinterDebug_LoadGFX:
 	ld hl, vChars1 + $7e0
 	ld de, Printer01TilesGFX
@@ -970,3 +972,4 @@ Printer2DataPacket5: ; unused
 Printer2DataPacket6: ; unused
 	db 15, 0, $00, 0
 	dw 15
+ENDC

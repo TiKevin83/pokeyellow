@@ -104,7 +104,16 @@ StarterPikachuEmotionCommand_pikapic:
 
 .RunPikapic:
 	call PlacePikapicTextBoxBorder
+; CWE-684 Keep the dark cave palette instead of coloring the portrait box.
+IF DEF(_BUGFIX)
+	ld a, [wMapPalOffset]
+	and a
+	jr nz, .dark
 	callfar LoadOverworldPikachuFrontpicPalettes
+.dark
+ELSE
+	callfar LoadOverworldPikachuFrontpicPalettes
+ENDC
 	call ResetPikaPicAnimBuffer
 	call LoadCurrentPikaPicAnimScriptPointer
 	call ExecutePikaPicAnimScript
@@ -843,6 +852,12 @@ PikaPicAnimCommand_thunderbolt:
 	jr .loop
 
 .UpdatePal:
+; CWE-684 Keep the emote timing without lighting an unlit cave.
+IF DEF(_BUGFIX)
+	ld a, [wMapPalOffset]
+	and a
+	jp nz, DelayFrames
+ENDC
 	ld a, b
 	ldh [rBGP], a
 	call UpdateCGBPal_BGP

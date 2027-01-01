@@ -200,7 +200,7 @@ PlayerMon2Text:
 	ld b, [hl]
 	ld a, [de]
 	sbc b
-; original code ignores underflow, if we underflow, print default text
+; CWE-191 A net HP gain would wrap the unsigned damage calculation.
 IF DEF(_BUGFIX)
 	jr c, .gainedHP
 ENDC
@@ -238,7 +238,7 @@ ENDC
 	ret c
 	ld hl, GoodText ; HP went down 70% or more
 	ret
-; fallback to default text for underflow
+; CWE-191 Use the default recall text on underflow.
 IF DEF(_BUGFIX)
 .gainedHP
 	pop bc

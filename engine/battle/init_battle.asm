@@ -57,7 +57,7 @@ InitBattleCommon:
 	farcall_ModifyPikachuHappiness PIKAHAPPY_GYMLEADER ; useless since already in bank3d
 	jp _InitBattleCommon
 
-; fixes for identifying ghosts via entering and leaving menus
+; CWE-203 Use the disguised name and sprite on both entry and menu return.
 IF DEF(_BUGFIX)
 LoadGhostPic:
 	ld hl, wMonHSpriteDim
@@ -90,7 +90,7 @@ InitWildBattle:
 	callfar IsGhostBattle
 	jr nz, .isNoGhost
 .isGhost
-; fixes for identifying ghosts via entering and leaving menus
+; CWE-203 Initialize the same disguise that menu redraws use.
 IF DEF(_BUGFIX)
 	call LoadGhostPic
 ELSE

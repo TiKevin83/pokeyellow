@@ -306,7 +306,7 @@ SlotMachine_StopWheel1Early:
 .loop
 	ld a, [hli]
 	cp HIGH(SLOTS7)
-; the original condition is never true, intended to compare against the zero flag
+; CWE-570 The carry condition never holds here. Test for a matching seven.
 IF DEF(_BUGFIX)
 	jr z, .stopWheel
 ELSE
@@ -336,6 +336,10 @@ SlotMachine_StopWheel2Early:
 ; player's odds.
 .sevenAndBarMode
 	call SlotMachine_FindWheel1Wheel2Matches
+; CWE-670 Only stop for a matching pair.
+IF DEF(_BUGFIX)
+	ret nz
+ENDC
 	ld a, [de]
 	cp HIGH(SLOTSBAR) + 1
 	ret nc
@@ -344,31 +348,56 @@ SlotMachine_StopWheel2Early:
 	ld [wSlotMachineWheel2SlipCounter], a
 	ret
 
+; CWE-697 Skip ordinary matches when looking for a seven or bar pair.
+IF DEF(_BUGFIX)
+SlotMachineComparePair:
+	cp [hl]
+	ret nz
+	ld a, [wSlotMachineFlags]
+	bit BIT_SLOTS_CAN_WIN_WITH_7_OR_BAR, a
+	ld a, [de]
+	ret z
+	cp HIGH(SLOTS7)
+	ret z
+	cp HIGH(SLOTSBAR)
+	ret
+ENDC
+
+MACRO compare_slot_pair
+IF DEF(_BUGFIX)
+	call SlotMachineComparePair
+ELSE
+	cp [hl]
+ENDC
+ENDM
+
 SlotMachine_FindWheel1Wheel2Matches:
 ; return whether wheel 1 and wheel 2's current positions allow a match (given
 ; that wheel 3 stops in a good position) in Z
 	ld hl, wSlotMachineWheel1BottomTile
 	ld de, wSlotMachineWheel2BottomTile
 	ld a, [de]
-	cp [hl] ; wheel 1 bottom, wheel 2 bottom
+	compare_slot_pair ; wheel 1 bottom, wheel 2 bottom
 	ret z
 	inc de
 	ld a, [de]
-	cp [hl] ; wheel 1 bottom, wheel 2 middle
+	compare_slot_pair ; wheel 1 bottom, wheel 2 middle
 	ret z
 	inc hl
-	cp [hl] ; wheel 1 middle, wheel 2 middle
+	compare_slot_pair ; wheel 1 middle, wheel 2 middle
 	ret z
 	inc hl
-	cp [hl] ; wheel 1 top, wheel 2 middle
+	compare_slot_pair ; wheel 1 top, wheel 2 middle
 	ret z
 	inc de
 	ld a, [de]
-	cp [hl] ; wheel 1 top, wheel 2 top
+	compare_slot_pair ; wheel 1 top, wheel 2 top
 	ret z
 	dec de
 	dec de
 	ret
+
+PURGE compare_slot_pair
 
 SlotMachine_CheckForMatches:
 	call SlotMachine_GetWheel3Tiles
@@ -860,7 +889,7 @@ LoadSlotMachineTiles:
 	call DisableLCD
 	ld hl, SlotMachineTiles2
 	ld de, vChars0
-; should be SlotMachineTiles2End - SlotMachineTiles2, or $18 tiles
+; CWE-126 Copy only the $18 available tiles into vChars0.
 IF DEF(_BUGFIX)
 	ld bc, SlotMachineTiles2End - SlotMachineTiles2
 ELSE
@@ -875,7 +904,7 @@ ENDC
 	call FarCopyData
 	ld hl, SlotMachineTiles2
 	ld de, vChars2 tile $25
-; should be SlotMachineTiles2End - SlotMachineTiles2, or $18 tiles
+; CWE-126 Use the same source bounds for the copy into vChars2.
 IF DEF(_BUGFIX)
 	ld bc, SlotMachineTiles2End - SlotMachineTiles2
 ELSE

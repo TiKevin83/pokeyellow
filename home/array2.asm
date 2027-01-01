@@ -1,7 +1,16 @@
 CallFunctionInTable::
 ; Call function a in jumptable hl.
 ; de is not preserved.
+; CWE-129 Bound zero-based script IDs before doubling the offset.
+IF DEF(_BUGFIX)
+	cp [hl]
+	ret nc
+ENDC
 	push hl
+; CWE-129 Skip the length byte while preserving the caller's table pointer.
+IF DEF(_BUGFIX)
+	inc hl
+ENDC
 	push de
 	push bc
 	add a

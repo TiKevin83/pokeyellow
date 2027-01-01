@@ -89,6 +89,7 @@ SafariZoneGateLeavingSafariScript:
 	xor a
 	ld [wNumSafariBalls], a
 	ld [wSafariSteps], a
+; CWE-459 Clear both step bytes on game over instead of clearing one twice.
 IF DEF(_BUGFIX)
 	ld [wSafariSteps + 1], a
 ELSE
@@ -120,6 +121,7 @@ SafariZoneGateSetScriptAfterMoveScript:
 	call SafariZoneGateReturnSimulatedJoypadStateScript
 	ret nz
 	call Delay3
+; CWE-457 Derive the next script from saved state after a reload.
 IF DEF(_BUGFIX)
 	; The next-script scratch byte is not saved. We can rebuild it from the
 	; event so choosing not to leave, saving and reloading is safe.

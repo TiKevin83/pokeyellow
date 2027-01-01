@@ -579,7 +579,7 @@ CanWalkOntoTile:
 	ld a, [hli]        ; x#SPRITESTATEDATA1_YPIXELS
 	add $4             ; align to blocks (Y pos is always 4 pixels off)
 	add d              ; add Y delta
-; fix the bottom row of the screen being treated as offscreen
+; CWE-193 The bottom row ($80) is still on screen.
 IF DEF(_BUGFIX)
 	cp $81
 ELSE
@@ -589,7 +589,7 @@ ENDC
 	inc l
 	ld a, [hl]         ; x#SPRITESTATEDATA1_XPIXELS
 	add e              ; add X delta
-; fix the rightmost column of the screen being treated as offscreen
+; CWE-193 The rightmost column ($90) is still on screen.
 IF DEF(_BUGFIX)
 	cp $91
 ELSE

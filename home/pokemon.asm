@@ -81,6 +81,8 @@ DrawHPBar::
 LoadMonData::
 	jpfar LoadMonData_
 
+; CWE-561 No callers write moves through this helper.
+IF !DEF(_BUGFIX)
 OverwritewMoves::
 ; Write c to [wMoves + b]. Unused.
 	ld hl, wMoves
@@ -90,6 +92,7 @@ OverwritewMoves::
 	ld a, c
 	ld [hl], a
 	ret
+ENDC
 
 LoadFlippedFrontSpriteByMonIndex::
 	ld a, 1
@@ -389,6 +392,8 @@ PrintLevelCommon::
 	ld b, LEFT_ALIGN | 1 ; 1 byte
 	jp PrintNumber
 
+; CWE-561 No callers read moves through this helper.
+IF !DEF(_BUGFIX)
 GetwMoves::
 ; Unused. Returns the move at index a from wMoves in a
 	ld hl, wMoves
@@ -397,6 +402,7 @@ GetwMoves::
 	add hl, bc
 	ld a, [hl]
 	ret
+ENDC
 
 ; copies the base stat data of a pokemon to wMonHeader
 ; INPUT:

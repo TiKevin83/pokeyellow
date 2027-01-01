@@ -124,6 +124,8 @@ DebugNewGameItemsList:
 	db PP_UP, 99
 	db -1 ; end
 
+; CWE-1164 The debug party uses DebugNewGameItemsList above.
+IF !DEF(_BUGFIX)
 DebugUnusedList: ; unreferenced
 	db OLD_AMBER, 1
 	db DOME_FOSSIL, 1
@@ -158,6 +160,7 @@ DebugUnusedList: ; unreferenced
 	db TM_REST, 10
 	db TM_SUBSTITUTE, 10
 	db -1 ; end
+ENDC
 ELSE
 	ret
 ENDC

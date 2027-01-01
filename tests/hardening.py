@@ -2,10 +2,11 @@
 
 Usage: python tests/hardening.py pokeyellow.gbc
 Requires pyboy==2.8.1 and the matching .sym file. The CPU executes the actual
-ROM routines; only presentation routines are stubbed by this harness.
+ROM routines with presentation stubbed and controlled random rolls.
 """
 
 import argparse
+from collections import Counter
 from pathlib import Path
 import unittest
 
@@ -17,8 +18,13 @@ class HardeningTests(unittest.TestCase):
     def setUpClass(cls):
         cls.cpu = BattleRoutines(ROM)
         for label in ('Delay3', 'UpdateSprites', 'DisplayTextID',
-                      'SafariZoneEntranceAutoWalk'):
+                      'SafariZoneEntranceAutoWalk', 'PrintText'):
             cls.cpu.patch(label, [0xc9])
+        # Return a success flag instead of playing the healing animation or text.
+        cls.cpu.patch('HealEffect_.playAnim', [0x3e, 1, 0xc9])
+        cls.cpu.patch('HealEffect_.failed', [0xaf, 0xc9])
+        # Use the supplied byte in hRandomAdd for each trash can roll.
+        cls.cpu.patch('Random', [0xf0, cls.cpu.address('hRandomAdd') & 255, 0xc9])
 
     @classmethod
     def tearDownClass(cls):
@@ -26,6 +32,45 @@ class HardeningTests(unittest.TestCase):
 
     def setUp(self):
         self.cpu.reset(0)
+
+    def test_healing_checks_both_hp_bytes(self):
+        b = self.cpu
+        recover, softboiled, rest = 0x69, 0x87, 0x9c
+        cases = [(100, 100), (300, 300), (99, 100), (255, 256),
+                 (45, 300), (44, 300), (45, 556), (44, 556), (1, 511)]
+        for turn, mon, side in ((0, 'wBattleMon', 'wPlayer'), (1, 'wEnemyMon', 'wEnemy')):
+            for move in (recover, softboiled, rest):
+                for hp, maximum in cases:
+                    with self.subTest(turn=turn, move=move, hp=hp, maximum=maximum):
+                        b.reset(turn)
+                        b.set(side + 'MoveNum', move)
+                        b.set_hp(mon + 'HP', hp)
+                        b.set_hp(mon + 'MaxHP', maximum)
+                        b.set(mon + 'Status', 8)  # Poison
+                        b.run('HealEffect_')
+                        self.assertEqual(b.game.register_file.A, int(hp < maximum))
+                        amount = maximum if move == rest else maximum // 2
+                        self.assertEqual(b.hp(mon + 'HP'), min(hp + amount, maximum))
+                        slept = move == rest and hp < maximum
+                        self.assertEqual(b.get(mon + 'Status'), 2 if slept else 8)
+
+    def test_three_choice_trash_cans_use_all_adjacent_pairs(self):
+        b = self.cpu
+        dest = b.address('wSecondLockTrashCanIndex')
+        for first in (1, 3, 5, 6, 8, 9, 11, 13):
+            with self.subTest(first=first):
+                b.set('wGymTrashCanIndex', first)
+                counts = Counter()
+                for roll in range(256):
+                    b.set('hRandomAdd', roll)
+                    b.run('Yellow_SampleSecondTrashCan')
+                    counts[tuple(b.game.memory[dest:dest + 2])] += 1
+                # The 5-by-3 grid is numbered down each column. Each row
+                # cycles through its three neighbors in ascending order.
+                x, y = divmod(first, 3)
+                low, mid, high = [i for i in range(15)
+                                  if abs(i // 3 - x) + abs(i % 3 - y) == 1]
+                self.assertEqual(counts, {(low, mid): 85, (mid, high): 85, (high, low): 86})
 
     def test_follow_buffer_saturates_without_wraparound(self):
         b = self.cpu
@@ -41,7 +86,7 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(b.game.memory[start - 8:start - 1], [0xa5] * 7)
         self.assertEqual(b.game.memory[end:end + 256], [0xa5] * 256)
         # Space freed by the consumer must be reusable.
-        b.run('Func_fcc92')
+        b.run('GetNextPikachuFollowCommand')
         self.assertEqual(b.game.register_file.A, 1)
         self.assertEqual(b.get('wPikachuFollowCommandBufferSize'), 14)
         b.game.register_file.A = 8
@@ -61,7 +106,7 @@ class HardeningTests(unittest.TestCase):
                     self.assertEqual(b.game.register_file.A, 0)
                 b.run('AreThereAtLeastTwoStepsInPikachuFollowCommandBuffer')
                 self.assertFalse(b.game.register_file.F & 0x10)
-                b.run('Func_fcc92')
+                b.run('GetNextPikachuFollowCommand')
                 self.assertTrue(b.game.register_file.F & 0x10)
                 self.assertEqual(b.get('wPikachuFollowCommandBufferSize'), size)
                 self.assertEqual(b.game.memory[start:start + 256], [0xa5] * 256)
@@ -87,7 +132,7 @@ class HardeningTests(unittest.TestCase):
                 self.assertEqual(b.game.register_file.A, size + 1 if size else 0)
                 b.run('AreThereAtLeastTwoStepsInPikachuFollowCommandBuffer')
                 self.assertEqual(bool(b.game.register_file.F & 0x10), size >= 2)
-                b.run('Func_fcc92')
+                b.run('GetNextPikachuFollowCommand')
                 self.assertEqual(b.get('wPikachuFollowCommandBufferSize'), max(size - 1, 0))
                 if size:
                     self.assertEqual(b.game.register_file.A, 1)

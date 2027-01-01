@@ -68,13 +68,14 @@ GymTrashScript:
 .done
 	jp PrintPredefTextID
 
+; CWE-1164 Yellow uses GymTrashCans3c for the second lock.
+IF !DEF(_BUGFIX)
 GymTrashCans:
 ; byte 0: mask for random number
 ; bytes 1-4: indices of the trash cans that can have the second lock
 ; Note that the mask is simply the number of valid trash can indices that
 ; follow. The remaining bytes are filled with -1 to pad the length of each entry
 ; to 5 bytes.
-; This is functionally replaced with GymTrashCans3a but was never removed from source.
 
 	db 2,  1,  3, -1, -1 ; 0
 	db 3,  0,  2,  4, -1 ; 1
@@ -91,6 +92,7 @@ GymTrashCans:
 	db 2,  9, 13, -1, -1 ; 12
 	db 3, 10, 12, 14, -1 ; 13
 	db 2, 11, 13, -1, -1 ; 14
+ENDC
 
 VermilionGymTrashSuccessText1::
 	text_far _VermilionGymTrashSuccessText1

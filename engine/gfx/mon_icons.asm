@@ -205,6 +205,8 @@ WriteMonPartySpriteOAMBySpecies:
 	ld [wOAMBaseTile], a
 	jr WriteMonPartySpriteOAM
 
+; CWE-561 Omit the unused icon loader and keep the shared OAM writer.
+IF !DEF(_BUGFIX)
 UnusedPartyMonSpriteFunction:
 ; This function is unused and doesn't appear to do anything useful. It looks
 ; like it may have been intended to load the tile patterns and OAM data for
@@ -242,6 +244,7 @@ UnusedPartyMonSpriteFunction:
 	ld b, a
 	pop hl
 	jp CopyVideoData
+ENDC
 
 WriteMonPartySpriteOAM:
 ; Write the OAM blocks for the first animation frame into the OAM buffer and
