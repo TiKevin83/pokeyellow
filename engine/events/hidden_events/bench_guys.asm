@@ -9,10 +9,18 @@ PrintBenchGuyText:
 	ret z
 	cp b
 	jr z, .match
+.next
 	inc hl
 	inc hl
 	jr .loop
 .match
+; CWE-125 Keep the map in b and skip both remaining fields on a mismatch.
+IF DEF(_BUGFIX)
+	ld a, [wSpritePlayerStateData1FacingDirection]
+	cp [hl]
+	jr nz, .next
+	inc hl
+ELSE
 	ld a, [hli]
 	ld b, a
 	ld a, [wSpritePlayerStateData1FacingDirection]
@@ -23,6 +31,7 @@ PrintBenchGuyText:
 	; bench guy from above. The bug is still present but will not be triggered
 	; in a regular play.
 	jr nz, .loop ; player isn't facing the bench guy
+ENDC
 	ld a, [hl]
 	jp PrintPredefTextID
 

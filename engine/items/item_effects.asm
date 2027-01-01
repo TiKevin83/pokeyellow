@@ -370,8 +370,10 @@ ItemUseBall:
 	cp GREAT_BALL
 	jr z, .skip4
 	ld b, 150
+IF !DEF(_BUGFIX)
 	cp ULTRA_BALL
 	jr z, .skip4
+ENDC
 
 .skip4
 
@@ -381,6 +383,7 @@ ItemUseBall:
 	ld b, 4
 	call Divide
 
+IF !DEF(_BUGFIX)
 ; If Y > 255, there are 3 shakes.
 ; Note that this shouldn't be possible.
 ; The maximum value of Y is (255 * 100) / 150 = 170.
@@ -388,6 +391,7 @@ ItemUseBall:
 	and a
 	ld b, $63 ; 3 shakes
 	jr nz, .setAnimData
+ENDC
 
 ; Calculate X * Y.
 	ld a, [wPokeBallCaptureCalcTemp]
@@ -1460,9 +1464,11 @@ ENDC
 	cp 100 ; is there already at least 25600 (256 * 100) stat experience?
 	jr nc, .vitaminNoEffect ; if so, vitamins can't add any more
 	add b ; add 2560 (256 * 10) stat experience
+IF !DEF(_BUGFIX)
 	jr nc, .noCarry3 ; a carry should be impossible here, so this will always jump
 	ld a, 255
 .noCarry3
+ENDC
 	ld [hl], a
 	pop hl
 	call .recalculateStats
@@ -2014,15 +2020,27 @@ ItemUsePokeFlute:
 	ld [wWereAnyMonsAsleep], a
 	ld b, ~SLP_MASK
 	ld hl, wPartyMon1Status
+IF DEF(_BUGFIX)
+	ld a, [wPartyCount]
+ENDC
 	call WakeUpEntireParty
 	ld a, [wIsInBattle]
 	dec a ; is it a trainer battle?
 	jr z, .skipWakingUpEnemyParty
 ; if it's a trainer battle
 	ld hl, wEnemyMon1Status
+IF DEF(_BUGFIX)
+	ld a, [wEnemyPartyCount]
+ENDC
 	call WakeUpEntireParty
 .skipWakingUpEnemyParty
 	ld hl, wBattleMonStatus
+; CWE-684 Active statuses can differ from the stored party data.
+IF DEF(_BUGFIX)
+	call WakeUpMon
+	ld hl, wEnemyMonStatus
+	call WakeUpMon
+ELSE
 	ld a, [hl]
 	and b ; remove Sleep status
 	ld [hl], a
@@ -2037,6 +2055,7 @@ ItemUsePokeFlute:
 	ld a, $1
 	ld [wWereAnyMonsAsleep], a
 .noMonsAsleep
+ENDC
 	call LoadScreenTilesFromBuffer2 ; restore saved screen
 	ld a, [wWereAnyMonsAsleep]
 	and a ; were any pokemon asleep before playing the flute?
@@ -2060,6 +2079,7 @@ ItemUsePokeFlute:
 
 ; wakes up all party pokemon
 ; INPUT:
+; a = occupied party slots in BUGFIX builds
 ; hl must point to status of first pokemon in party (player's or enemy's)
 ; b must equal ~SLP
 ; [wWereAnyMonsAsleep] should be initialized to 0
@@ -2067,6 +2087,31 @@ ItemUsePokeFlute:
 ; [wWereAnyMonsAsleep]: set to 1 if any pokemon were asleep
 WakeUpEntireParty:
 	ld de, PARTYMON_STRUCT_LENGTH
+; CWE-129 Only occupied slots count toward the flute's effect.
+IF DEF(_BUGFIX)
+	and a
+	ret z
+	cp PARTY_LENGTH + 1
+	ret nc
+	ld c, a
+.loop
+	call WakeUpMon
+	add hl, de
+	dec c
+	jr nz, .loop
+	ret
+
+WakeUpMon:
+	ld a, [hl]
+	and SLP_MASK
+	ret z
+	ld a, [hl]
+	and b
+	ld [hl], a
+	ld a, 1
+	ld [wWereAnyMonsAsleep], a
+	ret
+ELSE
 	ld c, PARTY_LENGTH
 .loop
 	ld a, [hl]
@@ -2083,6 +2128,7 @@ WakeUpEntireParty:
 	dec c
 	jr nz, .loop
 	ret
+ENDC
 
 Route12SnorlaxFluteCoords:
 	dbmapcoord  9, 62 ; one space West of Snorlax

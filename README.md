@@ -22,6 +22,8 @@ applies to the debug and Virtual Console targets.
 
 The [bugfix compilation](docs/bugfix-compilation.md) covers symptoms, fixes,
 developer mistakes, CWE classifications and source comparisons for each case.
+The [OWASP risk ratings](docs/owasp.md) estimate gameplay impact and
+likelihood for each report and [speedrunning technique](docs/owasp.md#speedrunning).
 For memory bounds, arithmetic and saved-state fixes, see
 [Bugfix hardening](docs/bugfix-hardening.md), including emulator regression tests.
 

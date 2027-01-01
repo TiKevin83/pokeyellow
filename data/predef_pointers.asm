@@ -16,7 +16,12 @@ PredefPointers::
 	add_predef ScaleSpriteByTwo
 	add_predef LoadMonBackPic
 	add_predef CopyDownscaledMonTiles
+; CWE-684 Resolve banked targets from the same symbols as their addresses.
+IF DEF(_BUGFIX)
+	add_predef JumpMoveEffect
+ELSE
 	add_predef JumpMoveEffect, $03 ; wrong bank
+ENDC
 	add_predef HealParty
 	add_predef MoveAnimation
 	add_predef DivideBCDPredef
@@ -97,8 +102,13 @@ PredefPointers::
 	add_predef DoInGameTradeDialogue
 	add_predef HallOfFamePC
 	add_predef DisplayDexRating
+IF DEF(_BUGFIX)
+	add_predef _LeaveMapAnim
+	add_predef EnterMapAnim
+ELSE
 	add_predef _LeaveMapAnim, $1E ; wrong bank
 	add_predef EnterMapAnim, $1E ; wrong bank
+ENDC
 	add_predef GetTileTwoStepsInFrontOfPlayer
 	add_predef CheckForCollisionWhenPushingBoulder
 	add_predef PrintStrengthText

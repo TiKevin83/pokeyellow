@@ -673,6 +673,13 @@ ENDC
 	ld [hl], a
 	ld [wHPBarNewHP+1], a
 	jr nc, .noOverkill
+; CWE-682 Leech Seed can only transfer the HP actually lost.
+IF DEF(_BUGFIX)
+	ld a, [wHPBarOldHP]
+	ld c, a
+	ld a, [wHPBarOldHP+1]
+	ld b, a
+ENDC
 	xor a         ; overkill: zero HP
 	ld [hli], a
 	ld [hl], a
@@ -684,7 +691,7 @@ ENDC
 	ret
 
 ; adds bc to enemy HP
-; bc isn't updated if HP subtracted was capped to prevent overkill
+; In the original game bc isn't capped on overkill.
 HandlePoisonBurnLeechSeed_IncreaseEnemyHP:
 	push hl
 	ld hl, wEnemyMonMaxHP
@@ -787,8 +794,10 @@ HandleEnemyMonFainted:
 	ld a, [hli]
 	or [hl] ; does battle mon have 0 HP?
 	jr nz, .skipReplacingBattleMon ; if not, skip replacing battle mon
-	call DoUseNextMonDialogue ; this call is useless in a trainer battle. it shouldn't be here
-	ret c
+	call DoUseNextMonDialogue ; clears the text box and saves the screen
+IF !DEF(_BUGFIX)
+	ret c ; trainer battles always return with carry clear
+ENDC
 	call ChooseNextMon
 .skipReplacingBattleMon
 	ld a, $1
@@ -850,6 +859,16 @@ ENDC
 	ld a, [wIsInBattle]
 	dec a
 	jr z, .wild_win
+; CWE-696 Free channel 5 before the faint, level-up and move-learning sounds.
+IF DEF(_BUGFIX)
+	ld a, [wLinkState]
+	cp LINK_STATE_BATTLING
+	jr z, .faintSound
+	ld a, [wLowHealthAlarm]
+	bit BIT_LOW_HEALTH_ALARM, a
+	call nz, EndLowHealthAlarm
+.faintSound
+ENDC
 	xor a
 	ld [wFrequencyModifier], a
 	ld [wTempoModifier], a
@@ -948,8 +967,7 @@ EnemyMonFaintedText:
 	text_end
 
 EndLowHealthAlarm:
-; This function is called when the player has the won the battle. It turns off
-; the low health alarm and prevents it from reactivating until the next battle.
+; Prevent HUD redraws from restarting the alarm during battle rewards.
 	xor a
 	ld [wLowHealthAlarm], a ; turn off low health alarm
 	ld [wChannelSoundIDs + CHAN5], a
@@ -1005,6 +1023,13 @@ ENDC
 	call LoadScreenTilesFromBuffer1
 .notLinkBattle
 	call EnemySendOut
+IF DEF(_BUGFIX)
+; A level-up or switch may have taken the player out of red HP.
+	ld hl, wLowHealthAlarmDisabled
+	bit 0, [hl]
+	res 0, [hl]
+	call nz, DrawPlayerHUDAndHPBar.updateLowHealthAlarm
+ENDC
 	xor a
 	ld [wEnemyMoveNum], a
 	ld [wActionResultOrTookBattleTurn], a
@@ -1195,9 +1220,11 @@ DoUseNextMonDialogue:
 	and a ; reset carry
 	ret
 .tryRunning
+IF !DEF(_BUGFIX)
 	ld a, [wCurrentMenuItem]
 	and a
 	jr z, .displayYesNoBox ; xxx when does this happen?
+ENDC
 	ld hl, wPartyMon1Speed
 	ld de, wEnemyMonSpeed
 	jp TryRunningFromBattle
@@ -2043,12 +2070,13 @@ DrawPlayerHUDAndHPBar:
 	ldh [hAutoBGTransferEnabled], a
 	ld hl, wPlayerHPBarColor
 	call GetBattleHealthBarColor
+.updateLowHealthAlarm
 	ld hl, wBattleMonHP
 	ld a, [hli]
 	or [hl]
 	jr z, .fainted
 	ld a, [wLowHealthAlarmDisabled]
-	and a ; has the alarm been disabled because the player has already won?
+	and a ; is the alarm disabled during rewards or victory?
 	ret nz ; if so, return
 	ld a, [wPlayerHPBarColor]
 	cp HP_BAR_RED
@@ -2896,10 +2924,12 @@ ENDC
 	dec a
 	cp c
 	jr z, .disabled
+IF !DEF(_BUGFIX)
 	ld a, [wPlayerBattleStatus3]
 	bit TRANSFORMED, a
 	jr nz, .transformedMoveSelected
 .transformedMoveSelected ; pointless
+ENDC
 	; Allow moves copied by Transform to be used.
 	ld a, [wCurrentMenuItem]
 	ld hl, wBattleMonMoves
@@ -3924,8 +3954,10 @@ ENDC
 	ld [wPlayerNumAttacksLeft], a
 	ld hl, GetPlayerAnimationType ; skip damage calculation (deal damage equal to last hit),
 	                              ; DecrementPP and MoveHitTest
+IF !DEF(_BUGFIX)
 	jp nz, .returnToHL  ; redundant leftover code, the case wPlayerNumAttacksLeft == 0
 						; is handled within CheckNumAttacksLeft
+ENDC
 	jp .returnToHL
 
 .RageCheck
@@ -4963,7 +4995,6 @@ CriticalHitTest:
 IF DEF(_BUGFIX)
 	jr z, .noFocusEnergyUsed      
 	sla b                        ; B starts at 0-127, so this cannot carry
-	jr c, .guaranteedCriticalHit
 	sla b                        ; (effective (base speed/2)*4)
 	jr c, .guaranteedCriticalHit
 ELSE
@@ -5008,13 +5039,6 @@ ELSE
 	ld b, $ff
 ENDC
 .SkipHighCritical
-; CWE-193 The original $ff cap can miss on a roll of $ff. This check
-; is redundant here since boosted thresholds below 256 are multiples of four.
-IF DEF(_BUGFIX)
-	ld a, b
-	inc a ; optimization of "cp $ff"
-	jr z, .guaranteedCriticalHit
-ENDC
 	call BattleRandom            ; generates a random value, in "a"
 	rlc a
 	rlc a
@@ -6718,8 +6742,10 @@ ENDC
 	dec [hl]
 	ld hl, GetEnemyAnimationType ; skip damage calculation (deal damage equal to last hit),
 	                             ; DecrementPP and MoveHitTest
+IF !DEF(_BUGFIX)
 	jp nz, .enemyReturnToHL ; redundant leftover code, the case wEnemyNumAttacksLeft == 0
 							; is handled within CheckNumAttacksLeft
+ENDC
 	jp .enemyReturnToHL
 .checkIfUsingRage
 	ld a, [wEnemyBattleStatus2]

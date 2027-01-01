@@ -168,7 +168,13 @@ ViridianForestTrainerTips4Text:
 
 ViridianForestLeavingSignText:
 	text_asm
+; CWE-684 Route the north exit to its own text in the shared sign bank.
+IF DEF(_BUGFIX)
+	ASSERT BANK(ViridianForestPrintLeavingSignText) == BANK(ViridianForestPrintTrainerTips1Text)
+	ld hl, ViridianForestPrintLeavingSignText
+ELSE
 	ld hl, ViridianForestPrintTrainerTips1Text ; supposed to be ViridianForestPrintLeavingSignText
+ENDC
 ViridianForestSign_Common:
 	ld b, BANK(ViridianForestPrintTrainerTips1Text)
 	call Bankswitch

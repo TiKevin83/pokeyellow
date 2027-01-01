@@ -615,6 +615,15 @@ PikaMovementFunc2_UpdateSpriteImageIdxWithPreviousImageIdxDirection:
 	or d
 	ld d, a
 PikaMovementFunc2_UpdateSpriteImageIdx:
+; CWE-672 The step timer clobbers HL. Advance the same two counters as jumps
+; so the frame stays in 0..3 when ordinary following resumes.
+IF DEF(_BUGFIX)
+	call CheckPikachuStepTimer2
+	call z, PikaMovementFunc2_Timer
+	ld hl, wSpritePlayerStateData1AnimFrameCounter - wSpritePlayerStateData1
+	add hl, bc
+	ld a, [hl]
+ELSE
 	ld hl, wSpritePlayerStateData1AnimFrameCounter - wSpritePlayerStateData1
 	add hl, bc
 	call CheckPikachuStepTimer2 ; does not preserve hl
@@ -625,6 +634,7 @@ PikaMovementFunc2_UpdateSpriteImageIdx:
 	rrca
 	rrca
 	and 3
+ENDC
 	or d
 	ld [wCurPikaMovementSpriteImageIdx], a
 	ret

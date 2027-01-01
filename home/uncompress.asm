@@ -26,8 +26,10 @@ _UncompressSpriteData::
 	ld b, HIGH(2 * SPRITEBUFFERSIZE)
 	xor a
 	call FillMemory           ; clear sprite buffer 1 and 2
+IF !DEF(_BUGFIX)
 	ld a, $1
 	ld [wSpriteInputBitCounter], a
+ENDC
 	ld a, $3
 	ld [wSpriteOutputBitOffset], a
 	xor a
@@ -64,10 +66,11 @@ ENDC
 	add a
 	add a
 	ld [wSpriteWidth], a
+IF DEF(_BUGFIX)
+INCLUDE "home/uncompress_fast.asm"
+ELSE
 	call ReadNextInputBit
-	ld [wSpriteLoadFlags], a ; initialize bit1 to 0 and bit0 to the first input bit
-                             ; this will load two chunks of data to sSpriteBuffer1 and sSpriteBuffer2
-                             ; bit 0 decides in which one the first chunk is placed
+	ld [wSpriteLoadFlags], a ; bit 0 selects the first buffer
 	; fall through
 
 ; uncompresses a chunk from the sprite input data stream (pointed to by wSpriteInputPtr) into sSpriteBuffer1 or sSpriteBuffer2
@@ -251,7 +254,7 @@ WriteSpriteBitsToBuffer::
 	ld [hl], a
 	ret
 
-; reads next bit from input stream and returns it in a
+; Return the next bit in A with Z set for zero.
 ReadNextInputBit::
 	ld a, [wSpriteInputBitCounter]
 	dec a
@@ -266,6 +269,8 @@ ReadNextInputBit::
 	ld [wSpriteInputCurByte], a
 	and $1
 	ret
+
+ENDC
 
 ; reads next byte from input stream and returns it in a
 ReadNextInputByte::
@@ -282,6 +287,7 @@ ReadNextInputByte::
 	ld a, b
 	ret
 
+IF !DEF(_BUGFIX)
 ; the nth item is 2^n - 1
 LengthEncodingOffsetList::
 	dw %0000000000000001
@@ -607,3 +613,4 @@ StoreSpriteOutputPointer::
 	ld [wSpriteOutputPtr+1], a
 	ld [wSpriteOutputPtrCached+1], a
 	ret
+ENDC

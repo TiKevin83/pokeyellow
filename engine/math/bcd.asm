@@ -110,7 +110,9 @@ DivideBCD::
 	pop de
 	ld a, $6
 	sub d
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	ret z
 .divResultBy10loop
 	push af

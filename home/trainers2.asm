@@ -40,13 +40,13 @@ IsFightingJessieJames::
 	cp $2a
 	ret c
 	ld de, JessieJamesPic
+; CWE-1164 Both branches already have the same picture pointer in DE.
+IF !DEF(_BUGFIX)
 	cp $2e
 	jr c, .dummy
-; CWE-1164 This second load repeats the pointer already in DE.
-IF !DEF(_BUGFIX)
 	ld de, JessieJamesPic ; possibly meant to add another pic
-ENDC
 .dummy
+ENDC
 	ld hl, wTrainerPicPointer
 	ld a, e
 	ld [hli], a

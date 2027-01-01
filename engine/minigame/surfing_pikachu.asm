@@ -412,7 +412,9 @@ SurfingMinigame_RunGame:
 	ld hl, wSurfingMinigamePikachuHP
 	ld a, [hli]
 	or [hl]
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .dead
 	call Random
 	ld [wSurfingMinigameWaveRandomValue], a
@@ -925,8 +927,10 @@ SurfingMinigame_TileInteraction:
 	cp $7 ; falling slope
 	jr z, .fallingSlope
 	ld a, [hl]
+IF !DEF(_BUGFIX)
 	cp $1
 	jp z, .wipeout
+ENDC
 	cp $2
 	jr z, .hardLanding
 	cp $3
@@ -937,18 +941,22 @@ SurfingMinigame_TileInteraction:
 	jr z, .roughLanding
 	cp $6
 	jr z, .hardLanding
+IF !DEF(_BUGFIX)
 	cp $7
 	jr z, .wipeout
+ENDC
 	jr .wipeout
 
 .risingSlope
 	ld a, [hl]
+IF !DEF(_BUGFIX)
 	cp $1
 	jr z, .wipeout
 	cp $2
 	jr z, .wipeout
 	cp $3
 	jr z, .wipeout
+ENDC
 	cp $4
 	jr z, .hardLanding
 	cp $5
@@ -969,19 +977,23 @@ SurfingMinigame_TileInteraction:
 	jr z, .roughLanding
 	cp $4
 	jr z, .hardLanding
+IF !DEF(_BUGFIX)
 	cp $5
 	jr z, .wipeout
 	cp $6
 	jr z, .wipeout
 	cp $7
 	jr z, .wipeout
+ENDC
 	jr .wipeout
 
 .waveFace
 .waveCrest
 	ld a, [hl]
+IF !DEF(_BUGFIX)
 	cp $1
 	jr z, .wipeout
+ENDC
 	cp $2
 	jr z, .hardLanding
 	cp $3
@@ -1551,7 +1563,9 @@ SurfingMinigame_AddRemainingHPToTotal:
 	ld hl, wSurfingMinigamePikachuHP
 	ld a, [hli]
 	or [hl]
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .dead
 	call SurfingMinigame_Deduct1HP
 	ld e, $1

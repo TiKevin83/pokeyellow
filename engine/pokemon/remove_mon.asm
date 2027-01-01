@@ -1,10 +1,42 @@
 _RemovePokemon::
 	ld hl, wPartyCount
+IF DEF(_BUGFIX)
+	ld b, PARTY_LENGTH
+ENDC
 	ld a, [wRemoveMonFromBox]
 	and a
 	jr z, .gotCount
 	ld hl, wBoxCount
+IF DEF(_BUGFIX)
+	ld b, MONS_PER_BOX
+ENDC
 .gotCount
+; CWE-129 Reject empty, oversized and out-of-range removals before writing.
+IF DEF(_BUGFIX)
+	ld a, b
+	cp [hl]
+	ret c
+	ld a, [wWhichPokemon]
+	cp [hl]
+	ret nc
+	ld c, a
+	dec [hl]
+	ld a, [hli]
+	sub c ; number of species after the removed slot
+	ld b, 0
+	add hl, bc ; preserves Z
+	jr z, .terminate
+; CWE-787 Bound the shift by the count even if the terminator is missing.
+	ld b, a
+.shiftMonSpeciesLoop
+	inc hl
+	ld a, [hld]
+	ld [hli], a
+	dec b
+	jr nz, .shiftMonSpeciesLoop
+.terminate
+	ld [hl], $ff
+ELSE
 	ld a, [hl]
 	dec a
 	ld [hli], a
@@ -22,6 +54,7 @@ _RemovePokemon::
 	ld [hli], a
 	inc a ; reached terminator?
 	jr nz, .shiftMonSpeciesLoop ; if not, continue shifting species
+ENDC
 
 	ld hl, wPartyMonOT
 	ld d, PARTY_LENGTH - 1 ; max number of pokemon to shift
@@ -37,10 +70,15 @@ _RemovePokemon::
 	cp d ; are we removing the last pokemon?
 	jr nz, .notRemovingLastMon ; if not, shift the pokemon below
 
+; CWE-170 Strings use a different terminator from species lists.
+IF DEF(_BUGFIX)
+	ld [hl], '@'
+ELSE
 	; bug: to erase a string, this should be ld [hl], '@'
 	; This is not needed, as wBoxSpecies/wPartySpecies determine if a slot is used.
 	; Besides, existing mon nick is left untouched
 	ld [hl], $ff
+ENDC
 	ret
 
 .notRemovingLastMon

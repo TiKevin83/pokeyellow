@@ -98,8 +98,8 @@ tools:
 
 
 RGBASMFLAGS += -Q8 -P includes.asm
-# Create a sym/map for debug purposes if `make` run with `DEBUG=1`
-ifeq ($(DEBUG),1)
+# The emulator tests also use local labels with no assembly references.
+ifneq (,$(filter 1,$(DEBUG) $(BUGFIX)))
 RGBASMFLAGS += -E
 endif
 
@@ -115,7 +115,7 @@ endif
 
 FORCE:
 
-$(pokeyellow_obj) $(pokeyellow_debug_obj) $(pokeyellow_vc_obj): .build-config
+$(pokeyellow_obj) $(pokeyellow_debug_obj) $(pokeyellow_vc_obj): .build-config Makefile
 
 $(pokeyellow_debug_obj): RGBASMFLAGS += -D _DEBUG
 $(pokeyellow_vc_obj):    RGBASMFLAGS += -D _YELLOW_VC

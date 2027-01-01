@@ -1,14 +1,16 @@
 # Pokémon Yellow bugfix compilation
 
-This audit covers **253 reported issues** in Pokémon Yellow and related releases. It compares the behavior of international Yellow with the fixes enabled by `BUGFIX=1` across battles, overworld events, menus, graphics, audio, storage, saves and link play.
+This audit covers **263 reported issues** in Pokémon Yellow and related releases. It compares the behavior of international Yellow with the fixes enabled by `BUGFIX=1` across battles, overworld events, menus, graphics, audio, storage, saves and link play.
 
-The patch addresses **163 entries** and reduces the risk in one more. International Yellow already handles 36 cases. The remaining entries cover other releases, intentional gameplay choices, potential defects and reports that still need confirmation.
+The patch addresses **174 entries** and reduces the risk in one more. International Yellow already handles 36 cases. The remaining entries cover other releases, intentional gameplay choices, potential defects and reports that still need confirmation.
 
-Each entry describes the symptom, the outcome with the fix or the expected behavior, and the underlying programming mistake where known. A source table shows which references mention the issue. Reports can overlap, and one report can describe several defects. Browse the [contents](#contents) or search by source ID or CWE number.
+Each entry describes the symptom, the outcome with the fix or the expected behavior, and the underlying programming mistake where known. Source tables and local revision IDs identify the evidence for each issue. Reports can overlap, and one report can describe several defects. Browse the [contents](#contents) or search by source ID or CWE number.
 
 ## Verification and limits
 
-The [gameplay](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites passed 102 checks on each of the release, debug and Virtual Console builds. The opening sequence matched all 124 sampled frames per build through the player’s room. With `BUGFIX=0`, the release ROM, debug ROM and VC patch matched their reference hashes.
+The [gameplay](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites passed 121 checks on each of the release, debug and Virtual Console builds. With `BUGFIX=0`, the release ROM, debug ROM and VC patch matched their reference hashes.
+
+With [faster sprite decompression](bugfix-hardening.md#sprite-decompression), the scripted opening reached the same position in the player’s room 191 frames earlier than the preceding patched build on each variant. All 380 compressed sprites decoded identically in both orientations.
 
 The tests run assembled routines with controlled inputs. Some simulate the display, sound, link partner or surrounding scripts. Full gameplay checks remain for some map events, movement sequences, graphics and link interactions. Use matching patched builds for link play because the battle rules and random draws have changed. Back up saves before testing. Interruption detection cannot roll back a write.
 
@@ -18,6 +20,8 @@ The tests run assembled routines with controlled inputs. Some simulate the displ
 - **Base** means the international Yellow path already addresses or avoids the problem. **Other** identifies another release or service. **Choice** records an unchanged rule or presentation decision.
 - **Not reproduced** records a negative replay result. **Latent** describes a conditional implementation concern. **Unverified** identifies a report that still needs reproduction or a stronger trace. Expected behavior describes the goal for an unresolved case.
 - **Developer mistake** describes the implementation error where known. For a choice or an unconfirmed report it records the limits of the evidence. [CWE](https://cwe.mitre.org/data/index.html) numbers describe programming mistakes by analogy for gameplay issues. They do not imply a security finding. Entries without an established Yellow defect can have no CWE.
+
+The [OWASP risk ratings](owasp.md) estimate the impact and likelihood of each reported behavior before the fix. The linked severity uses the OWASP matrix with gameplay factors. The score out of 10 ranks reports within each severity. Base, Other and Choice ratings are for comparison. Latent, Unverified and Not reproduced ratings are provisional.
 
 ### Source key
 
@@ -33,6 +37,7 @@ The tests run assembled routines with controlled inputs. Some simulate the displ
 
 ## Contents
 
+- [Save and quit RNG manipulation](#save-and-quit-rng-manipulation)
 - [Storage, rewards and travel](#storage-rewards-and-travel)
 - [Pikachu and the adventure](#pikachu-and-the-adventure)
 - [Battle mechanics and presentation](#battle-mechanics-and-presentation)
@@ -41,12 +46,21 @@ The tests run assembled routines with controlled inputs. Some simulate the displ
 - [Gameplay and presentation choices](#gameplay-and-presentation-choices)
 - [Reports specific to other versions](#reports-specific-to-other-versions)
 - [Map data, elevators and interactions](#map-data-elevators-and-interactions)
+- [Findings from source comments and Git history](#findings-from-source-comments-and-git-history)
+
+## Save and quit RNG manipulation
+
+[Critical · 8.65/10](owasp.md#speedrunning)
+
+The [Yellow speedrunning FAQ](https://www.speedrun.com/pkmnyellow/forums/g6pc5) documents using a completed save and a hard reset to influence encounters. This technique leaves the save intact. It is tracked separately from the 263 issue reports because its use can be permitted by category rules.
+
+Original Yellow draws on the hardware divider. Fort Knox uses [Xorshift](../engine/math/random.asm#L1), [saves four bytes of generator state](../engine/menus/save.asm#L411) and [restores them on Continue](../engine/menus/save.asm#L64). The [save tests](../tests/integrity.py#L162) check that state survives a reload. They do not establish that all manipulation is prevented.
 
 ## Storage, rewards and travel
 
 ### 001 · Box change cloning
 
-**Protected** · [CWE-754] · [G07], [D44]
+**Protected** · [CWE-754] · [G07], [D44] · [Medium · 6.00/10](owasp.md#issue-001)
 
 **Before** An interrupted box transfer can leave the party and the box reflecting different saves.
 
@@ -62,9 +76,9 @@ The copies could become durable independently, allowing the same Pokémon to app
 
 ### 002 · Continue accepts an interrupted save
 
-**Protected** · [CWE-754] · [G10], [H93], [D44]
+**Protected** · [CWE-754] · [G10], [H93], [D44] · [Critical · 7.70/10](owasp.md#issue-002)
 
-**Before** A reset during a multi-part save can leave data from two moments in a single file.
+**Before** A reset during a multi-part save can leave data from two moments in a single file. The [save corruption speedrun route](owasp.md#speedrunning) also relies on access beyond the inventory (191).
 
 **After** An interruption marker remains set until the final checksum is written. Continue refuses an unfinished snapshot.
 
@@ -78,7 +92,7 @@ A checksum could describe an intermediate set of copies and make partial progres
 
 ### 003 · New game inherits an old party
 
-**Protected** · [CWE-754] · [G11]
+**Protected** · [CWE-754] · [G11] · [High · 6.70/10](owasp.md#issue-003)
 
 **Before** A reset while replacing a save can mix the new player with old party records or an invalid count.
 
@@ -94,7 +108,7 @@ Separate copies and intermediate checksums let an incomplete snapshot look finis
 
 ### 004 · Reset during a trade
 
-**Mitigated** · [CWE-362], [CWE-393] · [G12]
+**Mitigated** · [CWE-362], [CWE-393] · [G12] · [Medium · 6.15/10](owasp.md#issue-004)
 
 **Before** One console can keep the outgoing Pokémon while the other has saved the incoming one.
 
@@ -112,7 +126,7 @@ The game deferred saving until after the animation and completion message. The c
 
 ### 005 · Depositing the last conscious Pokémon
 
-**Changed** · [CWE-754] · [G08], [T279]
+**Changed** · [CWE-754] · [G08], [T279] · [Medium · 5.25/10](owasp.md#issue-005)
 
 **Before** A party of fainted Pokémon remains after a PC or day-care deposit and can black out immediately.
 
@@ -130,7 +144,7 @@ The count check treated fainted members as usable replacements.
 
 ### 006 · PC withdrawal never returns
 
-**Changed** · [CWE-835] · [G01]
+**Changed** · [CWE-835] · [G01] · [Medium · 5.70/10](owasp.md#issue-006)
 
 **Before** An extreme experience total can keep the player waiting forever when withdrawing a boxed Pokémon.
 
@@ -148,7 +162,7 @@ An eight-bit level counter could wrap before reaching a larger experience thresh
 
 ### 007 · A level-one Pokémon jumps to level 100
 
-**Changed** · [CWE-191] · [B10]
+**Changed** · [CWE-191] · [B10] · [Critical · 8.20/10](owasp.md#issue-007)
 
 **Before** A small award can propel a newly generated Medium Slow Pokémon straight to the cap.
 
@@ -166,7 +180,7 @@ At level one the growth formula yields −54, which an unsigned experience field
 
 ### 008 · Rare Candy wraps the level byte
 
-**Changed** · [CWE-190] · [G05]
+**Changed** · [CWE-190] · [G05] · [Medium · 5.60/10](owasp.md#issue-008)
 
 **Before** Candy can raise an already invalid level and eventually turn 255 into zero.
 
@@ -184,7 +198,7 @@ The code checked equality with the limit instead of checking the entire upper ra
 
 ### 009 · Invalid moves during party healing
 
-**Changed** · [CWE-129], [CWE-670] · [H49]
+**Changed** · [CWE-129], [CWE-670] · [H49] · [Low · 3.60/10](owasp.md#issue-009)
 
 **Before** An invalid move can fetch unrelated PP data. Skipping a slot can also leave later moves untreated.
 
@@ -202,7 +216,7 @@ The base PP, bonus and display paths all trusted the move ID. The healing loop a
 
 ### 010 · Oak’s missing Poké Balls
 
-**Changed** · [CWE-252] · [W09]
+**Changed** · [CWE-252] · [W09] · [High · 5.25/10](owasp.md#issue-010)
 
 **Before** After the optional Route 22 battle Oak can announce five Poké Balls even when the bag is full. The player loses the offer.
 
@@ -220,7 +234,7 @@ The script set the event before calling GiveItem and ignored its failure result.
 
 ### 011 · Oak refuses the parcel
 
-**Changed** · [CWE-697] · [W28], [SY011]
+**Changed** · [CWE-697] · [W28], [SY011] · [High · 7.90/10](owasp.md#issue-011)
 
 **Before** Two owned species before receiving the Pokédex can make Oak offer a rating instead of accepting the parcel.
 
@@ -238,7 +252,7 @@ The script inferred story progression from the number of owned species.
 
 ### 012 · Friendship from ineffective items
 
-**Changed** · [CWE-670], [CWE-672] · [G16], [T65]
+**Changed** · [CWE-670], [CWE-672] · [G16], [T65] · [High · 6.90/10](owasp.md#issue-012)
 
 **Before** Repeated unsuccessful medicine, vitamin or capped stat-item uses can raise Pikachu’s friendship.
 
@@ -256,7 +270,7 @@ The friendship call could run regardless of the treatment result or use the menu
 
 ### 013 · Town Map repeats the current location
 
-**Changed** · [CWE-665], [CWE-125] · [G23]
+**Changed** · [CWE-665], [CWE-125] · [G23] · [Medium · 3.50/10](owasp.md#issue-013)
 
 **Before** From Route 1 the first Up can appear to do nothing. The Power Plant has the same problem with Down.
 
@@ -274,7 +288,7 @@ The first drawing used the current map but the first input used index zero.
 
 ### 014 · Cycling Road without a bicycle
 
-**Changed** · [CWE-841] · [W03], [SY014]
+**Changed** · [CWE-841] · [W03], [SY014] · [High · 6.35/10](owasp.md#issue-014)
 
 **Before** Holding Left can carry the player past the guard from the lane beside the counter.
 
@@ -292,7 +306,7 @@ Only the longer route through the upward walking script locked direction input.
 
 ### 015 · Ten coins under a slot machine
 
-**Changed** · [CWE-684] · [W04]
+**Changed** · [CWE-684] · [W04] · [Medium · 4.80/10](owasp.md#issue-015)
 
 **Before** Examining the hidden coins starts a machine instead.
 
@@ -310,7 +324,7 @@ A higher-priority machine event and a pickup shared (12, 15).
 
 ### 016 · Unreachable Safari gate Nugget
 
-**Changed** · [CWE-129] · [W40], [SY016]
+**Changed** · [CWE-129] · [W40], [SY016] · [Medium · 4.50/10](owasp.md#issue-016)
 
 **Before** Itemfinder can signal treasure the player cannot reach.
 
@@ -328,7 +342,7 @@ The original X coordinate of 10 was outside the gate’s eight columns.
 
 ### 017 · Repel expires after Continue
 
-**Changed** · [CWE-665] · [W11]
+**Changed** · [CWE-665] · [W11] · [Medium · 5.10/10](owasp.md#issue-017)
 
 **Before** Reloading loses unused protection.
 
@@ -346,7 +360,7 @@ The counter lived outside the saved range.
 
 ### 018 · Turning spends Repel
 
-**Changed** · [CWE-682] · [W12]
+**Changed** · [CWE-682] · [W12] · [Medium · 4.50/10](owasp.md#issue-018)
 
 **Before** A change of facing uses up protection without moving a tile.
 
@@ -364,7 +378,7 @@ Turning and stepping both called the encounter routine, which decremented the co
 
 ### 019 · Cut terrain and collision disagree
 
-**Changed** · [CWE-459] · [W08], [H33]
+**Changed** · [CWE-459] · [W08], [H33] · [Low · 4.30/10](owasp.md#issue-019)
 
 **Before** After crossing a connected border, a cut patch can look clear while grass encounters return, or a tree can block a clear-looking path.
 
@@ -382,7 +396,7 @@ Reloading rebuilt collision data without refreshing the visible portion of the p
 
 ### 020 · Walking NPCs slide while the map scrolls
 
-**Changed** · [CWE-670] · [W33]
+**Changed** · [CWE-670] · [W33] · [Medium · 3.10/10](owasp.md#issue-020)
 
 **Before** NPC positions can advance while their walking images stay on one frame.
 
@@ -400,7 +414,7 @@ The early exit for scrolling also bypassed the sprite image update.
 
 ### 021 · Pallet Town walkers obstruct Oak
 
-**Changed** · [CWE-684] · [W37], [W42]
+**Changed** · [CWE-684] · [W37], [W42] · [Medium · 4.25/10](owasp.md#issue-021)
 
 **Before** A wandering resident can block the lab door or overlap the escort.
 
@@ -418,7 +432,7 @@ Unrestricted roaming overlapped a fixed scripted path that ignores normal collis
 
 ### 022 · Pewter guide disappears at a dead end
 
-**Changed** · [CWE-684] · [W39]
+**Changed** · [CWE-684] · [W39] · [Low · 3.45/10](owasp.md#issue-022)
 
 **Before** The guide walks straight toward a blocked path and disappears there.
 
@@ -436,7 +450,7 @@ The exit list specified only eastward steps and ended at the obstruction.
 
 ### 023 · Delayed Pikachu after the Tower heal
 
-**Changed** · [CWE-665], [CWE-696] · [W49]
+**Changed** · [CWE-665], [CWE-696] · [W49] · [Low · 2.75/10](owasp.md#issue-023)
 
 **Before** A quick first step after revival can leave Pikachu behind or overlapping the player.
 
@@ -454,7 +468,7 @@ Eligibility was sampled before the map script healed the party. The first comman
 
 ### 024 · Forest Lass floats above grass
 
-**Changed** · [CWE-682] · [W51]
+**Changed** · [CWE-682] · [W51] · [Medium · 3.80/10](owasp.md#issue-024)
 
 **Before** A stationary trainer appears on top of tall grass instead of partly behind it.
 
@@ -472,7 +486,7 @@ The old priority test sampled the decorated top-right subtile while encounters s
 
 ### 025 · Sprites disappear during repeated lab exits
 
-**Not reproduced** · [W34]
+**Not reproduced** · [W34] · [Provisional · Low · 2.75/10](owasp.md#issue-025)
 
 **Before** The report describes missing people and ball graphics after repeated attempts to leave during starter selection.
 
@@ -488,7 +502,7 @@ No cause was established in Yellow. The report refers to a middle ball, while th
 
 ### 026 · A cave trainer can be challenged repeatedly
 
-**Protected** · [CWE-841] · [B26]
+**Protected** · [CWE-841] · [B26] · [Medium · 5.30/10](owasp.md#issue-026)
 
 **Before** Losing a wild battle during trainer detection can leave a challenge pending on return.
 
@@ -504,7 +518,7 @@ The trainer script could survive a map change without a valid encounter to finis
 
 ### 027 · Double resistance becomes a miss
 
-**Changed** · [CWE-682] · [B01], [SY027]
+**Changed** · [CWE-682] · [B01], [SY027] · [Low · 3.35/10](owasp.md#issue-027)
 
 **Before** A weak attack against two resisting types can display a miss even when it hits.
 
@@ -522,7 +536,7 @@ Integer division rounded the result to zero and the engine treated every zero as
 
 ### 028 · Sleep never counts down after trapping
 
-**Changed** · [CWE-670] · [B35]
+**Changed** · [CWE-670] · [B35] · [Medium · 5.00/10](owasp.md#issue-028)
 
 **Before** A combatant put to sleep as binding ends can keep skipping turns until cured.
 
@@ -540,7 +554,7 @@ The no-move sentinel bypassed the sleep handler left responsible for waking the 
 
 ### 029 · Silence after beating the Champion
 
-**Changed** · [CWE-684] · [B47]
+**Changed** · [CWE-684] · [B47] · [Low · 2.70/10](owasp.md#issue-029)
 
 **Before** An evolution can leave the victory scene silent until Oak appears.
 
@@ -558,7 +572,7 @@ Evolution stopped the theme while the final battle suppressed automatic map musi
 
 ### 030 · Residual damage after fainting
 
-**Changed** · [CWE-841] · [B54]
+**Changed** · [CWE-841] · [B54] · [Low · 2.60/10](owasp.md#issue-030)
 
 **Before** An attacker that faints from recoil or confusion can still receive a poison or burn message and animation.
 
@@ -576,7 +590,7 @@ The turn checked the defender’s survival before applying effects to the attack
 
 ### 031 · Disable builds Rage without damage
 
-**Changed** · [CWE-670] · [M]
+**Changed** · [CWE-670] · [M] · [Low · 4.30/10](owasp.md#issue-031)
 
 **Before** A missed Disable can raise the target’s Attack.
 
@@ -594,7 +608,7 @@ The Rage handler ran before Disable’s accuracy check despite the move having i
 
 ### 032 · Ball-specific capture bias
 
-**Protected** · [CWE-330] · [B04]
+**Protected** · [CWE-330] · [B04] · [Medium · 5.40/10](owasp.md#issue-032)
 
 **Before** Repeated draws from the original generator can distort the odds for balls that reject high rolls.
 
@@ -610,7 +624,7 @@ The rejection loop depended on draws from a correlated generator.
 
 ### 033 · Link animations disagree
 
-**Base** · [B52]
+**Base** · [B52] · [Comparison · Low · 3.05/10](owasp.md#issue-033)
 
 **Before** With different animation preferences the two players can see different effects such as Acid Armor’s disappearance.
 
@@ -628,7 +642,7 @@ The reported condition depends on separate preferences remaining active. Yellow 
 
 ### 034 · Options change on entry
 
-**Protected** · [CWE-665] · [Y22], [P23], [SY034]
+**Protected** · [CWE-665] · [Y22], [P23], [SY034] · [Low · 3.95/10](owasp.md#issue-034)
 
 **Before** Pressing Left or Right as the Options menu opens can change every setting at once.
 
@@ -646,7 +660,7 @@ The initializer reused input from the previous screen.
 
 ### 035 · Oak’s first battle reads beyond the party
 
-**Protected** · [CWE-125] · [Y37], [P38], [T6], [D19], [SY035]
+**Protected** · [CWE-125] · [Y37], [P38], [T6], [D19], [SY035] · [Medium · 3.50/10](owasp.md#issue-035)
 
 **Before** When Oak catches Pikachu, the player has an empty party. Data from the rival’s name can affect which battle transition plays.
 
@@ -664,7 +678,7 @@ The loop assumed a living lead existed.
 
 ### 036 · Pikachu walks off the command queue
 
-**Protected** · [CWE-787], [CWE-125] · [Y55], [P56], [T76], [T92], [W27], [L], [D18], [SY036]
+**Protected** · [CWE-787], [CWE-125] · [Y55], [P56], [T76], [T92], [W27], [L], [D18], [SY036] · [High · 6.65/10](owasp.md#issue-036)
 
 **Before** Leaving the follower behind can corrupt nearby state such as play time or friendship and destabilize the game.
 
@@ -682,7 +696,7 @@ The writer kept advancing the last index even after the allocated commands ran o
 
 ### 037 · Pikachu presses Victory Road switches
 
-**Base** · [T27]
+**Base** · [T27] · [Comparison · High · 5.40/10](owasp.md#issue-037)
 
 **Before** Early Japanese releases can count the follower as a boulder and lower a barrier.
 
@@ -698,7 +712,7 @@ A sprite occupancy check accepted a follower where a boulder was required.
 
 ### 038 · Bulbasaur offered for an absent starter
 
-**Protected** · [CWE-697] · [T33]
+**Protected** · [CWE-697] · [T33] · [High · 5.85/10](owasp.md#issue-038)
 
 **Before** A saved friendship score can qualify the player for the gift without the required companion present.
 
@@ -714,7 +728,7 @@ The score alone was used as proof that the eligible Pokémon was present.
 
 ### 039 · Several Pikachu qualify as the starter
 
-**Protected** · [CWE-287] · [T39]
+**Protected** · [CWE-287] · [T39] · [Low · 4.20/10](owasp.md#issue-039)
 
 **Before** Lookalikes can receive starter treatment, affecting walking and item reactions.
 
@@ -730,7 +744,7 @@ Original trainer information alone could identify more than one Pokémon.
 
 ### 040 · Sleeping Pikachu left in Pewter
 
-**Protected** · [CWE-459] · [T51]
+**Protected** · [CWE-459] · [T51] · [Low · 4.15/10](owasp.md#issue-040)
 
 **Before** The sleeping companion can disappear or leave a stale follower state after the party changes.
 
@@ -746,7 +760,7 @@ The event assumed the sleeping party member would remain available.
 
 ### 041 · A dancing Pikachu freezes after a jump
 
-**Protected** · [CWE-697] · [T59], [W50]
+**Protected** · [CWE-697] · [T59], [W50] · [Low · 2.80/10](owasp.md#issue-041)
 
 **Before** An interrupted animation stalls until its counter wraps.
 
@@ -762,7 +776,7 @@ An equality check missed overshot frames.
 
 ### 042 · First rival battle shows the wrong entry
 
-**Protected** · [CWE-684] · [T68], [B60]
+**Protected** · [CWE-684] · [T68], [B60] · [Medium · 3.80/10](owasp.md#issue-042)
 
 **Before** Pikachu slides into battle before it has left the Poké Ball in the story.
 
@@ -778,7 +792,7 @@ The follower entrance ignored the laboratory context.
 
 ### 043 · Link partners see different Pikachu entrances
 
-**Protected** · [CWE-684] · [T72], [B61]
+**Protected** · [CWE-684] · [T72], [B61] · [Low · 3.05/10](owasp.md#issue-043)
 
 **Before** One player sees Pikachu walk in while the other sees a Poké Ball.
 
@@ -794,7 +808,7 @@ Only the owner knows which Pokémon is the starter.
 
 ### 044 · Link partners hear different Pikachu cries
 
-**Protected** · [CWE-684] · [B48]
+**Protected** · [CWE-684] · [B48] · [Low · 3.05/10](owasp.md#issue-044)
 
 **Before** The owner can hear a voice clip while the peer hears a regular cry.
 
@@ -810,7 +824,7 @@ The special entrance selected a local voice clip without corresponding remote st
 
 ### 045 · Pikachu lights up Rock Tunnel
 
-**Protected** · [CWE-684] · [T109]
+**Protected** · [CWE-684] · [T109] · [Medium · 4.50/10](owasp.md#issue-045)
 
 **Before** An electric reaction can temporarily reveal the unlit map.
 
@@ -826,7 +840,7 @@ The effect restored a normal palette without checking darkness.
 
 ### 046 · Orange portrait box in darkness
 
-**Protected** · [CWE-684] · [T112]
+**Protected** · [CWE-684] · [T112] · [Low · 3.05/10](owasp.md#issue-046)
 
 **Before** Viewing Pikachu can leave a colored rectangle in Rock Tunnel.
 
@@ -842,7 +856,7 @@ The portrait loader assumed normal lighting.
 
 ### 047 · Water graphics damage Pikachu’s image
 
-**Base** · [T116]
+**Base** · [T116] · [Comparison · Low · 2.90/10](owasp.md#issue-047)
 
 **Before** The earlier tile transfer can corrupt the picture on water.
 
@@ -858,7 +872,7 @@ The report concerns conflicting video memory use in an earlier build.
 
 ### 048 · Vaporeon misses a same-level move
 
-**Protected** · [CWE-670] · [T119], [SY048]
+**Protected** · [CWE-670] · [T119], [SY048] · [High · 6.20/10](owasp.md#issue-048)
 
 **Before** Only the first of several moves learned at the same level is offered.
 
@@ -874,7 +888,7 @@ The scan stopped after one match.
 
 ### 049 · Vermilion Gym’s second switch
 
-**Protected** · [CWE-129], [CWE-571] · [T1], [D24], [SY049]
+**Protected** · [CWE-129], [CWE-571] · [T1], [D24], [SY049] · [High · 5.35/10](owasp.md#issue-049)
 
 **Before** A first switch along the edge can send the second switch to an unrelated location or leave it unreachable.
 
@@ -890,7 +904,7 @@ The chosen index went to the wrong register. A later attempted fix also reused a
 
 ### 050 · Predictable Red and Blue locks
 
-**Base** · [T206], [H29]
+**Base** · [T206], [H29] · [Comparison · Low · 4.25/10](owasp.md#issue-050)
 
 **Before** The earlier algorithm makes particular switch locations disproportionately likely.
 
@@ -906,7 +920,7 @@ The earlier mapping constrained the random choice before the second lock was pla
 
 ### 051 · Safari timeout outside the park
 
-**Protected** · [CWE-457], [CWE-459] · [T124], [H63], [W07], [W38], [D25]
+**Protected** · [CWE-457], [CWE-459] · [T124], [H63], [W07], [W38], [D25] · [High · 6.85/10](owasp.md#issue-051)
 
 **Before** After a save, reset or blackout the timer can continue outside and cause a wrong warp or repeated spin.
 
@@ -922,7 +936,7 @@ Transient script state and the persisted visit flag could disagree.
 
 ### 052 · Trainer Fly and unexpected encounters
 
-**Protected** · [CWE-841] · [T154], [H66], [B20], [F], [SY052]
+**Protected** · [CWE-841] · [T154], [H66], [B20], [F], [SY052] · [High · 6.70/10](owasp.md#issue-052)
 
 **Before** Interrupting an approaching trainer can launch an unrelated battle when the map is revisited.
 
@@ -938,7 +952,7 @@ The script kept a pending challenge across a map change and reused unrelated bat
 
 ### 053 · Safari admission blocks completion
 
-**Base** · [T176]
+**Base** · [T176] · [Comparison · Critical · 8.40/10](owasp.md#issue-053)
 
 **Before** A player without enough money can be unable to reach required items.
 
@@ -954,7 +968,7 @@ The old gate had no fallback for an essential area.
 
 ### 054 · Man on the roof
 
-**Base** · [T186], [H42]
+**Base** · [T186], [H42] · [Comparison · Low · 2.60/10](owasp.md#issue-054)
 
 **Before** Opening a dialog as an NPC loads can leave the sprite facing down in the wrong place, often the top-left corner.
 
@@ -970,7 +984,7 @@ The dialog interrupted setup before both coordinates and facing were initialized
 
 ### 055 · Escape Rope in the Fan Club
 
-**Base** · [T196], [W17]
+**Base** · [T196], [W17] · [Comparison · Medium · 3.90/10](owasp.md#issue-055)
 
 **Before** An Escape Rope can take the player out of the Vermilion Fan Club as if it were a cave.
 
@@ -986,7 +1000,7 @@ The earlier map was eligible for a dungeon exit.
 
 ### 056 · Invisible computer and bench
 
-**Base** · [T200], [H34], [W19]
+**Base** · [T200], [H34], [W19] · [Comparison · Medium · 3.85/10](owasp.md#issue-056)
 
 **Before** A wall or empty tile can respond as a PC or bench.
 
@@ -1002,7 +1016,7 @@ Interaction entries remained after the visible furnishings changed.
 
 ### 057 · Poison escapes the Cable Club
 
-**Base** · [T228], [W02]
+**Base** · [T228], [W02] · [Comparison · Medium · 4.80/10](owasp.md#issue-057)
 
 **Before** A poison blackout can remove a player from an active link room.
 
@@ -1018,7 +1032,7 @@ The poison step handler allowed a map transition during a link session.
 
 ### 058 · Vending machine sells an unaffordable drink
 
-**Protected** · [CWE-682] · [T235], [W14]
+**Protected** · [CWE-682] · [T235], [W14] · [High · 5.50/10](owasp.md#issue-058)
 
 **Before** The player can buy a more expensive drink than the balance allows.
 
@@ -1034,7 +1048,7 @@ The affordability check used a different price from the selected product.
 
 ### 059 · Gym statues behave as water
 
-**Base** · [T239], [H67], [W22]
+**Base** · [T239], [H67], [W22] · [Comparison · Medium · 4.45/10](owasp.md#issue-059)
 
 **Before** Fishing or Surf can work at a statue.
 
@@ -1050,7 +1064,7 @@ A tile ID was interpreted as water without sufficient tileset context.
 
 ### 060 · New Game inherits Cycling Road
 
-**Protected** · [CWE-459] · [T248], [H61], [W06]
+**Protected** · [CWE-459] · [T248], [H61], [W06] · [High · 5.65/10](owasp.md#issue-060)
 
 **Before** Starting over from a cycling save can disable Bicycle or Surf use.
 
@@ -1066,7 +1080,7 @@ Persistent status bits survived the transition to a new game.
 
 ### 061 · Lift Key lands out of reach
 
-**Base** · [T251], [H88], [W44]
+**Base** · [T251], [H88], [W44] · [Comparison · High · 6.55/10](owasp.md#issue-061)
 
 **Before** The key can appear in an unsuitable spot after approaching the Grunt from a different direction.
 
@@ -1082,7 +1096,7 @@ The original drop did not account for the parties’ relative positions.
 
 ### 062 · Silph Scope drops under the player
 
-**Protected** · [CWE-664] · [T251]
+**Protected** · [CWE-664] · [T251] · [Medium · 4.85/10](owasp.md#issue-062)
 
 **Before** Giovanni can leave the Scope on a tile that makes collecting it awkward.
 
@@ -1098,7 +1112,7 @@ The script used a fixed drop square independent of the approach.
 
 ### 063 · Silph elevator misses a door tile
 
-**Base** · [T258], [H89]
+**Base** · [T258], [H89] · [Comparison · Medium · 4.65/10](owasp.md#issue-063)
 
 **Before** An exit from floor 11 can fail to trigger correctly.
 
@@ -1114,7 +1128,7 @@ The interior warp list omitted part of the entrance.
 
 ### 064 · Surf moves in the wrong direction after loading
 
-**Protected** · [CWE-697] · [T267], [W13]
+**Protected** · [CWE-697] · [T267], [W13] · [Medium · 5.05/10](owasp.md#issue-064)
 
 **Before** The player can enter land or overlap an object after checking water in a different direction.
 
@@ -1130,7 +1144,7 @@ The check and the movement read different direction fields.
 
 ### 065 · Mansion Burglar seals an exit
 
-**Protected** · [CWE-684] · [T272]
+**Protected** · [CWE-684] · [T272] · [High · 5.40/10](owasp.md#issue-065)
 
 **Before** A trainer can obstruct a narrow escape route.
 
@@ -1146,7 +1160,7 @@ A roaming or approach path intersected the only usable passage.
 
 ### 066 · Cerulean officer blocks progress with a full bag
 
-**Protected** · [CWE-670] · [T272]
+**Protected** · [CWE-670] · [T272] · [High · 6.50/10](owasp.md#issue-066)
 
 **Before** Failing to receive TM28 can keep the officer in the way.
 
@@ -1162,7 +1176,7 @@ Progress depended on a successful inventory insertion.
 
 ### 067 · Walking indefinitely with a fainted party
 
-**Base** · [T279], [H51]
+**Base** · [T279], [H51] · [Comparison · Medium · 5.15/10](owasp.md#issue-067)
 
 **Before** Repeated reloads can postpone a blackout with no conscious Pokémon.
 
@@ -1178,7 +1192,7 @@ The older check ran only during periodic poison damage.
 
 ### 068 · Lorelei’s Dewgong cannot finish the battle
 
-**Base** · [T294]
+**Base** · [T294] · [Comparison · Medium · 5.55/10](owasp.md#issue-068)
 
 **Before** Dewgong can keep selecting an ineffective action against a particular opponent.
 
@@ -1194,7 +1208,7 @@ Move scoring repeatedly preferred an action that could not advance the battle.
 
 ### 069 · A species substitutes for an evolution stone
 
-**Base** · [T308], [H46], [B38], [SY069]
+**Base** · [T308], [H46], [B38], [SY069] · [Comparison · Medium · 6.30/10](owasp.md#issue-069)
 
 **Before** Finishing a battle with certain species can trigger an item evolution.
 
@@ -1210,7 +1224,7 @@ An identifier from the battle was interpreted as an item ID.
 
 ### 070 · Unrelated items trigger evolution
 
-**Base** · [H45]
+**Base** · [H45] · [Comparison · High · 6.35/10](owasp.md#issue-070)
 
 **Before** Using an unrelated item can be mistaken for a stone evolution request.
 
@@ -1228,7 +1242,7 @@ A shared item field was consulted outside its intended action.
 
 ### 071 · Perfect accuracy still misses
 
-**Protected** · [CWE-193] · [T287], [H1], [B02], [M], [SY071]
+**Protected** · [CWE-193] · [T287], [H1], [B02], [M], [SY071] · [Low · 4.25/10](owasp.md#issue-071)
 
 **Before** A roll of 255 can defeat a move whose final accuracy is at the maximum.
 
@@ -1244,7 +1258,7 @@ A strict comparison lost the highest of 256 possible outcomes.
 
 ### 072 · Capped critical rate still fails
 
-**Protected** · [CWE-193] · [T287], [H2], [M], [D55], [SY072]
+**Protected** · [CWE-193] · [T287], [H2], [M], [D55], [SY072] · [Low · 3.00/10](owasp.md#issue-072)
 
 **Before** Even a capped critical threshold can miss its critical hit.
 
@@ -1260,7 +1274,7 @@ The top roll was excluded from the success range.
 
 ### 073 · Focus Energy and Dire Hit backfire
 
-**Protected** · [CWE-682] · [T343], [H3], [B06], [M], [D55], [SY073]
+**Protected** · [CWE-682] · [T343], [H3], [B06], [M], [D55], [SY073] · [Medium · 5.75/10](owasp.md#issue-073)
 
 **Before** Both boosts can reduce critical hits instead of increasing them.
 
@@ -1276,7 +1290,7 @@ The boosted calculation shifted the threshold in the wrong direction.
 
 ### 074 · Ghost attacks fail against Psychic
 
-**Protected** · [CWE-682] · [T319], [M], [SY074]
+**Protected** · [CWE-682] · [T319], [M], [SY074] · [High · 6.05/10](owasp.md#issue-074)
 
 **Before** The matchup contradicts the intended Ghost advantage.
 
@@ -1292,7 +1306,7 @@ The matchup table assigned immunity to the defending type.
 
 ### 075 · Pokédex reveals an unidentified ghost
 
-**Protected** · [CWE-203] · [T324], [H20]
+**Protected** · [CWE-203] · [T324], [H20] · [Medium · 4.80/10](owasp.md#issue-075)
 
 **Before** A battle can record the underlying species before the player has the Silph Scope.
 
@@ -1308,7 +1322,7 @@ Registration ran before the identity was meant to be known.
 
 ### 076 · Party screen reveals a ghost
 
-**Protected** · [CWE-203] · [T324], [H21], [B50], [SY076]
+**Protected** · [CWE-203] · [T324], [H21], [B50], [SY076] · [Medium · 4.00/10](owasp.md#issue-076)
 
 **Before** Returning from party stats can expose the hidden opponent.
 
@@ -1324,7 +1338,7 @@ The menu return used the underlying species rather than the encounter’s displa
 
 ### 077 · Poké Doll clears the Tower encounter
 
-**Protected** · [CWE-841] · [T324], [H47], [B11], [SY077]
+**Protected** · [CWE-841] · [T324], [H47], [B11], [SY077] · [Critical · 8.00/10](owasp.md#issue-077)
 
 **Before** Escaping the story fight can count as defeating Marowak.
 
@@ -1340,7 +1354,7 @@ The progression script accepted the escape result as a win.
 
 ### 078 · Psywave splits a link battle
 
-**Protected** · [CWE-682] · [T334], [H12], [B23], [M]
+**Protected** · [CWE-682] · [T334], [H12], [B23], [M] · [Medium · 4.30/10](owasp.md#issue-078)
 
 **Before** Peers can disagree about damage and the next random draw.
 
@@ -1356,7 +1370,7 @@ One side accepted a roll the other side rejected.
 
 ### 079 · Low-level Psywave hangs
 
-**Protected** · [CWE-835] · [T334], [B24]
+**Protected** · [CWE-835] · [T334], [B24] · [Medium · 5.45/10](owasp.md#issue-079)
 
 **Before** At level one the old rejection loop can find no legal damage roll.
 
@@ -1372,7 +1386,7 @@ The random range contained no accepted nonzero result.
 
 ### 080 · Interrupted Fly or Dig leaves immunity
 
-**Protected** · [CWE-459] · [T337], [H13], [B17], [M], [SY080]
+**Protected** · [CWE-459] · [T337], [H13], [B17], [M], [SY080] · [Medium · 5.60/10](owasp.md#issue-080)
 
 **Before** A fully paralyzed combatant can remain unreachable after its attack stops.
 
@@ -1388,7 +1402,7 @@ The interrupted branch skipped part of the move cleanup.
 
 ### 081 · Recovery fails at 255 or 511 missing HP
 
-**Protected** · [CWE-697] · [T340], [H14], [B13], [B27], [M], [D23], [SY081]
+**Protected** · [CWE-697] · [T340], [H14], [B13], [B27], [M], [D23], [SY081] · [Medium · 4.35/10](owasp.md#issue-081)
 
 **Before** Recover, Softboiled or Rest can fail despite a large HP deficit.
 
@@ -1404,7 +1418,7 @@ The comparison confused certain low-byte differences with equality.
 
 ### 082 · Freeze during Hyper Beam locks turns
 
-**Protected** · [CWE-459] · [T350], [H16], [B14], [SY082]
+**Protected** · [CWE-459] · [T350], [H16], [B14], [SY082] · [Medium · 4.30/10](owasp.md#issue-082)
 
 **Before** After freezing and thawing the user can remain unable to select an action.
 
@@ -1420,7 +1434,7 @@ Recharge survived interruption while its normal completion path was lost.
 
 ### 083 · Sleep bypasses checks during recharge
 
-**Protected** · [CWE-670] · [T350], [B15], [M]
+**Protected** · [CWE-670] · [T350], [B15], [M] · [High · 5.10/10](owasp.md#issue-083)
 
 **Before** A sleep-inducing move can bypass accuracy or a conflicting status while the target recharges.
 
@@ -1436,7 +1450,7 @@ The recharge shortcut jumped directly to setting the sleep timer.
 
 ### 084 · Skipped Hyper Beam recharge
 
-**Protected** · [CWE-670], [CWE-696] · [T350], [M]
+**Protected** · [CWE-670], [CWE-696] · [T350], [M] · [High · 5.90/10](owasp.md#issue-084)
 
 **Before** A knockout, flinch or attempted binding move can cancel the required rest turn.
 
@@ -1452,7 +1466,7 @@ Several exits skipped or reset the recharge state.
 
 ### 085 · Mirror Move trapping desynchronization
 
-**Protected** · [CWE-670] · [T358], [B22], [M], [SY085]
+**Protected** · [CWE-670] · [T358], [B22], [M], [SY085] · [Medium · 4.80/10](owasp.md#issue-085)
 
 **Before** After a trapped switch the two games can execute different moves.
 
@@ -1468,7 +1482,7 @@ One side retained the copied move while the other retained the selecting move.
 
 ### 086 · Transform move rearrangement leaks into party data
 
-**Base** · [T361], [H26], [B34]
+**Base** · [T361], [H26], [B34] · [Comparison · High · 6.80/10](owasp.md#issue-086)
 
 **Before** Swapping a copied move can change the permanent moveset in earlier releases.
 
@@ -1484,7 +1498,7 @@ Temporary battle slots were treated as permanent move slots.
 
 ### 087 · Every transformed capture becomes Ditto
 
-**Protected** · [CWE-684] · [T361], [H19], [B34], [S], [SY087]
+**Protected** · [CWE-684] · [T361], [H19], [B34], [S], [SY087] · [Medium · 6.10/10](owasp.md#issue-087)
 
 **Before** Catching a transformed wild Pokémon can change its original species to Ditto.
 
@@ -1500,7 +1514,7 @@ The capture path treated the transformed flag as proof of species.
 
 ### 088 · Learning erases Transform
 
-**Protected** · [CWE-668] · [T361], [B34]
+**Protected** · [CWE-668] · [T361], [B34] · [Low · 3.80/10](owasp.md#issue-088)
 
 **Before** A move learned in battle can replace the whole copied moveset.
 
@@ -1516,7 +1530,7 @@ The learner copied the party moves back over temporary battle data.
 
 ### 089 · Transform refunds PP to the wrong slot
 
-**Protected** · [CWE-668], [CWE-129] · [T361], [B34]
+**Protected** · [CWE-668], [CWE-129] · [T361], [B34] · [Low · 3.85/10](owasp.md#issue-089)
 
 **Before** Calling another move can raise PP in the original Pokémon’s moveset.
 
@@ -1532,7 +1546,7 @@ A temporary move index was reused in permanent storage.
 
 ### 090 · Transform redraw uses Ditto colors
 
-**Protected** · [CWE-684] · [T361], [B34]
+**Protected** · [CWE-684] · [T361], [B34] · [Low · 2.75/10](owasp.md#issue-090)
 
 **Before** A different species using Transform can acquire Ditto’s palette.
 
@@ -1548,7 +1562,7 @@ The drawing code assumed the user was Ditto.
 
 ### 091 · Transformed criticals use original stats
 
-**Protected** · [CWE-682] · [T361], [B34]
+**Protected** · [CWE-682] · [T361], [B34] · [Low · 3.35/10](owasp.md#issue-091)
 
 **Before** Critical damage can reflect the original Pokémon’s stats instead of its copied form.
 
@@ -1564,7 +1578,7 @@ The critical path bypassed the transformed stat source.
 
 ### 092 · Repeated Transform changes permanent DVs
 
-**Protected** · [CWE-835] · [T361], [B34]
+**Protected** · [CWE-835] · [T361], [B34] · [High · 6.90/10](owasp.md#issue-092)
 
 **Before** Capturing a repeat Transform user can preserve the copied individual values.
 
@@ -1580,7 +1594,7 @@ A second copy replaced the backup of the opponent’s original values.
 
 ### 093 · Endless Transform battle
 
-**Protected** · [CWE-835] · [T500], [B34], [M]
+**Protected** · [CWE-835] · [T500], [B34], [M] · [Medium · 5.10/10](owasp.md#issue-093)
 
 **Before** Two users can refill copied PP indefinitely by transforming into each other.
 
@@ -1596,7 +1610,7 @@ Each transformation reset PP without checking either transformation flag.
 
 ### 094 · Struggle cannot finish a Ghost battle
 
-**Protected** · [CWE-682] · [T500], [M]
+**Protected** · [CWE-682] · [T500], [M] · [Medium · 5.60/10](owasp.md#issue-094)
 
 **Before** After both sides exhaust PP, a Normal-type fallback can never hit Ghost.
 
@@ -1612,7 +1626,7 @@ The last-resort attack inherited Normal immunity.
 
 ### 095 · PP Up bits hide exhaustion
 
-**Base** · [H10], [SY095]
+**Base** · [H10], [SY095] · [Comparison · Low · 4.50/10](owasp.md#issue-095)
 
 **Before** A move with zero PP but remaining boost bits can delay Struggle.
 
@@ -1628,7 +1642,7 @@ Testing the entire packed byte mistakes metadata for remaining PP.
 
 ### 096 · Substitute faints its user
 
-**Protected** · [CWE-193] · [H4], [T373], [M], [D27], [SY096]
+**Protected** · [CWE-193] · [H4], [T373], [M], [D27], [SY096] · [High · 5.20/10](owasp.md#issue-096)
 
 **Before** Paying exactly the remaining HP can reduce the user to zero.
 
@@ -1644,7 +1658,7 @@ The affordability check accepted equality.
 
 ### 097 · Draining through a substitute
 
-**Protected** · [CWE-1025] · [T373], [H6], [B30], [D28], [SY097]
+**Protected** · [CWE-1025] · [T373], [H6], [B30], [D28], [SY097] · [Medium · 4.45/10](owasp.md#issue-097)
 
 **Before** Drain attacks can hit a decoy and give inconsistent healing.
 
@@ -1660,7 +1674,7 @@ The substitute check overwrote the move effect being compared.
 
 ### 098 · Confusion hurts the opposite substitute
 
-**Protected** · [CWE-670] · [T373], [B31], [M], [SY098]
+**Protected** · [CWE-670] · [T373], [B31], [M], [SY098] · [Low · 3.70/10](owasp.md#issue-098)
 
 **Before** Self-damage can hit a decoy on the wrong side or disappear.
 
@@ -1676,7 +1690,7 @@ The damage routine entered the normal opponent-targeting path.
 
 ### 099 · Status moves pass through a substitute
 
-**Protected** · [CWE-670] · [T373], [M]
+**Protected** · [CWE-670] · [T373], [M] · [High · 5.40/10](owasp.md#issue-099)
 
 **Before** Sleep, direct paralysis or secondary confusion can reach a protected target.
 
@@ -1692,7 +1706,7 @@ Individual effect handlers omitted the protection check.
 
 ### 100 · Explosion survives a broken decoy
 
-**Protected** · [CWE-670] · [T373], [B58], [M]
+**Protected** · [CWE-670] · [T373], [B58], [M] · [High · 5.65/10](owasp.md#issue-100)
 
 **Before** The attacker can disappear but stay alive when its blast breaks a substitute.
 
@@ -1708,7 +1722,7 @@ Breaking the decoy returned before self-KO.
 
 ### 101 · Recoil disappears on a decoy break
 
-**Protected** · [CWE-670] · [T373]
+**Protected** · [CWE-670] · [T373] · [Medium · 4.70/10](owasp.md#issue-101)
 
 **Before** A user can avoid recoil by destroying the substitute.
 
@@ -1724,7 +1738,7 @@ The early break path skipped recoil processing.
 
 ### 102 · Hyper Beam skips recovery on a decoy
 
-**Protected** · [CWE-670] · [T373], [M]
+**Protected** · [CWE-670] · [T373], [M] · [Medium · 4.70/10](owasp.md#issue-102)
 
 **Before** Breaking a substitute can waive the next recharge turn.
 
@@ -1740,7 +1754,7 @@ The break handler skipped the recharge effect.
 
 ### 103 · Pay Day loses its payout
 
-**Protected** · [CWE-670] · [T373]
+**Protected** · [CWE-670] · [T373] · [Low · 4.05/10](owasp.md#issue-103)
 
 **Before** Destroying a substitute can prevent Pay Day from scattering money.
 
@@ -1756,7 +1770,7 @@ Coin processing was bypassed with the target’s other effects.
 
 ### 104 · Secondary confusion disappears on a break
 
-**Protected** · [CWE-670] · [T373]
+**Protected** · [CWE-670] · [T373] · [Low · 3.50/10](owasp.md#issue-104)
 
 **Before** A hit that destroys the decoy cannot roll its confusion effect.
 
@@ -1772,7 +1786,7 @@ Protection was treated as still active after the break.
 
 ### 105 · Multi-hit sequence stops at a decoy
 
-**Protected** · [CWE-670] · [T373], [M]
+**Protected** · [CWE-670] · [T373], [M] · [Medium · 4.20/10](owasp.md#issue-105)
 
 **Before** A substitute can absorb the rest of a multi-hit attack by breaking.
 
@@ -1788,7 +1802,7 @@ The break path terminated the entire move.
 
 ### 106 · Leech Seed amplifies Toxic
 
-**Protected** · [CWE-682] · [T389], [B33], [M], [SY106]
+**Protected** · [CWE-682] · [T389], [B33], [M], [SY106] · [High · 6.25/10](owasp.md#issue-106)
 
 **Before** The two effects can accelerate each other’s damage.
 
@@ -1804,7 +1818,7 @@ Both effects advanced the same counter.
 
 ### 107 · Toxic survives a cure
 
-**Protected** · [CWE-459] · [T389], [B33], [M]
+**Protected** · [CWE-459] · [T389], [B33], [M] · [Medium · 5.00/10](owasp.md#issue-107)
 
 **Before** Rest or a cure can leave escalating damage for a later status.
 
@@ -1820,7 +1834,7 @@ The visible condition was reset separately from its escalation state.
 
 ### 108 · Blaine wastes healing items
 
-**Base** · [T394], [H18]
+**Base** · [T394], [H18] · [Comparison · Medium · 4.45/10](owasp.md#issue-108)
 
 **Before** The trainer can try to heal without sufficient damage.
 
@@ -1836,7 +1850,7 @@ The earlier comparison used an incorrect injury threshold.
 
 ### 109 · Cooltrainer switches too often
 
-**Protected** · [CWE-670] · [T399], [H17], [SY109]
+**Protected** · [CWE-670] · [T399], [H17], [SY109] · [Low · 3.70/10](owasp.md#issue-109)
 
 **Before** A failed switch roll can still produce a switch.
 
@@ -1852,7 +1866,7 @@ Execution fell through into the switch handler.
 
 ### 110 · Counter reuses old damage
 
-**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M], [SY110]
+**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M], [SY110] · [High · 5.60/10](owasp.md#issue-110)
 
 **Before** Counter can return damage from another turn or respond to a changed menu cursor.
 
@@ -1868,7 +1882,7 @@ The engine consulted shared damage and selected moves after the relevant hit had
 
 ### 111 · Counter overcounts decoy damage
 
-**Protected** · [CWE-682] · [T402], [B05], [M]
+**Protected** · [CWE-682] · [T402], [B05], [M] · [Low · 4.35/10](owasp.md#issue-111)
 
 **Before** Counter can return more damage than the substitute actually lost.
 
@@ -1884,7 +1898,7 @@ The move recorded potential damage instead of actual HP loss.
 
 ### 112 · Metronome’s Counter always fails
 
-**Protected** · [CWE-682] · [T402]
+**Protected** · [CWE-682] · [T402] · [Note · 2.10/10](owasp.md#issue-112)
 
 **Before** Calling Counter indirectly can ignore an eligible hit.
 
@@ -1900,7 +1914,7 @@ The old check relied on how the move was selected.
 
 ### 113 · Counter announces a meaningless critical
 
-**Protected** · [CWE-682] · [T402]
+**Protected** · [CWE-682] · [T402] · [Low · 2.15/10](owasp.md#issue-113)
 
 **Before** A critical message can accompany unchanged fixed damage.
 
@@ -1916,7 +1930,7 @@ A fixed-damage move passed through the ordinary critical test.
 
 ### 114 · Incorrect dual-type effectiveness message
 
-**Protected** · [CWE-682] · [T410], [H5], [B49], [SY114]
+**Protected** · [CWE-682] · [T410], [H5], [B49], [SY114] · [Medium · 4.75/10](owasp.md#issue-114)
 
 **Before** A neutral combination can display a weakness or resistance message.
 
@@ -1932,7 +1946,7 @@ The last type comparison replaced the first result.
 
 ### 115 · Bide inherits damage after a faint
 
-**Protected** · [CWE-459] · [T413], [H9], [SY115]
+**Protected** · [CWE-459] · [T413], [H9], [SY115] · [Low · 4.05/10](owasp.md#issue-115)
 
 **Before** A replacement can inherit part of its predecessor’s stored damage.
 
@@ -1948,7 +1962,7 @@ A two-byte accumulator was only partly cleared.
 
 ### 116 · Bide hits hidden targets
 
-**Protected** · [CWE-670] · [T413], [B03], [M]
+**Protected** · [CWE-670] · [T413], [B03], [M] · [Low · 4.30/10](owasp.md#issue-116)
 
 **Before** Bide can hit or reveal a combatant during Fly or Dig.
 
@@ -1964,7 +1978,7 @@ The guaranteed-hit path skipped the separate visibility check.
 
 ### 117 · Victory music plays on a blackout
 
-**Protected** · [CWE-696] · [T418], [H77], [B46], [SY117]
+**Protected** · [CWE-696] · [T418], [H77], [B46], [SY117] · [Low · 2.95/10](owasp.md#issue-117)
 
 **Before** A double knockout can trigger the victory theme even when the player loses the whole team.
 
@@ -1980,7 +1994,7 @@ The music cue was played before determining the result.
 
 ### 118 · Jump Kick always costs one HP on a miss
 
-**Protected** · [CWE-682] · [T421], [B18], [M], [SY118]
+**Protected** · [CWE-682] · [T421], [B18], [M], [SY118] · [Medium · 4.85/10](owasp.md#issue-118)
 
 **Before** Crash damage can be only one HP regardless of attack strength.
 
@@ -1996,7 +2010,7 @@ Failure discarded the damage needed to calculate the penalty.
 
 ### 119 · Reflect or Light Screen wraps defense
 
-**Protected** · [CWE-190] · [T424], [D21]
+**Protected** · [CWE-190] · [T424], [D21] · [Medium · 5.00/10](owasp.md#issue-119)
 
 **Before** An extreme defense boost can reduce effective defense or produce zero.
 
@@ -2012,7 +2026,7 @@ The doubled stat was narrowed before enforcing a maximum.
 
 ### 120 · Opposing Reflect changes confusion damage
 
-**Protected** · [CWE-682] · [T424], [D32]
+**Protected** · [CWE-682] · [T424], [D32] · [Low · 3.25/10](owasp.md#issue-120)
 
 **Before** The opponent’s screen can change how hard a Pokémon hits itself.
 
@@ -2028,7 +2042,7 @@ The self-hit reused an opponent defense adjustment.
 
 ### 121 · Damage calculation freezes
 
-**Protected** · [CWE-369] · [T429], [B08], [D22]
+**Protected** · [CWE-369] · [T429], [B08], [D22] · [Medium · 5.80/10](owasp.md#issue-121)
 
 **Before** A very low defending stat can produce a battle lock when the attacker’s stat is high.
 
@@ -2044,7 +2058,7 @@ Dividing a defense from one to three by four rounded it to zero.
 
 ### 122 · Exp. All divides the reward twice
 
-**Protected** · [CWE-682] · [T438], [H23], [B09]
+**Protected** · [CWE-682] · [T438], [H23], [B09] · [High · 7.05/10](owasp.md#issue-122)
 
 **Before** Using several participants can reduce experience and stat experience across the team.
 
@@ -2060,7 +2074,7 @@ The second pass reused values already divided on the first.
 
 ### 123 · Badge boosts stack repeatedly
 
-**Protected** · [CWE-682] · [T441], [B28], [SY123]
+**Protected** · [CWE-682] · [T441], [B28], [SY123] · [High · 7.50/10](owasp.md#issue-123)
 
 **Before** Changing a stat can multiply unrelated badge bonuses again.
 
@@ -2076,7 +2090,7 @@ The recalculation started from an already boosted value.
 
 ### 124 · Stat changes erase or repeat status penalties
 
-**Protected** · [CWE-682] · [T441], [B28], [M], [SY124]
+**Protected** · [CWE-682] · [T441], [B28], [M], [SY124] · [High · 5.45/10](owasp.md#issue-124)
 
 **Before** Burn or paralysis can disappear from a stat calculation or compound after another change.
 
@@ -2092,7 +2106,7 @@ The updater mixed modified and base stats across unrelated stages.
 
 ### 125 · Cures erase stage changes
 
-**Protected** · [CWE-459] · [T441], [H24], [SY125]
+**Protected** · [CWE-459] · [T441], [H24], [SY125] · [Medium · 4.90/10](owasp.md#issue-125)
 
 **Before** Healing a status can erase boosts or leave a penalty behind.
 
@@ -2108,7 +2122,7 @@ The cure path restored raw stats without reconstructing battle modifiers.
 
 ### 126 · Stat cap and stage diverge
 
-**Protected** · [CWE-682] · [T441], [M]
+**Protected** · [CWE-682] · [T441], [M] · [Low · 4.25/10](owasp.md#issue-126)
 
 **Before** A move can change a stage while the stat is pinned at a limit.
 
@@ -2124,7 +2138,7 @@ The code updated the stage first and inconsistently undid the change.
 
 ### 127 · A stat drop raises a capped stat
 
-**Protected** · [CWE-682] · [T441], [M]
+**Protected** · [CWE-682] · [T441], [M] · [Medium · 4.45/10](owasp.md#issue-127)
 
 **Before** Lowering a boosted stat can expose a value over 999 or make it wrap.
 
@@ -2140,7 +2154,7 @@ The old cap applied in the increasing direction only.
 
 ### 128 · Multiple levels skip moves
 
-**Protected** · [CWE-193] · [T461], [B19], [SY128]
+**Protected** · [CWE-193] · [T461], [B19], [SY128] · [High · 6.65/10](owasp.md#issue-128)
 
 **Before** A large experience award can bypass an intermediate move.
 
@@ -2156,7 +2170,7 @@ Only the final level was checked.
 
 ### 129 · Mimic displays impossible PP
 
-**Protected** · [CWE-682] · [T464], [B53]
+**Protected** · [CWE-682] · [T464], [B53] · [Medium · 3.55/10](owasp.md#issue-129)
 
 **Before** The display can show more PP than the copied move’s maximum.
 
@@ -2172,7 +2186,7 @@ The display used the copied move ID to find a limit that belonged to the origina
 
 ### 130 · Learning cancels Mimic
 
-**Protected** · [CWE-668] · [B21]
+**Protected** · [CWE-668] · [B21] · [Low · 3.85/10](owasp.md#issue-130)
 
 **Before** A level-up move can erase an unrelated copied move.
 
@@ -2188,7 +2202,7 @@ The level-up code replaced the entire active moveset.
 
 ### 131 · Binding spends PP below zero
 
-**Protected** · [CWE-191] · [T469], [B29], [M], [D20]
+**Protected** · [CWE-191] · [T469], [B29], [M], [D20] · [High · 5.75/10](owasp.md#issue-131)
 
 **Before** Automatic reuse can turn zero PP into 63 and alter PP Up bits.
 
@@ -2204,7 +2218,7 @@ An unchecked decrement borrowed through a packed byte.
 
 ### 132 · Mid-turn thaw desynchronizes peers
 
-**Protected** · [CWE-665] · [T472], [B07], [M], [D32], [SY132]
+**Protected** · [CWE-665] · [T472], [B07], [M], [D32], [SY132] · [Medium · 3.95/10](owasp.md#issue-132)
 
 **Before** A thawed Pokémon can execute a stale command on one console.
 
@@ -2220,7 +2234,7 @@ The frozen side retained an old move index when it could not select a move.
 
 ### 133 · Minimized substitute redraw
 
-**Base** · [T479], [H71], [B56]
+**Base** · [T479], [H71], [B56] · [Comparison · Low · 2.90/10](owasp.md#issue-133)
 
 **Before** Opening stats can restore the wrong sprite when a minimized user has a decoy.
 
@@ -2236,7 +2250,7 @@ The older redraw path did not preserve the distinction between the two display s
 
 ### 134 · Dungeon gets the wrong transition
 
-**Protected** · [CWE-697] · [T484], [H53]
+**Protected** · [CWE-697] · [T484], [H53] · [Medium · 3.55/10](owasp.md#issue-134)
 
 **Before** Some dungeons use the wrong entry animation.
 
@@ -2252,7 +2266,7 @@ The scan assumed the ranges were sorted and stopped early.
 
 ### 135 · Repeated attacks lose accuracy each turn
 
-**Protected** · [CWE-682] · [T505], [M]
+**Protected** · [CWE-682] · [T505], [M] · [High · 5.30/10](owasp.md#issue-135)
 
 **Before** Rage, Thrash or a similar sequence can get progressively less accurate without a new stat change.
 
@@ -2270,7 +2284,7 @@ The modified chance overwrote the base value used on the next turn.
 
 ### 136 · Max Ether and Max Elixir at full PP
 
-**Protected** · [CWE-697] · [H7], [SY136]
+**Protected** · [CWE-697] · [H7], [SY136] · [Medium · 4.30/10](owasp.md#issue-136)
 
 **Before** A fully restored move with PP Ups can appear to need another refill.
 
@@ -2288,7 +2302,7 @@ The comparison included the two bits that encode PP Ups.
 
 ### 137 · Psychic wave leaves the screen shifted
 
-**Protected** · [CWE-665], [CWE-459] · [H11], [SY137]
+**Protected** · [CWE-665], [CWE-459] · [H11], [SY137] · [Low · 2.90/10](owasp.md#issue-137)
 
 **Before** The top of the wave can be misaligned and scrolling can outlast the animation.
 
@@ -2304,7 +2318,7 @@ Scroll initialization missed the first scanlines and cleanup omitted the final r
 
 ### 138 · Recall praise after healing
 
-**Protected** · [CWE-191] · [H15]
+**Protected** · [CWE-191] · [H15] · [Medium · 3.20/10](owasp.md#issue-138)
 
 **Before** A Pokémon recalled with more HP than it started with can receive an inappropriate message.
 
@@ -2320,7 +2334,7 @@ Unsigned subtraction treated a gain as a large loss.
 
 ### 139 · Wrong move replacement sound
 
-**Base** · [H22]
+**Base** · [H22] · [Comparison · Medium · 3.20/10](owasp.md#issue-139)
 
 **Before** Forgetting an old move can play a sound from the wrong bank.
 
@@ -2336,7 +2350,7 @@ The original sound call assumed the needed audio bank was already active.
 
 ### 140 · Trainer healing leaves an obsolete HUD
 
-**Protected** · [CWE-684] · [H25], [SY140]
+**Protected** · [CWE-684] · [H25], [SY140] · [Medium · 4.35/10](owasp.md#issue-140)
 
 **Before** An opponent can recover HP or lose a status while its display still shows the old condition.
 
@@ -2352,7 +2366,7 @@ The item changed the record without redrawing the affected fields.
 
 ### 141 · Cinnabar shore inherits encounters
 
-**Base** · [H27], [W23], [B42], [B43], [SY141]
+**Base** · [H27], [W23], [B42], [B43], [SY141] · [Comparison · Critical · 7.25/10](owasp.md#issue-141)
 
 **Before** Coastal water can produce Pokémon from another area, including Safari encounters or data left by the catching tutorial.
 
@@ -2368,7 +2382,7 @@ An inconsistent tile test allowed a shore encounter to use stale land encounter 
 
 ### 142 · Decorative forest grass
 
-**Base** · [H28]
+**Base** · [H28] · [Comparison · Low · 3.30/10](owasp.md#issue-142)
 
 **Before** Some forest grass can appear to have a different encounter rule from the adjoining patch.
 
@@ -2384,7 +2398,7 @@ The earlier sampling point could select the decorative part of a grass block.
 
 ### 143 · Adding to a full item stack
 
-**Base** · [H30]
+**Base** · [H30] · [Comparison · Medium · 4.70/10](owasp.md#issue-143)
 
 **Before** An attempt to add to a stack of 99 can scan beyond the last entry.
 
@@ -2400,7 +2414,7 @@ The earlier search could continue past the end when a matching stack was full.
 
 ### 144 · Instant text after the Bike Shop
 
-**Base** · [H31], [G25]
+**Base** · [H31], [G25] · [Comparison · Medium · 4.75/10](owasp.md#issue-144)
 
 **Before** Leaving the bicycle offer can make unrelated dialogue print instantly.
 
@@ -2416,7 +2430,7 @@ A temporary text-speed override survived a menu exit.
 
 ### 145 · Sign on the Route 16 boundary
 
-**Protected** · [CWE-684] · [H32], [SY145]
+**Protected** · [CWE-684] · [H32], [SY145] · [Low · 3.05/10](owasp.md#issue-145)
 
 **Before** Reading the sign from Route 17 can display unrelated text.
 
@@ -2432,7 +2446,7 @@ The neighboring map had a sign event without the corresponding text pointer.
 
 ### 146 · Jump lands on a person
 
-**Protected** · [CWE-754], [CWE-362] · [H35], [W35], [SY146]
+**Protected** · [CWE-754], [CWE-362] · [H35], [W35], [SY146] · [Low · 3.35/10](owasp.md#issue-146)
 
 **Before** A ledge jump can put the player on the same square as an NPC.
 
@@ -2450,7 +2464,7 @@ Scripted jumps skipped ordinary collision checks and left time for another sprit
 
 ### 147 · Bicycle music after a fall
 
-**Protected** · [CWE-459] · [H36], [W29], [SY147]
+**Protected** · [CWE-459] · [H36], [W29], [SY147] · [Medium · 3.45/10](owasp.md#issue-147)
 
 **Before** Walking after a fall can sound like riding the bicycle.
 
@@ -2466,7 +2480,7 @@ The falling path could clear the riding state before updating the soundtrack.
 
 ### 148 · Escape Rope faces the wrong way
 
-**Protected** · [CWE-688] · [H37]
+**Protected** · [CWE-688] · [H37] · [Medium · 3.10/10](owasp.md#issue-148)
 
 **Before** The departure spin can turn through unintended directions.
 
@@ -2482,7 +2496,7 @@ The caller omitted the direction table address in HL.
 
 ### 149 · Itemfinder misses coordinate zero
 
-**Latent** · [CWE-193] · [H38], [SY149]
+**Latent** · [CWE-193] · [H38], [SY149] · [Provisional · Low · 2.55/10](owasp.md#issue-149)
 
 **Before** A hidden item on the top or left boundary would fall outside the search.
 
@@ -2498,7 +2512,7 @@ The lower limit clips a valid zero coordinate.
 
 ### 150 · Asymmetric NPC roaming
 
-**Latent** · CWE pending verification · [H39], [SY150]
+**Latent** · CWE pending verification · [H39], [SY150] · [Provisional · Low · 2.50/10](owasp.md#issue-150)
 
 **Before** A walker can have a different range on opposite sides of its origin.
 
@@ -2514,7 +2528,7 @@ The positive and negative displacement tests use different limits.
 
 ### 151 · NPC vanishes on the screen edge
 
-**Protected** · [CWE-193] · [H40]
+**Protected** · [CWE-193] · [H40] · [Medium · 3.35/10](owasp.md#issue-151)
 
 **Before** A sprite disappears a tile early on the bottom or right.
 
@@ -2530,7 +2544,7 @@ An inclusive screen edge was treated as the first invisible position.
 
 ### 152 · NPC pauses for 256 ticks
 
-**Protected** · [CWE-191] · [H41], [SY152]
+**Protected** · [CWE-191] · [H41], [SY152] · [Low · 2.75/10](owasp.md#issue-152)
 
 **Before** A walker with no delay left can wait a full timer cycle.
 
@@ -2548,7 +2562,7 @@ Decrementing zero wrapped the timer to 255.
 
 ### 153 · Wrong side of the binoculars
 
-**Protected** · [CWE-684] · [H43]
+**Protected** · [CWE-684] · [H43] · [Medium · 3.15/10](owasp.md#issue-153)
 
 **Before** Inspecting gatehouse binoculars from the back can print unrelated text.
 
@@ -2566,7 +2580,7 @@ The text routine interpreted a remote address in the local ROM bank.
 
 ### 154 · Trainer result strings alias
 
-**Protected** · [CWE-688] · [H44], [SY154]
+**Protected** · [CWE-688] · [H44], [SY154] · [Low · 2.95/10](owasp.md#issue-154)
 
 **Before** A battle can use the same line for two different outcomes.
 
@@ -2584,7 +2598,7 @@ The second text lookup overwrote the register holding the first result.
 
 ### 155 · Oversized sprites damage the Hall of Fame
 
-**Protected** · [CWE-787] · [H48], [G02]
+**Protected** · [CWE-787] · [H48], [G02] · [Medium · 5.60/10](owasp.md#issue-155)
 
 **Before** Decoding oversized graphics can overwrite the championship record in adjacent save memory.
 
@@ -2600,7 +2614,7 @@ The decoder trusted image dimensions without checking its SRAM allocation.
 
 ### 156 · Strength smoke changes another sprite
 
-**Protected** · [CWE-193] · [H50], [SY156]
+**Protected** · [CWE-193] · [H50], [SY156] · [Low · 2.60/10](owasp.md#issue-156)
 
 **Before** Moving a boulder can change a neighboring sprite’s appearance.
 
@@ -2616,7 +2630,7 @@ A backward step reached the preceding sprite’s attributes.
 
 ### 157 · Surf through a blocking sprite
 
-**Base** · [H52], [SY157]
+**Base** · [H52], [SY157] · [Comparison · Medium · 4.60/10](owasp.md#issue-157)
 
 **Before** A water move can overlap a person or object.
 
@@ -2632,7 +2646,7 @@ The water path could ignore an occupied destination.
 
 ### 158 · Slot graphics read past their end
 
-**Protected** · [CWE-126] · [H54], [SY158]
+**Protected** · [CWE-126] · [H54], [SY158] · [Medium · 3.15/10](owasp.md#issue-158)
 
 **Before** Opening the slots can copy unrelated graphics data.
 
@@ -2648,7 +2662,7 @@ The transfer count exceeded the available tile data.
 
 ### 159 · Lucky machine misses the first seven
 
-**Protected** · [CWE-570] · [T243], [H55], [SY159]
+**Protected** · [CWE-570] · [T243], [H55], [SY159] · [Low · 3.05/10](owasp.md#issue-159)
 
 **Before** The first reel ignores a seven during its special stop check.
 
@@ -2664,7 +2678,7 @@ The branch tested carry where only an equality test could succeed.
 
 ### 160 · Lucky machine stops on the wrong pair
 
-**Protected** · [CWE-670], [CWE-697] · [T243], [H56], [SY160]
+**Protected** · [CWE-670], [CWE-697] · [T243], [H56], [SY160] · [Low · 3.05/10](owasp.md#issue-160)
 
 **Before** The second reel can miss the bonus pair or accept an ordinary match.
 
@@ -2680,7 +2694,7 @@ The stop path failed to require both a match and a qualifying symbol.
 
 ### 161 · Forty hidden coins pay twenty
 
-**Protected** · [CWE-670] · [H57], [W05], [SY161]
+**Protected** · [CWE-670] · [H57], [W05], [SY161] · [High · 5.00/10](owasp.md#issue-161)
 
 **Before** The bag gains half the announced number of coins.
 
@@ -2698,7 +2712,7 @@ The 40-coin event took the 20-coin award path.
 
 ### 162 · Intro star count
 
-**Protected** · [CWE-682] · [H58], [SY162]
+**Protected** · [CWE-682] · [H58], [SY162] · [Note · 3.10/10](owasp.md#issue-162)
 
 **Before** The opening animation counts stars that are outside the display.
 
@@ -2714,7 +2728,7 @@ The loop included two off-screen entries in the active count.
 
 ### 163 · Healing monitor copies an extra tile
 
-**Protected** · [CWE-126] · [H59], [SY163]
+**Protected** · [CWE-126] · [H59], [SY163] · [Medium · 3.45/10](owasp.md#issue-163)
 
 **Before** The healing display can pick up data past the monitor graphic.
 
@@ -2730,7 +2744,7 @@ The transfer requested three tiles from a two-tile source.
 
 ### 164 · TM and HM names change on selection
 
-**Protected** · [CWE-665], [CWE-843] · [H60], [SY164]
+**Protected** · [CWE-665], [CWE-843] · [H60], [SY164] · [Medium · 4.15/10](owasp.md#issue-164)
 
 **Before** A machine can display the right name in a list and the wrong name when selected.
 
@@ -2748,7 +2762,7 @@ Selection reused a stale list type and the lookup interpreted IDs from other lis
 
 ### 165 · Naming screen ED graphic
 
-**Base** · [H62]
+**Base** · [H62] · [Comparison · Low · 2.95/10](owasp.md#issue-165)
 
 **Before** The ED graphic can be damaged while the screen is drawing.
 
@@ -2764,7 +2778,7 @@ The original copy could access video memory during a restricted display phase.
 
 ### 166 · NPC movement pointer carry
 
-**Latent** · [CWE-190] · [H64], [SY166]
+**Latent** · [CWE-190] · [H64], [SY166] · [Provisional · Low · 2.95/10](owasp.md#issue-166)
 
 **Before** A different memory layout could send a sprite update to the wrong page.
 
@@ -2780,7 +2794,7 @@ Only the low byte of the address is updated.
 
 ### 167 · Misaligned collision pair scan
 
-**Protected** · [CWE-193] · [H65]
+**Protected** · [CWE-193] · [H65] · [Low · 4.00/10](owasp.md#issue-167)
 
 **Before** The engine can treat portions of adjacent tile pairs as a match.
 
@@ -2796,7 +2810,7 @@ A failed first comparison left the scanner on the second byte of the same pair.
 
 ### 168 · Oak walks into a wall
 
-**Unverified** · CWE pending verification · [H68]
+**Unverified** · CWE pending verification · [H68] · [Provisional · Medium · 4.10/10](owasp.md#issue-168)
 
 **Before** An escort can reportedly continue after missing the lab entrance.
 
@@ -2812,7 +2826,7 @@ The script checks movement completion without confirming the warp. A missed warp
 
 ### 169 · Faint and trainer sprites tear
 
-**Protected** · [CWE-662] · [H69], [SY169]
+**Protected** · [CWE-662] · [H69], [SY169] · [Low · 2.90/10](owasp.md#issue-169)
 
 **Before** A sprite can appear split while moving off screen.
 
@@ -2828,7 +2842,7 @@ The display transfer could observe a partially updated picture.
 
 ### 170 · Final slide tile disappears
 
-**Protected** · [CWE-193] · [H70], [SY170]
+**Protected** · [CWE-193] · [H70], [SY170] · [Medium · 3.10/10](owasp.md#issue-170)
 
 **Before** Part of the opponent vanishes early during the slide.
 
@@ -2844,7 +2858,7 @@ The boundary comparison excluded tile $30.
 
 ### 171 · Incomplete sprites during VBlank
 
-**Base** · [H72]
+**Base** · [H72] · [Comparison · Low · 2.60/10](owasp.md#issue-171)
 
 **Before** A display interrupt can copy incomplete sprite data.
 
@@ -2860,7 +2874,7 @@ The earlier transfer did not distinguish a complete frame from one under constru
 
 ### 172 · Trainer Card transition on a replacement LCD
 
-**Unverified** · CWE pending verification · [H73]
+**Unverified** · CWE pending verification · [H73] · [Provisional · Low · 1.75/10](owasp.md#issue-172)
 
 **Before** A modified monochrome display reportedly shows a bad transition.
 
@@ -2876,7 +2890,7 @@ A display delay has been suggested. The timing requirement has not been establis
 
 ### 173 · Opponent Double-Edge points the wrong way
 
-**Protected** · [CWE-684] · [H74]
+**Protected** · [CWE-684] · [H74] · [Medium · 3.15/10](owasp.md#issue-173)
 
 **Before** The opponent’s attack effect travels in the wrong orientation.
 
@@ -2892,7 +2906,7 @@ The transformation applied only part of the required reflection.
 
 ### 174 · Sprite 15 turns after dialogue
 
-**Base** · [H75]
+**Base** · [H75] · [Comparison · Low · 2.90/10](owasp.md#issue-174)
 
 **Before** Speaking to someone can also change a different sprite’s facing.
 
@@ -2908,7 +2922,7 @@ The earlier facing update touched an unrelated sprite slot.
 
 ### 175 · Pewter guide exits from the wrong square
 
-**Protected** · [CWE-682] · [H76], [SY175]
+**Protected** · [CWE-682] · [H76], [SY175] · [Low · 3.05/10](owasp.md#issue-175)
 
 **Before** The guide appears offset during his departure.
 
@@ -2926,7 +2940,7 @@ The initial horizontal coordinate did not match the scripted positions.
 
 ### 176 · Oak’s Lab music timing
 
-**Unverified** · CWE pending verification · [H78], [SY176]
+**Unverified** · CWE pending verification · [H78], [SY176] · [Provisional · Low · 2.15/10](owasp.md#issue-176)
 
 **Before** Music can reportedly start incorrectly during the lab sequence.
 
@@ -2942,7 +2956,7 @@ The flag clear immediately precedes playback. An interrupt-related cause remains
 
 ### 177 · Hidden item jingle during a fade
 
-**Unverified** · CWE pending verification · [H79], [SY177]
+**Unverified** · CWE pending verification · [H79], [SY177] · [Provisional · Low · 2.00/10](owasp.md#issue-177)
 
 **Before** A pickup sound may be lost during a music transition.
 
@@ -2958,7 +2972,7 @@ The sound call lacks a fade check. Reachable overlap has not been demonstrated.
 
 ### 178 · Upward pitch slide jumps
 
-**Protected** · [CWE-682] · [H80]
+**Protected** · [CWE-682] · [H80] · [Low · 2.95/10](owasp.md#issue-178)
 
 **Before** A rising note can miss the intended pitch when crossing a byte boundary.
 
@@ -2974,7 +2988,7 @@ The calculation discarded a borrow before subtracting the high bytes.
 
 ### 179 · Articuno and museum cries
 
-**Unverified** · CWE pending verification · [H81], [W30], [SY179]
+**Unverified** · CWE pending verification · [H81], [W30], [SY179] · [Provisional · Low · 2.45/10](owasp.md#issue-179)
 
 **Before** A binocular or museum popup reportedly omits or interrupts a cry.
 
@@ -2990,7 +3004,7 @@ The cry precedes one popup and the shared display does not explicitly play a fos
 
 ### 180 · Incorrect cry in Oak’s introduction
 
-**Base** · [H82], [G20]
+**Base** · [H82], [G20] · [Comparison · Medium · 4.10/10](owasp.md#issue-180)
 
 **Before** The introductory Nidorino in the older games sounds like another species.
 
@@ -3006,7 +3020,7 @@ The earlier script paired a sprite with another species’ sound.
 
 ### 181 · Oak’s overlapping instructions
 
-**Base** · [H83], [W45], [SY181]
+**Base** · [H83], [W45], [SY181] · [Comparison · Medium · 3.75/10](owasp.md#issue-181)
 
 **Before** Part of the Poké Ball tutorial can overwrite text already on screen.
 
@@ -3022,7 +3036,7 @@ The original text did not advance before printing the next instruction.
 
 ### 182 · Misleading trade evolution text
 
-**Base** · [H84]
+**Base** · [H84] · [Comparison · Medium · 4.10/10](owasp.md#issue-182)
 
 **Before** Dialogue can promise an evolution the trade does not produce.
 
@@ -3038,7 +3052,7 @@ The wording assumed the traded Pokémon would evolve.
 
 ### 183 · Route 8 chemistry abbreviation
 
-**Choice** · [H85]
+**Choice** · [H85] · [Comparison · Note · 3.25/10](owasp.md#issue-183)
 
 **Before** A trainer uses abbreviated chemistry wording.
 
@@ -3054,7 +3068,7 @@ The concern is editorial. No control-flow or data error was identified.
 
 ### 184 · No lucky machine
 
-**Protected** · [CWE-129] · [T243], [H86], [SY184]
+**Protected** · [CWE-129] · [T243], [H86], [SY184] · [Low · 3.35/10](owasp.md#issue-184)
 
 **Before** Entering the Game Corner can award the bonus to an unusable seat.
 
@@ -3070,7 +3084,7 @@ The roll and the one-based machine identifiers used different ranges.
 
 ### 185 · Route 8 guard faces the wrong way
 
-**Base** · [H87]
+**Base** · [H87] · [Comparison · Medium · 3.20/10](owasp.md#issue-185)
 
 **Before** The player can face away while talking to the guard.
 
@@ -3086,7 +3100,7 @@ The scene selected an inconsistent facing direction.
 
 ### 186 · Trapped in Mr. Fuji’s house
 
-**Protected** · [CWE-665] · [H90]
+**Protected** · [CWE-665] · [H90] · [High · 6.50/10](owasp.md#issue-186)
 
 **Before** The rescue warp can leave the exit unusable.
 
@@ -3102,7 +3116,7 @@ The special entry path omitted the flag set by normal arrival.
 
 ### 187 · Tower rival reads extra coordinates
 
-**Protected** · [CWE-125] · [H91], [SY187]
+**Protected** · [CWE-125] · [H91], [SY187] · [Low · 3.35/10](owasp.md#issue-187)
 
 **Before** The second-floor rival script can interpret following instructions as player positions.
 
@@ -3120,7 +3134,7 @@ The coordinate list lacked its required $FF terminator.
 
 ### 188 · Mt. Moon battles stay disabled
 
-**Base** · [H92], [SY188]
+**Base** · [H92], [SY188] · [Comparison · Medium · 5.65/10](owasp.md#issue-188)
 
 **Before** Leaving during the fossil sequence can suppress later encounters.
 
@@ -3136,7 +3150,7 @@ An interrupted event could bypass its usual cleanup.
 
 ### 189 · Holding A keeps the save dialog open
 
-**Choice** · [H94], [G21], [SY189]
+**Choice** · [H94], [G21], [SY189] · [Comparison · Note · 3.70/10](owasp.md#issue-189)
 
 **Before** The confirmation remains visible until the button is released.
 
@@ -3154,9 +3168,9 @@ The dialog waits for button release by design. No defect was established.
 
 ### 190 · Empty stack wraps the inventory count
 
-**Protected** · [CWE-20], [CWE-191] · [D43], [G04]
+**Protected** · [CWE-20], [CWE-191] · [D43], [G04] · [High · 6.10/10](owasp.md#issue-190)
 
-**Before** Removing too many items can leave an empty stack or wrap a count and confuse later menus.
+**Before** Removing too many items can leave an empty stack or wrap a count and confuse later menus. The [item underflow speedrun route](owasp.md#speedrunning) combines this with out-of-bounds inventory access (191).
 
 **After** The bag and PC require quantities of 1–99 and reject a debit larger than the stack before moving anything.
 
@@ -3170,7 +3184,7 @@ Removal trusted the requested quantity and could subtract past zero.
 
 ### 191 · List cursor leaves the inventory
 
-**Protected** · [CWE-125], [CWE-129] · [D43]
+**Protected** · [CWE-125], [CWE-129] · [D43] · [Medium · 4.35/10](owasp.md#issue-191)
 
 **Before** A damaged count, terminator or swap position can make a list read unrelated memory.
 
@@ -3186,7 +3200,7 @@ A cursor position or sentinel alone was treated as proof of a valid entry.
 
 ### 192 · Party list and stored Pokémon disagree
 
-**Protected** · [CWE-20], [CWE-129] · [D44], [G06]
+**Protected** · [CWE-20], [CWE-129] · [D44], [G06] · [Medium · 6.10/10](owasp.md#issue-192)
 
 **Before** Menus can name one species while the underlying record describes another.
 
@@ -3202,7 +3216,7 @@ Checking only the outer count missed contradictions between the two representati
 
 ### 193 · Name runs into the next field
 
-**Protected** · [CWE-170] · [D44]
+**Protected** · [CWE-170] · [D44] · [Low · 2.85/10](owasp.md#issue-193)
 
 **Before** A damaged trainer or Pokémon name can display unrelated bytes.
 
@@ -3218,7 +3232,7 @@ Readers relied on a terminator that had never been verified.
 
 ### 194 · Damaged PC box becomes trusted
 
-**Protected** · [CWE-354] · [D44]
+**Protected** · [CWE-354] · [D44] · [High · 7.05/10](owasp.md#issue-194)
 
 **Before** A box exchange can overwrite a good box or renew a checksum for unrelated damaged data.
 
@@ -3234,7 +3248,7 @@ The update trusted data outside the write and recomputed more checksums than it 
 
 ### 195 · Rejected save looks successful
 
-**Protected** · [CWE-20], [CWE-393] · [D44]
+**Protected** · [CWE-20], [CWE-393] · [D44] · [High · 6.10/10](owasp.md#issue-195)
 
 **Before** The player can believe progress was saved even when validation prevented the write.
 
@@ -3250,7 +3264,7 @@ The success message did not depend on the save result.
 
 ### 196 · Reordered save bytes escape detection
 
-**Protected** · [CWE-354], [CWE-682] · [D44]
+**Protected** · [CWE-354], [CWE-682] · [D44] · [High · 6.05/10](owasp.md#issue-196)
 
 **Before** Swapping bytes can leave an ordinary additive checksum unchanged.
 
@@ -3266,7 +3280,7 @@ A plain sum ignores byte positions.
 
 ### 197 · Missing item action
 
-**Protected** · [CWE-129], [CWE-476] · [D45]
+**Protected** · [CWE-129], [CWE-476] · [D45] · [Medium · 4.60/10](owasp.md#issue-197)
 
 **Before** An unknown item can select a missing handler or an unrelated action.
 
@@ -3282,7 +3296,7 @@ The code assumed every menu value identified a callable item effect.
 
 ### 198 · Invalid move disrupts the menu
 
-**Protected** · [CWE-129] · [D45], [B32]
+**Protected** · [CWE-129] · [D45], [B32] · [Low · 3.55/10](owasp.md#issue-198)
 
 **Before** An unrecognized move can select data beyond the names or move table.
 
@@ -3298,7 +3312,7 @@ Name and effect lookups trusted the move byte independently.
 
 ### 199 · Invalid map script or movement
 
-**Protected** · [CWE-129], [CWE-822] · [D45]
+**Protected** · [CWE-129], [CWE-822] · [D45] · [Medium · 5.75/10](owasp.md#issue-199)
 
 **Before** A stale saved pointer or invalid script index can run an unrelated event or freeze movement.
 
@@ -3314,7 +3328,7 @@ Saved addresses and indices were accepted without checking the current table.
 
 ### 200 · Dialogue runs an unintended command
 
-**Protected** · [CWE-94], [CWE-129] · [D45]
+**Protected** · [CWE-94], [CWE-129] · [D45] · [High · 6.10/10](owasp.md#issue-200)
 
 **Before** A malformed dialogue stream can select an unintended handler.
 
@@ -3330,7 +3344,7 @@ The interpreter trusted both the command number and the origin of the text.
 
 ### 201 · Cable transfer escapes its buffer
 
-**Protected** · [CWE-125], [CWE-787] · [D46]
+**Protected** · [CWE-125], [CWE-787] · [D46] · [Medium · 5.95/10](owasp.md#issue-201)
 
 **Before** Malformed incoming link data can read or alter bytes beyond the transfer.
 
@@ -3346,7 +3360,7 @@ The transfer assumed a correctly framed message and in-range offsets.
 
 ### 202 · Empty link selection
 
-**Protected** · [CWE-129] · [D46]
+**Protected** · [CWE-129] · [D46] · [Medium · 5.20/10](owasp.md#issue-202)
 
 **Before** A remote switch or trade can reference a nonexistent party member.
 
@@ -3362,7 +3376,7 @@ The selection was used before checking it against the received party count.
 
 ### 203 · Encounter changes a bag quantity
 
-**Unverified** · CWE pending verification · [G03]
+**Unverified** · CWE pending verification · [G03] · [Provisional · Medium · 5.20/10](owasp.md#issue-203)
 
 **Before** An abnormal encounter can change a stack without an item transaction.
 
@@ -3378,7 +3392,7 @@ The report suggests an out-of-range species flag. An independent path in this bu
 
 ### 204 · Unexpected Rhydon
 
-**Unverified** · CWE pending verification · [G09]
+**Unverified** · CWE pending verification · [G09] · [Provisional · Medium · 4.70/10](owasp.md#issue-204)
 
 **Before** An invalid species can become Rhydon during a state change.
 
@@ -3394,7 +3408,7 @@ The report describes fallback behavior for an unknown species. No ordinary encou
 
 ### 205 · Time Capsule eligibility mismatch
 
-**Unverified** · CWE pending verification · [G17]
+**Unverified** · CWE pending verification · [G17] · [Provisional · Medium · 4.55/10](owasp.md#issue-205)
 
 **Before** A later-generation party can reportedly pass a transfer restriction.
 
@@ -3410,7 +3424,7 @@ The local party checks do not establish what the other game accepts.
 
 ### 206 · Trade evolution introduces a later move
 
-**Unverified** · CWE pending verification · [G18]
+**Unverified** · CWE pending verification · [G18] · [Provisional · Medium · 5.30/10](owasp.md#issue-206)
 
 **Before** An evolution on the other cartridge can introduce a move unavailable in Yellow.
 
@@ -3426,7 +3440,7 @@ The report depends on when the peer checks moves relative to evolution.
 
 ### 207 · Route 6 enters the wrong event
 
-**Unverified** · CWE pending verification · [W01]
+**Unverified** · CWE pending verification · [W01] · [Provisional · Medium · 4.50/10](owasp.md#issue-207)
 
 **Before** An interrupted trainer sequence can lead to an unrelated Route 6 event.
 
@@ -3442,7 +3456,7 @@ An inherited trainer script is a candidate. The exact event transition is unconf
 
 ### 208 · Walking through solid tiles
 
-**Unverified** · CWE pending verification · [W15]
+**Unverified** · CWE pending verification · [W15] · [Provisional · High · 6.60/10](owasp.md#issue-208)
 
 **Before** Several unrelated interruptions can reportedly leave collision checks disabled.
 
@@ -3458,7 +3472,7 @@ The source groups multiple entry states. No single missing check explains every 
 
 ### 209 · Shop inventory changes after a malformed name
 
-**Unverified** · CWE pending verification · [W16]
+**Unverified** · CWE pending verification · [W16] · [Provisional · Medium · 3.55/10](owasp.md#issue-209)
 
 **Before** A damaged item name can appear to change which goods are offered.
 
@@ -3474,7 +3488,7 @@ A text overrun is suspected. The specific shop path has not been reproduced.
 
 ### 210 · NPCs copy the player’s image
 
-**Unverified** · CWE pending verification · [W31]
+**Unverified** · CWE pending verification · [W31] · [Provisional · Low · 2.00/10](owasp.md#issue-210)
 
 **Before** A gate entered outside its normal path can display the player graphic on other characters.
 
@@ -3490,7 +3504,7 @@ The report depends on bypassing the gate wall. The exact sprite initialization e
 
 ### 211 · Saving on a cut tree
 
-**Unverified** · CWE pending verification · [W32]
+**Unverified** · CWE pending verification · [W32] · [Provisional · Medium · 4.20/10](owasp.md#issue-211)
 
 **Before** Reloading on a cleared square can put the player on a restored tree.
 
@@ -3506,7 +3520,7 @@ Map reconstruction can restore vegetation independently of saved player coordina
 
 ### 212 · Zoo Chansey looks away
 
-**Unverified** · CWE pending verification · [W52]
+**Unverified** · CWE pending verification · [W52] · [Provisional · Low · 2.30/10](owasp.md#issue-212)
 
 **Before** Inside the enclosure, Chansey can face away from normal visitors.
 
@@ -3522,7 +3536,7 @@ The reported approach requires crossing a wall. No reachable dialogue fault was 
 
 ### 213 · Battle continues after a capture
 
-**Unverified** · CWE pending verification · [B16]
+**Unverified** · CWE pending verification · [B16] · [Provisional · Low · 4.00/10](owasp.md#issue-213)
 
 **Before** An invalid species-zero encounter can stay active after capture.
 
@@ -3538,7 +3552,7 @@ The report depends on a reserved species value. The termination path remains unc
 
 ### 214 · Invalid trainer damages party data
 
-**Unverified** · CWE pending verification · [B36]
+**Unverified** · CWE pending verification · [B36] · [Provisional · High · 6.50/10](owasp.md#issue-214)
 
 **Before** A battle with an invalid opponent can alter unrelated party records.
 
@@ -3554,7 +3568,7 @@ The report starts outside the valid trainer set. Full coverage of abnormal initi
 
 ### 215 · Battle sprites appear reversed
 
-**Unverified** · CWE pending verification · [B51]
+**Unverified** · CWE pending verification · [B51] · [Provisional · Low · 2.25/10](owasp.md#issue-215)
 
 **Before** An unusual species graphic can leave later images facing the wrong way.
 
@@ -3572,7 +3586,7 @@ A persistent flip setting is a possible cause. No valid-species trigger was iden
 
 ### 216 · A second Repel replaces the first
 
-**Choice** · [W10]
+**Choice** · [W10] · [Comparison · Medium · 4.30/10](owasp.md#issue-216)
 
 **Before** Using another Repel replaces the steps still available.
 
@@ -3588,7 +3602,7 @@ The item writes its duration directly. No stacking rule is specified.
 
 ### 217 · Elevator moves on the same floor
 
-**Choice** · [W36], [SY217]
+**Choice** · [W36], [SY217] · [Comparison · Medium · 3.60/10](owasp.md#issue-217)
 
 **Before** Selecting the current floor still plays the ride sequence.
 
@@ -3604,7 +3618,7 @@ The menu shares a path for all destinations and the resulting floor is correct.
 
 ### 218 · Stationary characters lack turning art
 
-**Choice** · [W41]
+**Choice** · [W41] · [Comparison · Note · 3.15/10](owasp.md#issue-218)
 
 **Before** Some stationary characters never show unused facing directions.
 
@@ -3620,7 +3634,7 @@ Unused graphics alone establish no missing movement.
 
 ### 219 · Marowak changes between attempts
 
-**Choice** · [B12]
+**Choice** · [B12] · [Comparison · Low · 2.80/10](owasp.md#issue-219)
 
 **Before** Retrying the story encounter can produce different individual values.
 
@@ -3636,15 +3650,15 @@ The encounter shares the normal generation path. A fixed individual would requir
 
 ### 220 · Low-health alarm interrupts sound
 
-**Choice** · [B25]
+**Changed** · [CWE-696] · [B25] · [Low · 2.80/10](owasp.md#issue-220)
 
-**Before** The warning can cut short an audio cue or alter waiting time.
+**Before** In trainer battles, the red HP alarm can interrupt the faint, level-up and move-learning sounds. Victory music can start before the last cue finishes.
 
-**Decision** Existing audio priority stays in effect.
+**After** The alarm pauses when the opponent faints and stays off through victory. If the trainer sends out another Pokémon, the warning resumes only if the active Pokémon still has red HP. Wild and link battle behavior stays unchanged.
 
 #### Developer mistake
 
-Competing sounds share a limited set of channels. No replacement priority was specified.
+[Trainer victory](../engine/battle/core.asm#L1038) stops the warning after experience is awarded. Until then, the alarm occupies sound channel 5 and [WaitForSoundToFinish](../home/delay.asm#L15) returns immediately. [The faint handler](../engine/battle/core.asm#L860) now releases the channel before rewards and blocks HUD redraws from restarting the warning.
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -3652,7 +3666,7 @@ Competing sounds share a limited set of channels. No replacement priority was sp
 
 ### 221 · Different switch sequences
 
-**Choice** · [B57]
+**Choice** · [B57] · [Comparison · Low · 3.05/10](owasp.md#issue-221)
 
 **Before** A switch can look different from the two players’ perspectives.
 
@@ -3670,7 +3684,7 @@ The two presentation paths differ. A battle-state disagreement has not been demo
 
 ### 222 · Empty party menu
 
-**Other** · [G13]
+**Other** · [G13] · [Comparison · Medium · 4.55/10](owasp.md#issue-222)
 
 **Before** Early Japanese games can open a Pokémon list without any members.
 
@@ -3686,7 +3700,7 @@ The report concerns a menu that assumes at least one entry.
 
 ### 223 · Catch into a full box
 
-**Other** · [G14]
+**Other** · [G14] · [Comparison · High · 6.85/10](owasp.md#issue-223)
 
 **Before** Early Japanese games can process a capture without space in the destination box.
 
@@ -3702,7 +3716,7 @@ The reported path lacks an effective capacity check.
 
 ### 224 · Select carries between lists
 
-**Other** · [G15]
+**Other** · [G15] · [Comparison · Critical · 7.05/10](owasp.md#issue-224)
 
 **Before** A selection from one list can affect a different menu in early Japanese games.
 
@@ -3718,7 +3732,7 @@ The earlier interface reused a pending position across contexts.
 
 ### 225 · Transfer changes species 255
 
-**Other** · [G19]
+**Other** · [G19] · [Comparison · Medium · 5.30/10](owasp.md#issue-225)
 
 **Before** A Bank or Transporter conversion can turn an unsupported species into a different one.
 
@@ -3734,7 +3748,7 @@ The conversion belongs to an external service. Its implementation was not inspec
 
 ### 226 · Title screen shows through the player
 
-**Other** · [G22]
+**Other** · [G22] · [Comparison · Medium · 3.80/10](owasp.md#issue-226)
 
 **Before** Parts of the Red or Blue title background show through the protagonist.
 
@@ -3750,7 +3764,7 @@ The report concerns title art or layering in another release. The exact cause wa
 
 ### 227 · Trade palette persists
 
-**Base** · [G24]
+**Base** · [G24] · [Comparison · Low · 2.90/10](owasp.md#issue-227)
 
 **Before** Inspecting a Pokémon can leave trade colors on a later screen.
 
@@ -3766,7 +3780,7 @@ The earlier screen transition failed to restore the intended palette.
 
 ### 228 · Jigglypuff has the wrong colors
 
-**Other** · [G26]
+**Other** · [G26] · [Comparison · Medium · 3.70/10](owasp.md#issue-228)
 
 **Before** Blue displays Jigglypuff in an unexpected palette.
 
@@ -3782,7 +3796,7 @@ The reported palette choice belongs to Blue.
 
 ### 229 · Fishing produces Dragonite
 
-**Other** · [W18]
+**Other** · [W18] · [Comparison · Medium · 6.30/10](owasp.md#issue-229)
 
 **Before** An earlier game can return Dragonite in place of the expected fishing result.
 
@@ -3798,7 +3812,7 @@ The incorrect selection is version-specific. The exact instruction was not verif
 
 ### 230 · Pewter escort bypass
 
-**Other** · [W20]
+**Other** · [W20] · [Comparison · High · 6.70/10](owasp.md#issue-230)
 
 **Before** Earlier games can let the player leave without completing the intended escort.
 
@@ -3814,7 +3828,7 @@ The old event can be interrupted before movement finishes.
 
 ### 231 · Two rivals on screen
 
-**Other** · [W21]
+**Other** · [W21] · [Comparison · Low · 2.95/10](owasp.md#issue-231)
 
 **Before** Two versions of the rival can appear simultaneously in earlier games.
 
@@ -3830,7 +3844,7 @@ The earlier scene fails to keep the two appearances mutually exclusive.
 
 ### 232 · Unintended eastward jump
 
-**Other** · [W24]
+**Other** · [W24] · [Comparison · Medium · 4.95/10](owasp.md#issue-232)
 
 **Before** A Japanese release can permit an eastward jump over a boundary.
 
@@ -3846,7 +3860,7 @@ The report concerns a version-specific jump check. The precise cause is unverifi
 
 ### 233 · Silph elevator destinations exchange places
 
-**Other** · [W25]
+**Other** · [W25] · [Comparison · Medium · 5.20/10](owasp.md#issue-233)
 
 **Before** Early Japanese games allow a selection to alter the destination list.
 
@@ -3862,7 +3876,7 @@ The earlier list permits a rearrangement operation on fixed data.
 
 ### 234 · One hidden pickup removes several
 
-**Other** · [W26]
+**Other** · [W26] · [Comparison · High · 5.65/10](owasp.md#issue-234)
 
 **Before** Taking one item in Japanese Red or Green can make other pickups disappear.
 
@@ -3878,7 +3892,7 @@ Collection state was shared between unrelated locations.
 
 ### 235 · Starter sequence freezes
 
-**Other** · [W43]
+**Other** · [W43] · [Comparison · Medium · 5.75/10](owasp.md#issue-235)
 
 **Before** The earlier lab sequence can stall during starter selection.
 
@@ -3894,7 +3908,7 @@ Yellow uses a different starter script. The earlier stall was not traced here.
 
 ### 236 · Pewter tips sign typo
 
-**Other** · [W46]
+**Other** · [W46] · [Comparison · Medium · 3.70/10](owasp.md#issue-236)
 
 **Before** The sign contains a spelling error in earlier releases.
 
@@ -3910,7 +3924,7 @@ The error is in the older text asset.
 
 ### 237 · Overworld sprites appear at the wrong coordinates
 
-**Other** · [W47]
+**Other** · [W47] · [Comparison · Low · 3.40/10](owasp.md#issue-237)
 
 **Before** Earlier games can place people away from their map positions.
 
@@ -3926,7 +3940,7 @@ The source describes an earlier placement issue. Its relationship to interrupted
 
 ### 238 · Walking on a water square
 
-**Other** · [W48]
+**Other** · [W48] · [Comparison · Low · 4.00/10](owasp.md#issue-238)
 
 **Before** An earlier release allows a walking character to occupy water.
 
@@ -3942,7 +3956,7 @@ The report concerns terrain handling in other versions. The precise check was no
 
 ### 239 · Swift performs an accuracy check
 
-**Other** · [B37], [SY239]
+**Other** · [B37], [SY239] · [Comparison · Low · 3.85/10](owasp.md#issue-239)
 
 **Before** Swift can miss under certain conditions in Japanese releases.
 
@@ -3958,7 +3972,7 @@ The older move path conditionally used normal accuracy logic.
 
 ### 240 · Wrong side faints during binding
 
-**Other** · [B39]
+**Other** · [B39] · [Comparison · Medium · 5.30/10](owasp.md#issue-240)
 
 **Before** Partial trapping can resolve a knockout against the wrong side in Japanese Red or Green.
 
@@ -3974,7 +3988,7 @@ The reported sequence loses track of the affected side.
 
 ### 241 · A fainted lead gains experience
 
-**Other** · [B40]
+**Other** · [B40] · [Comparison · High · 5.45/10](owasp.md#issue-241)
 
 **Before** A knocked-out lead can share the reward in Japanese Red or Green.
 
@@ -3990,7 +4004,7 @@ The old eligibility check admitted a fainted participant.
 
 ### 242 · Saffron Gym battle anomalies
 
-**Other** · [B41]
+**Other** · [B41] · [Comparison · Medium · 4.70/10](owasp.md#issue-242)
 
 **Before** Japanese Red and Green can enter inconsistent battle states in the Gym.
 
@@ -4006,7 +4020,7 @@ The report groups older battle scripts. A shared root cause was not established.
 
 ### 243 · Stadium seed and poison interaction
 
-**Other** · [B44]
+**Other** · [B44] · [Comparison · High · 4.85/10](owasp.md#issue-243)
 
 **Before** Stadium has its own Leech Seed and Toxic interaction.
 
@@ -4022,7 +4036,7 @@ The console battle implementation is separate. The handheld correction only appl
 
 ### 244 · Stadium sleep and recharge
 
-**Other** · [B45]
+**Other** · [B45] · [Comparison · Low · 4.45/10](owasp.md#issue-244)
 
 **Before** Sleep can disrupt recharge in Stadium.
 
@@ -4038,7 +4052,7 @@ This is a console battle-state report. Its code was not inspected.
 
 ### 245 · Status effect recolors the attacker
 
-**Base** · [B55]
+**Base** · [B55] · [Comparison · Low · 3.05/10](owasp.md#issue-245)
 
 **Before** The wrong side can briefly change color when a condition is inflicted.
 
@@ -4054,7 +4068,7 @@ The earlier animation applies a palette to the wrong combatant.
 
 ### 246 · Whirlwind text leaves the box
 
-**Other** · [B59]
+**Other** · [B59] · [Comparison · Medium · 3.30/10](owasp.md#issue-246)
 
 **Before** The Japanese message can extend beyond its dialogue border.
 
@@ -4072,7 +4086,7 @@ The affected message layout is specific to the earlier Japanese releases.
 
 ### 247 · North–South Underground Path reads into the next map
 
-**Changed** · [CWE-126] · [SY247]
+**Changed** · [CWE-126] · [SY247] · [Low · 3.05/10](owasp.md#issue-247)
 
 **Before** The map loader reads four blocks from the East–West Underground Path as an extra row at the south end of the tunnel.
 
@@ -4090,7 +4104,7 @@ The map header declared 24 rows of four blocks. The [block file](../maps/Undergr
 
 ### 248 · Continue forgets the elevator destination
 
-**Changed** · [CWE-665] · [SY248]
+**Changed** · [CWE-665] · [SY248] · [Medium · 4.45/10](owasp.md#issue-248)
 
 **Before** If the player saves after a ride but before leaving the elevator, both exits lead back to the boarding floor after Continue.
 
@@ -4108,7 +4122,7 @@ The menu updated both live exits but left the saved map and warp number pointing
 
 ### 249 · Elevator shake overwrites the top visible row
 
-**Changed** · [CWE-193] · [SY249]
+**Changed** · [CWE-193] · [SY249] · [Medium · 3.25/10](owasp.md#issue-249)
 
 **Before** Preparing the elevator shake can replace the top row of the screen with tiles from the row below.
 
@@ -4126,7 +4140,7 @@ The redraw routine copies two rows at a time. Starting one row above the viewpor
 
 ### 250 · Rocket Hideout door sound repeats
 
-**Changed** · [CWE-665] · [SY250]
+**Changed** · [CWE-665] · [SY250] · [Medium · 3.45/10](owasp.md#issue-250)
 
 **Before** After the guard is defeated, the door on B1F plays its opening sound each time the player returns.
 
@@ -4144,7 +4158,7 @@ The script checked the event flag a second time after playing the sound and neve
 
 ### 251 · Mimic leaves old battle text under its prompt
 
-**Changed** · [CWE-459] · [SY251]
+**Changed** · [CWE-459] · [SY251] · [Medium · 3.15/10](owasp.md#issue-251)
 
 **Before** The last line of the preceding battle message can remain visible under “Which technique?” when the player chooses a move to copy.
 
@@ -4162,7 +4176,7 @@ The one-line prompt overwrote only the first line of a two-line message. The men
 
 ### 252 · Healing an empty party overruns party and sprite data
 
-**Changed** · [CWE-191] · [SY252]
+**Changed** · [CWE-191] · [SY252] · [High · 6.25/10](owasp.md#issue-252)
 
 **Before** If the party count is zero, the healing machine and PP restoration loops can each run 256 times and write beyond their allocated data.
 
@@ -4180,7 +4194,7 @@ Both loops processed a member before decrementing an eight-bit counter. Starting
 
 ### 253 · Celadon shopper sends players to the wrong city
 
-**Changed** · [CWE-684] · [SY253]
+**Changed** · [CWE-684] · [SY253] · [Medium · 4.10/10](owasp.md#issue-253)
 
 **Before** A shopper looking for a Poké Doll on the fourth floor of Celadon Department Store says Copycat lives in Cerulean City.
 
@@ -4195,6 +4209,130 @@ The dialogue hard-coded the wrong city for Copycat’s house.
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | No | No | No | No | No | No | No | No | No | [Yes][SY253] |
+
+## Findings from source comments and Git history
+
+These entries cite local revisions that document or demonstrate each issue. A revision identifies evidence and may be much newer than the code it describes. The external source comparison above covers entries 001–253. The [regression tests](../tests/review.py) exercise all ten findings against the assembled code.
+
+### 254 · Leech Seed heals more HP than it drains
+
+**Changed** · [CWE-682] · `ca6b4348` · [Medium · 4.35/10](owasp.md#issue-254)
+
+**Before** A seeded Pokémon with 160 maximum HP and 1 HP remaining can heal its opponent by 10 HP on the last tick.
+
+**After** The opponent receives only the 1 HP lost, subject to its own maximum HP.
+
+#### Developer mistake
+
+[Residual damage](../engine/battle/core.asm#L676) stopped at zero HP but left the full calculated damage in BC for the healing routine. The test covers both battle sides, including a heal across the 255 HP boundary.
+
+### 255 · Pikachu loses the walking cycle during scripted steps
+
+**Changed** · [CWE-672] · `041c4f28` · [Medium · 3.10/10](owasp.md#issue-255)
+
+**Before** During the [Fan Club walk](../scripts/PokemonFanClub.asm#L64), each step to the right restarts the animation. Pikachu never reaches the fourth frame on those steps.
+
+**After** The timer sets the pace and the frame counter advances the walking cycle, preserving the selected direction.
+
+#### Developer mistake
+
+[The movement routine](../engine/pikachu/pikachu_movement.asm#L617) calculated the frame counter address in HL before calling a helper that replaced HL with the timer address. It now checks the timer first and uses the jump animation’s counters to keep the frame in the 0–3 range expected by ordinary walking. The test exercises both direction modes over a full cycle.
+
+### 256 · Viridian Forest repeats Trainer Tips at the exit
+
+**Changed** · [CWE-684] · `298e99d3` · [Medium · 3.80/10](owasp.md#issue-256)
+
+**Before** The sign at (2, 1) repeats the first Trainer Tips sign at (24, 40).
+
+**After** The north exit sign points toward Pewter City. The first sign keeps its original tips.
+
+#### Developer mistake
+
+The first parent of `298e99d3` sends both `ViridianForestText11` and `ViridianForestText16` to `Func_f2528`. The later names reveal the duplicate. The [exit handler](../scripts/ViridianForest.asm#L169) now selects the [existing exit text](../scripts/ViridianForest_2.asm#L46).
+
+### 257 · Marsh and Volcano Badges play part of a ball effect
+
+**Changed** · [CWE-684] · `139a28ff` · [Medium · 3.50/10](owasp.md#issue-257)
+
+**Before** Sabrina and Blaine request the key item sound while the battle sound bank is active. That ID falls inside the ball effect.
+
+**After** Both awards use the same battle-bank level-up cue as Giovanni’s Earth Badge. This choice keeps the victory music active.
+
+#### Developer mistake
+
+[Trainer victory](../engine/battle/core.asm#L1038) prints the end-of-battle text before restoring overworld audio. The [Saffron](../scripts/SaffronGym.asm#L144) and [Cinnabar](../scripts/CinnabarGym.asm#L299) scripts selected a sound by its overworld meaning. The regression checks the assembled commands. Playback was not assessed by ear.
+
+### 258 · Poké Flute counts empty party slots
+
+**Changed** · [CWE-129], [CWE-684] · `de53a13b` · [Low · 3.00/10](owasp.md#issue-258)
+
+**Before** Sleep bits left in an unused slot can trigger a wake-up message. Conversely, sleep recorded only on the active player Pokémon can be cleared without recording a wake-up.
+
+**After** The flute checks occupied party slots and both active battlers. Wild battles skip the opposing party. Empty or oversized parties are skipped.
+
+#### Developer mistake
+
+[WakeUpEntireParty](../engine/items/item_effects.asm#L2082) always scanned six records. The separate active status checks only counted sleep on the enemy side. Each occupied record and active battler now uses the same sleep check.
+
+### 259 · Pokémon removal shifts beyond the species list
+
+**Protected** · [CWE-129], [CWE-170], [CWE-787] · `3a4382c6` · [High · 6.25/10](owasp.md#issue-259)
+
+**Before** An empty list can wrap to 255 entries. A missing species terminator can shift unrelated data. Removing the final physical slot also writes a species terminator into an Original Trainer name.
+
+**After** Party and PC removals reject invalid counts and indices, shift only the remaining species and write the correct terminator for each field.
+
+#### Developer mistake
+
+[Removal](../engine/pokemon/remove_mon.asm#L1) decremented the count before checking the index and relied on finding a sentinel. The historical comment identifies the name terminator mix-up. The overrun test uses deliberately malformed data. Tests with valid lists also check species, records, nicknames and trainer names after removal.
+
+### 260 · Bench dialogue scans past the table
+
+**Protected** · [CWE-125] · `126c3f33` · [Low · 3.20/10](owasp.md#issue-260)
+
+**Before** Matching a map while facing away from the seated character starts the next lookup on a text ID. The scan can miss the terminator. Yellow’s normal Pokémon Center layout prevents the original approach from above.
+
+**After** A facing mismatch skips the entire record. A match still selects the same dialogue.
+
+#### Developer mistake
+
+[The lookup](../engine/events/hidden_events/bench_guys.asm#L1) consumed the direction byte and reused the map register for the direction. It now retains the map and skips both remaining fields together. The test supplies all four directions for every row.
+
+### 261 · Three predefined calls select unrelated ROM banks
+
+**Protected** · [CWE-684] · `0a62d48d` · [Medium · 4.15/10](owasp.md#issue-261)
+
+**Before** Looking up `JumpMoveEffect`, `_LeaveMapAnim` or `EnterMapAnim` through the predefined routine table yields the right address in the wrong bank.
+
+**After** All three entries resolve to the linked bank and address of the named routine. No regular gameplay caller using these three table entries was found.
+
+#### Developer mistake
+
+[The table](../data/predef_pointers.asm#L19) hard-coded bank $03 for the move effect and $1E for the map animations. The test uses the real lookup routine and compares each result with the linker symbols.
+
+### 262 · Copyright screen copies an extra tile
+
+**Protected** · [CWE-193] · `3a5d7ec0` · [Note · 3.10/10](owasp.md#issue-262)
+
+**Before** The copyright screen requests 30 tiles, including the first tile of the following text box graphics.
+
+**After** The transfer stops after the 29 tiles at $60–$7C. No visible difference was observed in the opening comparison.
+
+#### Developer mistake
+
+[The copy length](../engine/movie/title.asm#L254) included an extra 16 bytes beyond the start of the next graphics block.
+
+### 263 · Perfect pitch loses the high byte increment
+
+**Protected** · [CWE-682] · `d38cf528` · [Low · 2.40/10](owasp.md#issue-263)
+
+**Before** With perfect pitch enabled, the frequency adjustment can turn $01FF into $0100.
+
+**After** The full register pair increments to $0200. With the flag clear, the frequency is unchanged.
+
+#### Developer mistake
+
+[The audio engine](../audio/engine_1.asm#L841) tested carry after an eight-bit increment that leaves carry unchanged. The test supplies boundary frequencies directly. The historical note reports no known affected note in the game.
 
 [B01]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#0_damage_glitch
 [B02]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#1%2F256_miss_glitch

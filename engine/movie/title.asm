@@ -254,7 +254,12 @@ LoadCopyrightAndTextBoxTiles:
 LoadCopyrightTiles:
 	ld de, NintendoCopyrightLogoGraphics
 	ld hl, vChars2 tile $60
+; CWE-193 The last copyright tile is the 9 at $7c.
+IF DEF(_BUGFIX)
+	lb bc, BANK(NintendoCopyrightLogoGraphics), (TextBoxGraphics - NintendoCopyrightLogoGraphics) / TILE_SIZE
+ELSE
 	lb bc, BANK(NintendoCopyrightLogoGraphics), (TextBoxGraphics + $10 - NintendoCopyrightLogoGraphics) / TILE_SIZE ; bug: overflows into text box graphics and copies the "A" tile
+ENDC
 	call CopyVideoData
 	hlcoord 2, 7
 	ld de, CopyrightTextString

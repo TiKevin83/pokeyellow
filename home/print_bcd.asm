@@ -51,7 +51,9 @@ PrintBCDNumber::
 
 PrintBCDDigit::
 	and $f
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .zeroDigit
 .nonzeroDigit
 	bit BIT_LEADING_ZEROES, b

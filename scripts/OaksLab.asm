@@ -837,6 +837,7 @@ ENDC
 	ld b, POKE_BALL
 	call IsItemInBag
 	jr nz, .come_see_me_sometimes
+IF !DEF(_BUGFIX)
 ; This wPokedexOwned check is redundant, since the same check was performed
 ; earlier to reach this .check_for_poke_balls block in the first place.
 	ld hl, wPokedexOwned
@@ -845,6 +846,7 @@ ENDC
 	ld a, [wNumSetBits]
 	cp 2
 	jr nc, .come_see_me_sometimes
+ENDC
 	CheckEvent EVENT_BEAT_ROUTE22_RIVAL_1ST_BATTLE
 	jr nz, .give_poke_balls
 	CheckEvent EVENT_GOT_POKEDEX

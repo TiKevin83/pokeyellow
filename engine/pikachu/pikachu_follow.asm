@@ -1072,7 +1072,9 @@ IsPikachuRightNextToPlayer:
 	add hl, bc
 	ld a, [hl]
 	sub e
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .equal
 	cp $ff
 	jr z, .one_away

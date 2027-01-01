@@ -202,11 +202,19 @@ PlaySound::
 	pop hl
 	ret
 
+IF DEF(_BUGFIX)
+Audio1_GetNextMusicByte::
+ENDC
 GetNextMusicByte::
 	ldh a, [hLoadedROMBank]
 	push af
 	ld a, [wAudioROMBank]
+IF DEF(_BUGFIX)
+	ldh [hLoadedROMBank], a
+	ld [rROMB], a
+ELSE
 	call BankswitchCommon
+ENDC
 	ld d, $0
 	ld a, c
 	add a
@@ -224,7 +232,12 @@ GetNextMusicByte::
 	ld [hl], d
 	ld e, a
 	pop af
+IF DEF(_BUGFIX)
+	ldh [hLoadedROMBank], a
+	ld [rROMB], a
+ELSE
 	call BankswitchCommon
+ENDC
 	ld a, e
 	ret
 

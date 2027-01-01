@@ -1066,13 +1066,17 @@ FlashScreenLongSGB:
 ; causes a delay of 1 frame for the second and third cycles
 FlashScreenLongDelay:
 	ld a, [wFlashScreenLongCounter]
+IF !DEF(_BUGFIX)
 	cp 4 ; never true since [wFlashScreenLongCounter] starts at 3
 	ld c, 4
 	jr z, .delayFrames
+ENDC
 	cp 3
 	ld c, 2
 	jr z, .delayFrames
+IF !DEF(_BUGFIX)
 	cp 2 ; nothing is done with this
+ENDC
 	ld c, 1
 .delayFrames
 	jp DelayFrames
@@ -2310,7 +2314,9 @@ GetMonSpriteTileMapPointerFromRowCount:
 	add hl, de
 	ld a, 7
 	sub b
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .done
 	ld de, SCREEN_WIDTH
 .loop

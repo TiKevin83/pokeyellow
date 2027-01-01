@@ -2,7 +2,9 @@ ResetStatusAndHalveMoneyOnBlackout::
 ; Reset player status on blackout.
 	xor a
 	ld [wPikachuCollisionCounter], a
+IF !DEF(_BUGFIX)
 	xor a ; gamefreak copypasting functions (double xor a)
+ENDC
 	ld [wBattleResult], a
 	ld [wWalkBikeSurfState], a
 	ld [wIsInBattle], a
@@ -12,11 +14,13 @@ ResetStatusAndHalveMoneyOnBlackout::
 	ld [wNPCMovementScriptPointerTableNum], a
 	ld [wMiscFlags], a
 
+IF !DEF(_BUGFIX)
 	ldh [hMoney], a
 	ldh [hMoney + 1], a
 	ldh [hMoney + 2], a
 	call HasEnoughMoney
 	jr c, .lostmoney ; never happens
+ENDC
 
 	; Halve the player's money.
 	ld a, [wPlayerMoney]

@@ -31,6 +31,41 @@ class ReviewTests(unittest.TestCase):
         start = self.b.address(label)
         self.b.game.memory[start:start + len(values)] = values
 
+    def test_audio_channel_updates(self):
+        b = self.b
+        delays = b.address('wChannelNoteDelayCounters')
+        vibrato = b.address('wChannelVibratoDelayCounters')
+        self.put('wChannelSoundIDs', [1, 1, 0, 1, 1, 0, 0, 1])
+        self.put('wChannelNoteDelayCounters', [5] * 8)
+        self.put('wChannelVibratoDelayCounters', [3] * 8)
+        self.put('wChannelFlags1', [0, 0, 0, 4, 4, 0, 0, 4])
+        self.put('wChannelFlags2', [0] * 7 + [1])  # execute_music on channel 8
+        b.set('wMuteAudioAndPauseMusic', 1)
+        b.run('Audio1_UpdateMusic')
+        self.assertEqual(b.get('wMuteAudioAndPauseMusic'), 0x81)
+        self.assertEqual(b.game.memory[delays:delays + 8], [5, 5, 5, 5, 4, 5, 5, 4])
+        b.set('wMuteAudioAndPauseMusic', 0)
+        b.run('Audio1_UpdateMusic')
+        self.assertEqual(b.game.memory[delays:delays + 8], [4, 4, 5, 4, 3, 5, 5, 3])
+        # SFX overrides music on channel 1. Only channel 2 and the override on 8 advance.
+        self.assertEqual(b.game.memory[vibrato:vibrato + 8], [3, 2, 3, 3, 3, 3, 3, 1])
+
+    def test_sparse_sprite_slots(self):
+        b = self.b
+        b.set('wUpdateSpritesEnabled', 1)
+        start = b.address('wSpriteStateData1')
+        oam = b.address('wShadowOAM')
+        for slot in (0, 7, 15):
+            base = start + 16 * slot
+            b.game.memory[base] = 1
+            b.game.memory[base + 4] = slot
+            b.game.memory[base + 6] = 32
+        b.run('PrepareOAMData')
+        self.assertEqual(b.game.memory[oam:oam + 2], [16, 40])
+        self.assertEqual(b.game.memory[oam + 16:oam + 18], [23, 40])
+        self.assertEqual(b.game.memory[oam + 32:oam + 34], [31, 40])
+        self.assertEqual(b.game.memory[oam + 48], 0xa0)
+
     def test_vending_checks_selected_price(self):
         b = self.b
         for routine in ('DisplayTextBoxID', 'TextBoxBorder', 'UpdateSprites', 'PlaceString'):
@@ -705,6 +740,300 @@ class RomHackTests(unittest.TestCase):
         self.b = BattleRoutines(ROM)
         self.addCleanup(self.b.game.stop, save=False)
         self.b.reset(0)
+
+    def test_critical_threshold_and_roll_count(self):
+        b = self.b
+        b.patch('GetMonHeader', [0xc9])
+        b.patch('BattleRandom', [0xf0, b.address('hRandomAdd') & 255, 0xc9])
+        rolls = []
+        b.game.hook_register(*b.game.symbol_lookup('BattleRandom'), rolls.append, 1)
+        b.set('wPlayerMovePower', 40)
+        for move, pumped, multiplier in ((1, 0, 1), (1, 4, 4), (163, 0, 4), (163, 4, 16)):
+            b.set('wPlayerMoveNum', move)  # Pound or Slash
+            b.set('wPlayerBattleStatus2', pumped)
+            for speed in (0, 31, 32, 63, 64, 127, 128, 255):
+                b.set('wMonHBaseSpeed', speed)
+                threshold = speed // 2 * multiplier
+                for roll in (max(0, min(255, threshold - 1)), min(255, threshold)):
+                    rolls.clear()
+                    # CriticalHitTest rotates the input left three times.
+                    b.set('hRandomAdd', (roll >> 3) | ((roll & 7) << 5))
+                    b.run('CriticalHitTest')
+                    self.assertEqual(b.get('wCriticalHitOrOHKO'), roll < threshold)
+                    self.assertEqual(len(rolls), int(threshold < 256))
+
+    def test_used_move_text(self):
+        b = self.b
+        for label in ('DisplayTextBoxID', 'UpdateSprites', 'Delay3', 'DelayFrame',
+                      'PrintLetterDelay', 'ManualTextScroll'):
+            b.patch(label, [0xc9])
+        mem = b.game.memory
+        top = b.address('wTileMap') + 14 * 20 + 1
+        bottom = top + 40
+        for turn, side in enumerate(('Player', 'Enemy')):
+            for disobedient in (0, 1):
+                b.reset(turn)
+                for label, letter in (('wBattleMonNick', 0x80), ('wEnemyMonNick', 0x81),
+                                      ('wStringBuffer', 0x82)):
+                    b.set(label, letter)
+                    mem[b.address(label) + 1] = 0x50
+                b.set('w' + side + 'MoveNum', 1)
+                b.set('wMonIsDisobedient', disobedient)
+                b.run('DisplayUsedMoveText', frames=2)
+                self.assertEqual(b.get('w' + side + 'UsedMove'), 1)
+                used = bytes.fromhex('b4 b2 a4 a3 7f')  # "used "
+                if disobedient:
+                    self.assertEqual(bytes(mem[top:top + 13]), used + bytes.fromhex('a8 ad b2 b3 a4 a0 a3 f4'))
+                    self.assertEqual(bytes(mem[bottom:bottom + 2]), b'\x82\xe7')  # C!
+                else:
+                    self.assertEqual(mem[top + 6 * turn], 0x80 + turn)
+                    self.assertEqual(bytes(mem[bottom:bottom + 7]), used + b'\x82\xe7')
+
+    def test_blackout_halves_money(self):
+        b = self.b
+        start = b.address('wPlayerMoney')
+        for money in (0, 1, 2, 99, 100, 999999):
+            b.game.memory[start:start + 3] = bytes.fromhex(f'{money:06d}')
+            b.run('ResetStatusAndHalveMoneyOnBlackout', frames=2)
+            self.assertEqual(bytes(b.game.memory[start:start + 3]), bytes.fromhex(f'{money // 2:06d}'))
+
+    def test_red_bar_during_trainer_rewards(self):
+        b = self.b
+        for label in ('SlideDownFaintedMonPic', 'PrintText', 'WaitForSoundToFinish', 'PlaySound',
+                      'PrintEmptyString', 'PrintStatsBox', 'WaitForTextScrollButtonPress',
+                      'DrawEnemyPokeballs', 'EnemySendOut', 'MainInBattleLoop', 'PlayBattleVictoryMusic',
+                      'ScrollTrainerPicAfterBattle', 'PrintEndBattleText', 'RunPaletteCommand'):
+            b.patch(label, [0xc9])
+        channel = b.address('wChannelSoundIDs') + 4
+        cues = {b.address(name): name for name in ('GrewLevelText', 'LearnedMove1Text')}
+        states = []
+
+        def record(label):
+            if label == 'PrintText':
+                label = cues.get(b.game.register_file.HL)
+            if label:
+                states.append((label, b.get('wLowHealthAlarm'), b.game.memory[channel]))
+
+        for label in ('PrintText', 'PlayBattleVictoryMusic', 'EnemySendOut'):
+            b.game.hook_register(*b.game.symbol_lookup(label), record, label)
+        for enemies, hp, alarm in ((2, 1, 128), (2, 7, 0), (1, 1, 0)):
+            b.reset(0)
+            states.clear()
+            # Vaporeon learns Sand Attack at level 8. Going from 7 to 9 HP clears red.
+            for name in ('wPartySpecies', 'wPartyMon1Species', 'wBattleMonSpecies'):
+                b.set(name, 0x69)
+            b.set('wBattleMonNick', 0x50)
+            b.set('wPartyMon1Nick', 0x50)
+            b.set('wPartyCount', 1)
+            b.set('wPartyMon1Level', 7)
+            b.set_hp('wPartyMon1MaxHP', 36)
+            b.set_hp('wBattleMonHP', hp)
+            exp = b.address('wPartyMon1Exp')
+            b.game.memory[exp:exp + 3] = [0, 1, 87]
+            b.set('wPartyGainExpFlags', 1)
+            b.set('wIsInBattle', 2)
+            b.set('wEnemyPartyCount', enemies)
+            b.set_hp('wEnemyMon2HP', 10)
+            b.set('wEnemyMonLevel', 7)
+            b.set('wEnemyMonBaseExp', 120)
+            b.set('wLowHealthAlarm', 0x94)
+            b.game.memory[channel] = 134
+            b.run('HandleEnemyMonFainted', 20)
+            last = 'PlayBattleVictoryMusic' if enemies == 1 else 'EnemySendOut'
+            self.assertEqual(states, [('GrewLevelText', 0, 0), ('LearnedMove1Text', 0, 0), (last, 0, 0)])
+            self.assertEqual(b.get('wLowHealthAlarm'), alarm)
+            self.assertEqual(b.get('wLowHealthAlarmDisabled'), int(enemies == 1))
+
+    def test_leech_seed_only_transfers_hp_lost(self):
+        b = self.b
+        for label in ('PrintText', 'PlayMoveAnimation', 'DrawHUDsAndHPBars', 'UpdateHPBar2'):
+            b.patch(label, [0xc9])
+        for turn, side, target, user in ((0, 'Player', 'Battle', 'Enemy'), (1, 'Enemy', 'Enemy', 'Battle')):
+            for hp, start in ((1, 255), (10, 200), (11, 200), (9, 298)):
+                b.reset(turn)
+                b.set('w' + side + 'BattleStatus2', 128)
+                b.set_hp('w' + target + 'MonMaxHP', 160)  # Ten HP per tick.
+                b.set_hp('w' + target + 'MonHP', hp)
+                b.set_hp('w' + user + 'MonMaxHP', 300)
+                b.set_hp('w' + user + 'MonHP', start)
+                b.run('HandlePoisonBurnLeechSeed')
+                self.assertEqual(b.hp('w' + target + 'MonHP'), max(0, hp - 10))
+                self.assertEqual(b.hp('w' + user + 'MonHP'), min(300, start + min(10, hp)))
+                self.assertEqual(b.get('hWhoseTurn'), turn)
+
+    def test_scripted_pikachu_step_frames(self):
+        b = self.b
+        reg = b.game.register_file
+        for direction, suffix in ((8, 'Facing'), (4, 'PreviousImageIdxDirection')):
+            for period in (1, 3):
+                b.reset(0)
+                b.set('wSpritePlayerStateData2ImageBaseOffset', 2)
+                b.set('wSpritePlayerStateData1FacingDirection', 8)
+                b.set('wSpritePlayerStateData1ImageIndex', 4)
+                b.set('wCurPikaMovementParam2', period - 1)
+                for tick in range(1, 16 * period + 1):
+                    # Scripted movement temporarily swaps the player and follower.
+                    reg.B, reg.C = divmod(b.address('wSpritePlayerStateData1'), 256)
+                    b.run('PikaMovementFunc2_UpdateSpriteImageIdxWith' + suffix)
+                    frame, subframe = divmod(tick // period, 4)
+                    self.assertEqual(b.get('wPikachuStepSubtimer'), tick % period)
+                    self.assertEqual(b.get('wSpritePlayerStateData1IntraAnimFrameCounter'), subframe)
+                    self.assertEqual(b.get('wSpritePlayerStateData1AnimFrameCounter'), frame % 4)
+                    self.assertEqual(b.get('wCurPikaMovementSpriteImageIdx'), 16 | direction | (frame % 4))
+
+    def test_fan_club_steps_continue_the_walk_cycle(self):
+        b = self.b
+        b.patch('DelayFrame', [0xc9])
+        b.set('wSpritePikachuStateData1XPixels', 32)
+        b.set('wSpritePikachuStateData1YPixels', 80)
+        b.set('wSpritePikachuStateData2ImageBaseOffset', 2)
+        frames = []
+        b.game.hook_register(*b.game.symbol_lookup('GetCoordsForPikachuShadow'),
+                             lambda _: frames.append(b.get('wCurPikaMovementSpriteImageIdx')), None)
+        reg = b.game.register_file
+        reg.B, reg.HL = b.game.symbol_lookup('PokemonFanClubPikachuMovementData')
+        b.run('ApplyPikachuMovementData_', 10)
+        # After sliding up, Pikachu takes three steps right and one up.
+        self.assertEqual((b.get('wPikaSpriteX'), b.get('wPikaSpriteY')), (80, 48))
+        self.assertEqual(frames[-32:], [(28 if i <= 24 else 20) | ((i // 4) % 4)
+                                       for i in range(1, 33)])
+
+    def test_forest_sign_destinations(self):
+        b = self.b
+        b.patch('PrintText', [0xc9])
+        b.patch('TextScriptEnd', [0xc9])
+        for sign in ('LeavingSign', 'TrainerTips1'):
+            # Skip the text_asm command byte and run its handler.
+            bank, addr = b.game.symbol_lookup('ViridianForest' + sign + 'Text')
+            b.game.memory[bank, addr] = 0  # nop
+            b.run('ViridianForest' + sign + 'Text')
+            self.assertEqual(b.game.register_file.HL, b.address('ViridianForestPrint' + sign + 'Text.text'))
+
+    def test_battle_badge_sounds(self):
+        b = self.b
+        for label in ('SaffronGymSabrinaText.ReceivedMarshBadgeText',
+                      'CinnabarGymBlaineText.ReceivedVolcanoBadgeText'):
+            bank, addr = b.game.symbol_lookup(label)
+            # After text_far, select the level-up jingle in the victory music bank.
+            self.assertEqual(b.game.memory[bank, addr + 4], 0x0b)
+
+    def test_flute_checks_occupied_slots_and_active_battlers(self):
+        b = self.b
+        for label in ('LoadScreenTilesFromBuffer2', 'PrintText'):
+            b.patch(label, [0xc9])
+        for battle, count, enemy_count, sleeper in (
+            (2, 1, 1, None), (1, 1, 6, 'wBattleMonStatus'), (1, 1, 1, 'wEnemyMonStatus'),
+            (2, 1, 6, 'wEnemyMon6Status'), (2, 6, 1, 'wPartyMon6Status'),
+            (2, 0, 0, None), (2, 7, 7, None),
+        ):
+            b.reset(0)
+            b.set('wLowHealthAlarm', 128)  # Skip music.
+            b.set('wIsInBattle', battle)
+            b.set('wPartyCount', count)
+            b.set('wEnemyPartyCount', enemy_count)
+            b.set('wPartyMon1Status', 8)  # Poison
+            if count != 6:
+                b.set('wPartyMon2Status', 3)
+            if battle == 1 or enemy_count != 6:
+                b.set('wEnemyMon2Status', 4)
+            if sleeper:
+                b.set(sleeper, 5)
+            b.run('ItemUsePokeFlute.inBattle')
+            self.assertEqual(b.get('wWereAnyMonsAsleep'), int(bool(sleeper)))
+            self.assertEqual(b.get('wPartyMon1Status'), 8)
+            if sleeper:
+                self.assertEqual(b.get(sleeper), 0)
+            if count != 6:
+                self.assertEqual(b.get('wPartyMon2Status'), 3)
+            if battle == 1 or enemy_count != 6:
+                self.assertEqual(b.get('wEnemyMon2Status'), 4)
+
+    def test_bench_direction_mismatch_stays_in_table(self):
+        b = self.b
+        bank, start = b.game.symbol_lookup('BenchGuyTextPointers')
+        end = b.address('ViridianCityPokecenterBenchGuyText')
+        b.patch('PrintPredefTextID', [0xc9])
+        for row in range(start, end - 1, 3):
+            area, facing, text_id = b.game.memory[bank, row:row + 3]
+            b.set('wCurMap', area)
+            for direction in (0, 4, 8, 12):
+                b.set('wSpritePlayerStateData1FacingDirection', direction)
+                b.run('PrintBenchGuyText')
+                if direction == facing:
+                    self.assertEqual(b.game.register_file.A, text_id)
+                else:
+                    self.assertEqual(b.game.register_file.HL, end)
+
+    def test_predef_banks(self):
+        b = self.b
+        for label in ('JumpMoveEffect', '_LeaveMapAnim', 'EnterMapAnim'):
+            b.set('wPredefID', (b.address(label + 'Predef') - b.address('PredefPointers')) // 3)
+            b.run('GetPredefPointer')
+            self.assertEqual((b.get('wPredefBank'), b.game.register_file.HL), b.game.symbol_lookup(label))
+
+    def test_copyright_tile_count(self):
+        b = self.b
+        b.patch('CopyVideoData', [0xc9])
+        b.patch('PlaceString', [0xc9])
+        b.run('LoadCopyrightTiles')
+        size = b.address('TextBoxGraphics') - b.address('NintendoCopyrightLogoGraphics')
+        self.assertEqual(b.game.register_file.C * 16, size)
+
+    def test_perfect_pitch_byte_boundary(self):
+        b = self.b
+        b.patch('Audio1_ApplyWavePatternAndFrequency', [0xc9])
+        reg = b.game.register_file
+        for enabled in (0, 1):
+            for frequency in (0x1fe, 0x1ff, 0x200):
+                b.set('wChannelFlags1', enabled)
+                reg.C = 0
+                reg.D, reg.E = divmod(frequency, 256)
+                b.run('Audio1_note_pitch.skipPitchSlide')
+                self.assertEqual(256 * reg.D + reg.E, frequency + enabled)
+
+    def test_remove_mon_bounds_and_terminators(self):
+        b = self.b
+        for box, group, capacity in ((0, 'wParty', 6), (1, 'wBox', 20)):
+            start = b.address(group + 'Species')
+            for count, index in ((0, 0), (capacity, capacity), (capacity + 1, 0),
+                                 (capacity, 1), (capacity, capacity - 1)):
+                b.reset(0)
+                b.set('wRemoveMonFromBox', box)
+                b.set('wWhichPokemon', index)
+                b.set(group + 'Count', count)
+                # A missing list terminator must never shift the first mon's data.
+                species = list(range(1, capacity + 1))
+                b.game.memory[start:start + capacity + 2] = species + [99, 255]
+                b.run('_RemovePokemon', 3)
+                if index < count <= capacity:
+                    species.pop(index)
+                    species.append(255)
+                    count -= 1
+                    if index == capacity - 1:
+                        self.assertEqual(b.get(f'{group}Mon{capacity}OT'), 0x50)
+                self.assertEqual(b.get(group + 'Count'), count)
+                self.assertEqual(list(b.game.memory[start:start + capacity + 1]), species + [99])
+
+    def test_remove_mon_keeps_names_and_data_aligned(self):
+        b = self.b
+        for box, group in enumerate(('wParty', 'wBox')):
+            for index in range(3):
+                b.reset(0)
+                b.set('wRemoveMonFromBox', box)
+                b.set('wWhichPokemon', index)
+                b.set(group + 'Count', 3)
+                start = b.address(group + 'Species')
+                b.game.memory[start:start + 4] = [1, 2, 3, 255]
+                for slot in range(1, 4):
+                    for field, offset in (('Species', 0), ('OT', 10), ('Nick', 20)):
+                        b.set(f'{group}Mon{slot}{field}', offset + slot)
+                b.run('_RemovePokemon', 3)
+                remaining = [1, 2, 3]
+                remaining.pop(index)
+                self.assertEqual(list(b.game.memory[start:start + 3]), remaining + [255])
+                for slot, species in enumerate(remaining, 1):
+                    for field, offset in (('Species', 0), ('OT', 10), ('Nick', 20)):
+                        self.assertEqual(b.get(f'{group}Mon{slot}{field}'), offset + species)
 
     def test_underground_path_dimensions(self):
         b = self.b

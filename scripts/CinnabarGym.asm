@@ -298,7 +298,12 @@ CinnabarGymBlaineText:
 
 .ReceivedVolcanoBadgeText:
 	text_far _CinnabarGymBlaineReceivedVolcanoBadgeText
+; CWE-684 The victory music still uses the battle sound bank.
+IF DEF(_BUGFIX)
+	sound_level_up
+ELSE
 	sound_get_key_item ; actually plays the second channel of SFX_BALL_POOF due to the wrong music bank being loaded
+ENDC
 	text_waitbutton
 	text_end
 

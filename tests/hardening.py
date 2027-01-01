@@ -1,13 +1,15 @@
 """Run compiled BUGFIX=1 bounds/arithmetic/state regressions with PyBoy.
 
 Usage: python tests/hardening.py pokeyellow.gbc
-Requires pyboy==2.8.1 and the matching .sym file. The CPU executes the actual
-ROM routines with presentation stubbed and controlled random rolls.
+Requires pyboy==2.8.1, the matching .sym file and the build's .2bpp files.
+The CPU executes the ROM routines with presentation stubbed and controlled
+random rolls.
 """
 
 import argparse
 from collections import Counter
 from pathlib import Path
+import re
 import unittest
 
 from substitute import BattleRoutines
@@ -32,6 +34,39 @@ class HardeningTests(unittest.TestCase):
 
     def setUp(self):
         self.cpu.reset(0)
+
+    def test_sprite_decompression(self):
+        b = self.cpu
+        root = Path(__file__).resolve().parents[1]
+        mem, regs = b.game.memory, b.game.register_file
+        bank, start = b.game.symbol_lookup('sSpriteBuffer1')
+        size = b.address('sSpriteBuffer2') - start
+        end = start + size * 2
+        # The final interlace step swaps nybbles, so the decoder reverses each separately.
+        reverse = [int(f'{i:04b}'[::-1], 2) for i in range(16)]
+        flip = bytes(16 * high + low for high in reverse for low in reverse)
+        for source in ('pics', 'pikachu', 'player'):
+            asm = (root / 'gfx' / f'{source}.asm').read_text()
+            pictures = re.findall(r'(\w+)::\s*INCBIN "([^"]+)\.pic"', asm)
+            self.assertTrue(pictures)
+            for name, path in pictures:
+                tiles = (root / (path + '.2bpp')).read_bytes()
+                rom_bank, address = b.game.symbol_lookup(name)
+                width = mem[rom_bank, address] >> 4
+                # Convert row-major tiles to column-major, separated bit planes.
+                data = b''.join(tiles[i:i + 16] for x in range(width)
+                                for i in range(16 * x, len(tiles), 16 * width))
+                planes = data[::2].ljust(size, b'\0') + data[1::2].ljust(size, b'\0')
+                for flipped, expected in enumerate((planes, planes.translate(flip))):
+                    with self.subTest(sprite=name, flipped=flipped):
+                        mem[bank, start - 1:end + 1] = [0xa5] * (2 * size + 2)
+                        regs.A = rom_bank
+                        regs.D, regs.E = divmod(address, 256)
+                        b.set('wSpriteFlipped', flipped)
+                        b.run('UncompressSpriteFromDE', frames=24)
+                        self.assertEqual(bytes(mem[bank, start - 1:end + 1]),
+                                         b'\xa5' + expected + b'\xa5')
+                        self.assertEqual(b.get('wSpriteFlipped'), flipped)
 
     def test_healing_checks_both_hp_bytes(self):
         b = self.cpu

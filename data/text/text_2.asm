@@ -1129,10 +1129,12 @@ _ActorNameText::
 	text "<USER>@"
 	text_end
 
+IF !DEF(_BUGFIX)
 _UsedMove1Text::
 	text_start
 	line "used @"
 	text_end
+ENDC
 
 _UsedMove2Text::
 	text_start
@@ -1152,6 +1154,7 @@ _EndUsedMove1Text::
 	text "!"
 	done
 
+IF !DEF(_BUGFIX)
 _EndUsedMove2Text::
 	text "!"
 	done
@@ -1167,6 +1170,7 @@ _EndUsedMove4Text::
 _EndUsedMove5Text::
 	text "!"
 	done
+ENDC
 
 _AttackMissedText::
 	text "<USER>'s"

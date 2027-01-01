@@ -17,6 +17,11 @@ UsedMoveText:
 
 .playerTurn
 	ld [hl], a
+; All five English patterns use the same verb and punctuation.
+IF DEF(_BUGFIX)
+	ld hl, UsedMove2Text
+	ret
+ELSE
 	ld [wMoveGrammar], a
 	call GetMoveGrammar
 	ld a, [wMonIsDisobedient]
@@ -36,6 +41,7 @@ UsedMove1Text:
 	text_far _UsedMove1Text
 	text_asm
 	jr UsedMoveText_CheckObedience
+ENDC
 
 UsedMove2Text:
 	text_far _UsedMove2Text
@@ -62,6 +68,7 @@ UsedMoveText_CheckObedience:
 
 MoveNameText:
 	text_far _MoveNameText
+IF !DEF(_BUGFIX)
 	text_asm
 	ld hl, .endusedmovetexts
 	ld a, [wMoveGrammar]
@@ -83,11 +90,13 @@ MoveNameText:
 	dw EndUsedMove3Text
 	dw EndUsedMove4Text
 	dw EndUsedMove5Text
+ENDC
 
 EndUsedMove1Text:
 	text_far _EndUsedMove1Text
 	text_end
 
+IF !DEF(_BUGFIX)
 EndUsedMove2Text:
 	text_far _EndUsedMove2Text
 	text_end
@@ -137,3 +146,4 @@ GetMoveGrammar:
 	ret
 
 INCLUDE "data/moves/grammar.asm"
+ENDC

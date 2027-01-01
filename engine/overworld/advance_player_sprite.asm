@@ -77,10 +77,12 @@ _AdvancePlayerSprite::
 	or $98
 	ld [wMapViewVRAMPointer + 1], a
 .adjustXCoordWithinBlock
+IF !DEF(_BUGFIX)
 	ld a, c
 	and a
 	jr z, .pointlessJump ; mistake?
 .pointlessJump
+ENDC
 	ld hl, wXBlockCoord
 	ld a, [hl]
 	add c

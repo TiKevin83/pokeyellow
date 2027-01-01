@@ -1,6 +1,28 @@
 ; The first of four partially duplicated sound engines.
 
 Audio1_UpdateMusic::
+IF DEF(_BUGFIX)
+; Test each ID when its turn arrives. A drum can start an SFX later in this frame.
+	FOR chIndex, NUM_CHANNELS
+		ld a, [wChannelSoundIDs + chIndex]
+		and a
+		jr z, .next{d:chIndex}
+		ld bc, chIndex
+		IF chIndex < CHAN5
+			call .music
+		ELSE
+			call Audio1_ApplyMusicAffects
+		ENDC
+.next{d:chIndex}
+	ENDR
+	ret
+.music
+	ld a, [wMuteAudioAndPauseMusic]
+	and a
+	jr z, Audio1_ApplyMusicAffects
+	bit BIT_MUTE_AUDIO, a
+	ret nz
+ELSE
 	ld c, CHAN1
 .loop
 	ld b, 0
@@ -17,6 +39,7 @@ Audio1_UpdateMusic::
 	jr z, .applyAffects
 	bit BIT_MUTE_AUDIO, a
 	jr nz, .nextChannel
+ENDC
 	set BIT_MUTE_AUDIO, a
 	ld [wMuteAudioAndPauseMusic], a
 	xor a ; disable all channels' output
@@ -24,6 +47,7 @@ Audio1_UpdateMusic::
 	ldh [rAUD3ENA], a
 	ld a, AUD3ENA_ON
 	ldh [rAUD3ENA], a
+IF !DEF(_BUGFIX)
 	jr .nextChannel
 .applyAffects
 	call Audio1_ApplyMusicAffects
@@ -32,12 +56,15 @@ Audio1_UpdateMusic::
 	inc c ; inc channel number
 	cp CHAN8
 	jr nz, .loop
+ENDC
 	ret
 
 ; this routine checks flags for music effects currently applied
 ; to the channel and calls certain functions based on flags.
 Audio1_ApplyMusicAffects:
+IF !DEF(_BUGFIX)
 	ld b, $0
+ENDC
 	ld hl, wChannelNoteDelayCounters ; delay until next note
 	add hl, bc
 	ld a, [hl]
@@ -52,14 +79,34 @@ Audio1_ApplyMusicAffects:
 	add hl, bc
 	ld a, [hl]
 	and a
+IF DEF(_BUGFIX)
+	ret nz
+ELSE
 	jr z, .startChecks
 	ret
+ENDC
 .startChecks
 	ld hl, wChannelFlags1
 	add hl, bc
 	bit BIT_ROTATE_DUTY_CYCLE, [hl]
 	jr z, .checkForExecuteMusic
 	call Audio1_ApplyDutyCyclePattern
+IF DEF(_BUGFIX)
+	ld b, 0
+	ld hl, wChannelFlags1
+	add hl, bc
+.checkForExecuteMusic
+; Only noise and SFX need the execute_music override.
+	bit BIT_NOISE_OR_SFX, [hl]
+	jr z, .checkForPitchSlide
+	ld hl, wChannelFlags2
+	add hl, bc
+	bit BIT_EXECUTE_MUSIC, [hl]
+	ret z
+	ld hl, wChannelFlags1
+	add hl, bc
+.checkForPitchSlide
+ELSE
 .checkForExecuteMusic
 	ld b, 0
 	ld hl, wChannelFlags2
@@ -73,6 +120,7 @@ Audio1_ApplyMusicAffects:
 .checkForPitchSlide
 	ld hl, wChannelFlags1
 	add hl, bc
+ENDC
 	bit BIT_PITCH_SLIDE_ON, [hl]
 	jr z, .checkVibratoDelay
 	jp Audio1_ApplyPitchSlide
@@ -98,7 +146,9 @@ Audio1_ApplyMusicAffects:
 	add hl, bc
 	ld a, [hl]
 	and $f
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr z, .applyVibrato
 	dec [hl] ; decrement counter
 	ret
@@ -172,6 +222,14 @@ Audio1_PlayNextNote:
 Audio1_sound_ret:
 	call Audio1_GetNextMusicByte
 	ld d, a
+IF DEF(_BUGFIX)
+; Notes and rests skip the command chain. Keep the $10 and $2x SFX checks.
+	cp note_type_cmd
+	jr nc, .command
+	and $f0
+	jp Audio1_sfx_note
+.command
+ENDC
 	cp sound_ret_cmd
 	jp nz, Audio1_sound_call
 	ld b, 0
@@ -840,10 +898,15 @@ Audio1_note_pitch:
 	add hl, bc
 	bit BIT_PERFECT_PITCH, [hl] ; has toggle_perfect_pitch been used?
 	jr z, .skipFrequencyInc
+; CWE-682 Increment the full frequency even when its low byte wraps.
+IF DEF(_BUGFIX)
+	inc de
+ELSE
 	inc e                       ; if yes, increment the frequency by 1
 	jr nc, .skipFrequencyInc    ; Likely a mistake, because `inc` does not set flag C.
 	                            ; Fortunately this does not seem to affect any notes that actually occur.
 	inc d
+ENDC
 .skipFrequencyInc
 	ld hl, wChannelFrequencyLowBytes
 	add hl, bc
@@ -1311,9 +1374,11 @@ Audio1_ApplyDutyCyclePattern:
 	ld [hl], a
 	ret
 
+IF !DEF(_BUGFIX)
 Audio1_GetNextMusicByte:
 	call GetNextMusicByte
 	ret
+ENDC
 
 Audio1_GetRegisterPointer:
 ; hl = address of hardware sound register b for software channel c
@@ -1338,13 +1403,20 @@ Audio1_MultiplyAdd:
 	jr nc, .skipAdd
 	add hl, de
 .skipAdd
+IF DEF(_BUGFIX)
+	ret z ; add hl, de preserves Z from the shift
+ENDC
 	sla e
 	rl d
+IF DEF(_BUGFIX)
+	jr .loop
+ELSE
 	and a
 	jr z, .done
 	jr .loop
 .done
 	ret
+ENDC
 
 Audio1_CalculateFrequency:
 ; return the frequency for note a, octave b in de

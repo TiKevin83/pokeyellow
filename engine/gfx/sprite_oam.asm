@@ -17,6 +17,24 @@ PrepareOAMData::
 	xor a
 	ldh [hOAMBufferOffset], a
 
+IF DEF(_BUGFIX)
+; Skip empty slots without saving their offsets to HRAM.
+	ld d, HIGH(wSpriteStateData1)
+.spriteLoop
+	ld e, a
+	ld a, [de]
+	and a
+	jr nz, .occupied
+	ld a, e
+	add SPRITESTATEDATA1_LENGTH
+	jr nc, .spriteLoop
+	ld a, e
+	ldh [hSpriteOffset2], a ; leave the last offset in the shared scratch byte
+	jp .clearUnusedOAM
+.occupied
+	ld a, e
+	ldh [hSpriteOffset2], a
+ELSE
 .spriteLoop
 	ldh [hSpriteOffset2], a
 
@@ -26,6 +44,7 @@ PrepareOAMData::
 	ld a, [de] ; [x#SPRITESTATEDATA1_PICTUREID]
 	and a
 	jp z, .nextSprite
+ENDC
 
 	inc e
 	inc e
@@ -132,9 +151,15 @@ PrepareOAMData::
 	ldh [hOAMBufferOffset], a
 .nextSprite
 	ldh a, [hSpriteOffset2]
+IF DEF(_BUGFIX)
+	ld d, HIGH(wSpriteStateData1)
+	add SPRITESTATEDATA1_LENGTH
+	jp nc, .spriteLoop
+ELSE
 	add $10
 	cp LOW($100)
 	jp nz, .spriteLoop
+ENDC
 
 .clearUnusedOAM
 	ld a, [wMovementFlags]

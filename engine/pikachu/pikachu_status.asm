@@ -210,6 +210,11 @@ UpdatePikachuMoodAfterBattle::
 	call IsStarterPikachuAliveInOurParty
 	pop de
 	ret nc
+IF DEF(_BUGFIX)
+	ld a, [wPikachuMood]
+	cp d
+	ret nc
+ELSE
 	ld a, d
 	cp 128
 	ld a, [wPikachuMood]
@@ -222,6 +227,7 @@ UpdatePikachuMoodAfterBattle::
 	cp d
 	ret c
 .load_d_into_mood
+ENDC
 	ld a, d
 	ld [wPikachuMood], a
 	ret

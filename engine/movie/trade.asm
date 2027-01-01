@@ -253,7 +253,9 @@ Trade_ShowPlayerMon:
 	ldh [hSCX], a
 	dec a
 	dec a
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr nz, .slideScreenLoop
 	call Trade_Delay80
 	ld a, TRADE_BALL_POOF_ANIM

@@ -11,7 +11,7 @@ to programming errors, with no implied security impact. For example,
 [CWE-684](https://cwe.mitre.org/data/definitions/684.html) covers missing
 game behavior and [CWE-682](https://cwe.mitre.org/data/definitions/682.html)
 covers incorrect calculations. An annotation alone does not establish that
-the patch fixes every case.
+the patch fixes every case. See the [OWASP risk ratings](owasp.md) for gameplay impact and likelihood.
 
 | Bug | Guarded behavior |
 | --- | --- |
@@ -68,14 +68,101 @@ reaches 255/256 at this Speed because its multiplier is eight. Reducing
 that multiplier is a separate balance decision. Simply reversing the
 original branch would quarter ordinary unboosted odds.
 
-Two redundant checks can be removed to save six bytes and keep the same odds.
-Remove the first `jr c, .guaranteedCriticalHit` after the Dire Hit check.
-The first shift can only double a value from 0–127, so it cannot carry.
-Keep the second carry check and both checks under `.HighCritical`, where
-the input may already be boosted. Remove the `ld a, b`, `inc a` and
-`jr z, .guaranteedCriticalHit` block at `.SkipHighCritical`. Unboosted
-thresholds never exceed 127 and boosted thresholds are multiples of four,
-so neither can equal 255. Guaranteed criticals still skip `BattleRandom`.
+Fort Knox omits two checks identified in `3ddf0f0d`, saving six bytes.
+The first shift doubles a value from 0–127, so it cannot carry. The second
+shift and both shifts under `.HighCritical` still check carry. A threshold
+below 256 cannot equal 255 because unboosted values never exceed 127 and
+boosted values are multiples of four. Guaranteed criticals still skip
+`BattleRandom`.
+
+## Redundant checks
+
+This cleanup frees 396 bytes per build, including the six
+bytes above and 14 bytes in ROM0. Revision IDs point to earlier descriptions
+of the checks. The original builds retain the code.
+
+| Area | Why the check can go |
+| --- | --- |
+| [Move announcements](../engine/battle/used_move_text.asm) (`85b9d866`) | The five Japanese grammar groups have identical English wording. Both sides still record the move, and the disobedience message still includes “instead” before the move name. |
+| [Battle decisions](../engine/battle/core.asm) (`e9d3324b`, `079d1cc9`) | Both trapping branches have the same destination on either outcome, as does the Transform selection check. Trainer battles return from the replacement prompt with carry clear. In wild battles, choosing No or pressing B already sets the second menu index. |
+| [Poké Mart](../engine/events/pokemart.asm) (`4a8c9993`) | The menu exit code covers both No and B. Only the code setting the transaction flag reads it. Purchases reuse `HasEnoughMoney` before changing the bag. |
+| [Oak’s lab](../scripts/OaksLab.asm) (`e89ead15`) | Only a count below two reaches the second Pokédex count. Looking for a Poké Ball leaves ownership unchanged. The Pokédex event check remains. |
+| [Blackout](../engine/events/black_out.asm) (`c2381bb3`) and [items](../engine/items/item_effects.asm) (`96a58ce5`) | An unsigned balance cannot be below zero. Vitamins add 10 to at most 99. Ultra and Safari Balls share the same divisor, and the shake calculation tops out at 170 before multiplying by X. |
+| [Surfing](../engine/minigame/surfing_pikachu.asm), [flashes](../engine/battle/animations.asm) (`b8d71377`) and [mood](../engine/pikachu/pikachu_status.asm) (`5630392f`) | Nine explicit wipeout cases already use the default landing result. Flash cycles count down from three. The only post-battle mood caller passes 130. |
+| [Sprite decoding](../home/uncompress.asm) and [BCD printing](../home/print_bcd.asm) | Bit reads and masks already set the zero flag. The faster sprite decoder below supersedes the earlier zero-run loop. |
+| Zero flag | Eight repeated tests in sound, animation, trade, BCD division, surfing and Pikachu movement follow instructions that already set the zero flag. |
+| [Walking](../engine/overworld/advance_player_sprite.asm) and [trainer pictures](../home/trainers2.asm) | The horizontal movement branch jumps to the next instruction. Both Rocket picture paths already have the same pointer. |
+
+Two misleading comments warranted keeping checks. The NPC movement note
+removed in `41ec74e1` overlooked that [sprite availability](../engine/overworld/movement.asm)
+can return with carry clear while walking. The later walk counter still
+prevents an NPC from starting a step. The [shop menu](../engine/menus/text_box.asm)
+assumes A or B, but [input polling](../home/window.asm) can time out with neither.
+
+Before-and-after emulator checks on each build matched all 380 compressed
+sprites in both orientations, 660 move announcements, 3,118 critical-hit
+cases including random draw counts, 4,096 shake calculations, 1,280 surfing
+landings, 512 mood cases, 30 shop cases, 10 balances, three flash delays
+and 311 cases covering the zero flag cleanup.
+These comparisons used controlled inputs and skipped display or sound waits.
+
+## Sprite decompression
+
+The [fast decoder](../home/uncompress_fast.asm) keeps unread bits in a
+register, skips zero runs in the cleared buffers and reconstructs eight
+pixels at a time. It uses the existing compressed graphics, buffer layout
+and [dimension checks](../home/uncompress.asm). It frees another 398 bytes
+in ROM0 on each build.
+
+PyBoy comparisons against the preceding patched decoder covered all 380
+pictures in both orientations. Both output planes, dimensions, mode, buffer
+order and final input pointer matched for every picture on release, debug
+and Virtual Console. The [regression test](../tests/hardening.py) independently
+checks the planes against the build's uncompressed `.2bpp` files and checks
+the bytes immediately outside the buffers.
+
+| Measurement | Previous decoder | Fast decoder |
+| --- | ---: | ---: |
+| Mean CPU cycles per picture | 1,393,915 | 355,368 |
+| Mean frame equivalents per picture | 19.85 | 5.06 |
+| Frames spent decoding the nine pictures in the scripted opening | 256 | 43 |
+
+The isolated measurements count cycles from `_UncompressSpriteData` to
+`CloseSRAM` with interrupts disabled, using 70,224 cycles per frame. The
+opening ran with interrupts enabled and loaded identical pictures in the
+same order. Earlier completion changes the timing of inputs and can affect
+random draws that depend on the frame.
+
+## Per-frame audio and sprite updates
+
+The [audio engine](../audio/engine_1.asm) checks the eight channels in order
+so a drum can start an effect during the same update. It skips command tests
+for notes and rests, reuses channel flags and [reads audio data](../home/audio.asm)
+with fewer calls. [Sprite preparation](../engine/gfx/sprite_oam.asm) skips
+empty slots using registers. These changes use 80 additional ROM bytes,
+including four in ROM0.
+
+PyBoy measured the following mean CPU cycles per call against the preceding
+`BUGFIX=1` build. The opening pressed A for five frames every 24 frames for
+4,608 frames. The next 1,200 frames cycled through Down, Left, Up and Right
+for 18 frames each with six frames between presses.
+
+| Routine and scene | Before | After |
+| --- | ---: | ---: |
+| Audio update during the opening | 3,571 | 2,686 |
+| Audio update while walking | 2,600 | 1,849 |
+| Sprite preparation while walking | 4,613 | 3,969 |
+
+Both runs entered the player's room on frame 3,939. Earlier work within
+each frame changed some opening transitions and text timing. The final
+position matched. The savings leave more time for gameplay on busy frames.
+
+Separate comparisons covered 256 updates for each of 49 tracks across all
+four audio banks, including sound effects, mute and resume, and the battle
+alarm. On each build, audio RAM matched after adjusting relocated pointers,
+and 23,291 writes from the update engine matched in address, value and order.
+All 300 sampled sprite layouts produced identical shadow OAM. The comparisons
+did not check exact sub-frame sound timing or physical hardware.
 
 ## ROM space
 

@@ -26,7 +26,9 @@ WaitForSoundToFinish::
 	inc hl
 	inc hl
 	or [hl]
+IF !DEF(_BUGFIX)
 	and a
+ENDC
 	jr nz, .waitLoop
 	pop hl
 	ret

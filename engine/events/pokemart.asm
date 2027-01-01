@@ -2,8 +2,10 @@ DisplayPokemartDialogue_::
 	ld a, [wListScrollOffset]
 	ld [wSavedListScrollOffset], a
 	call UpdateSprites
+IF !DEF(_BUGFIX)
 	xor a
 	ld [wBoughtOrSoldItemInMart], a
+ENDC
 .loop
 	xor a
 	ld [wListScrollOffset], a
@@ -18,12 +20,14 @@ DisplayPokemartDialogue_::
 	ld [wTextBoxID], a
 	call DisplayTextBoxID
 
+IF !DEF(_BUGFIX)
 ; This code is useless. It copies the address of the pokemart's inventory to hl,
 ; but the address is never used.
 	ld hl, wItemListPointer
 	ld a, [hli]
 	ld l, [hl]
 	ld h, a
+ENDC
 
 	ld a, [wMenuExitMethod]
 	cp CANCELLED_MENU
@@ -82,7 +86,9 @@ DisplayPokemartDialogue_::
 	inc a
 	jr z, .sellMenuLoop ; if the player closed the choose quantity menu with the B button
 	ld hl, PokemartTellSellPriceText
+IF !DEF(_BUGFIX)
 	lb bc, 14, 1 ; location that PrintText always prints to, this is useless
+ENDC
 	call PrintText
 	hlcoord 14, 7
 	lb bc, 8, 15
@@ -93,19 +99,22 @@ DisplayPokemartDialogue_::
 	cp CHOSE_SECOND_ITEM
 	jr z, .sellMenuLoop ; if the player chose No or pressed the B button
 
+IF !DEF(_BUGFIX)
 ; The following code is supposed to check if the player chose No, but the above
 ; check already catches it.
 	ld a, [wChosenMenuItem]
 	dec a
 	jr z, .sellMenuLoop
 
-; sell item
+; Only the flag setters ever read wBoughtOrSoldItemInMart.
 	ld a, [wBoughtOrSoldItemInMart]
 	and a
 	jr nz, .skipSettingFlag1
 	inc a
 	ld [wBoughtOrSoldItemInMart], a
 .skipSettingFlag1
+ENDC
+; sell item
 	call AddAmountSoldToMoney
 	ld hl, wNumBagItems
 	call RemoveItemFromInventory
@@ -171,25 +180,29 @@ DisplayPokemartDialogue_::
 	cp CHOSE_SECOND_ITEM
 	jp z, .buyMenuLoop ; if the player chose No or pressed the B button
 
+IF !DEF(_BUGFIX)
 ; The following code is supposed to check if the player chose No, but the above
 ; check already catches it.
 	ld a, [wChosenMenuItem]
 	dec a
 	jr z, .buyMenuLoop
-
-; buy item
 	call .isThereEnoughMoney
+ELSE
+	call HasEnoughMoney
+ENDC
 	jr c, .notEnoughMoney
 	ld hl, wNumBagItems
 	call AddItemToInventory
 	jr nc, .bagFull
 	call SubtractAmountPaidFromMoney
+IF !DEF(_BUGFIX)
 	ld a, [wBoughtOrSoldItemInMart]
 	and a
 	jr nz, .skipSettingFlag2
 	ld a, 1
 	ld [wBoughtOrSoldItemInMart], a
 .skipSettingFlag2
+ENDC
 	ld a, SFX_PURCHASE
 	call PlaySoundWaitForCurrent
 	call WaitForSoundToFinish
@@ -204,11 +217,13 @@ DisplayPokemartDialogue_::
 	ld hl, PokemartAnythingElseText
 	call PrintText
 	jp .loop
+IF !DEF(_BUGFIX)
 .isThereEnoughMoney
 	ld de, wPlayerMoney
 	ld hl, hMoney
 	ld c, 3 ; length of money in bytes
 	jp StringCmp
+ENDC
 .notEnoughMoney
 	ld hl, PokemartNotEnoughMoneyText
 	call PrintText
