@@ -5,7 +5,7 @@ EndOfBattle:
 ; link battle
 	ld a, [wEnemyMonPartyPos]
 	ld hl, wEnemyMon1Status
-	ld bc, wEnemyMon2 - wEnemyMon1
+	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	ld a, [wEnemyMonStatus]
 	ld [hl], a
@@ -45,6 +45,19 @@ EndOfBattle:
 	xor a
 	ld [wForceEvolution], a
 	predef EvolutionAfterBattle
+; CWE-684 Evolution stops the victory theme and the champion suppresses map music.
+IF DEF(_BUGFIX)
+.resumeVictory
+	ld a, [wEvolutionOccurred]
+	and a
+	jr z, .musicDone
+	ld a, [wTrainerClass]
+	cp RIVAL3
+	jr nz, .musicDone
+	ld a, MUSIC_DEFEATED_GYM_LEADER
+	farcall PlayBattleVictoryMusic
+.musicDone
+ENDC
 	ld d, $82
 	callfar UpdatePikachuMoodAfterBattle
 .resetVariables
@@ -64,14 +77,14 @@ EndOfBattle:
 	ld [hli], a
 	ld [hl], a
 	ld [wListScrollOffset], a
-	ld hl, wPlayerStatsToDouble
-	ld b, $18
+	ld hl, wBattleStatusData
+	ld b, wBattleStatusDataEnd - wBattleStatusData
 .loop
 	ld [hli], a
 	dec b
 	jr nz, .loop
-	ld hl, wd72c
-	set 0, [hl]
+	ld hl, wStatusFlags2
+	set BIT_WILD_ENCOUNTER_COOLDOWN, [hl]
 	call WaitForSoundToFinish
 	call GBPalWhiteOut
 	ld a, $ff

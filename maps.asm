@@ -781,7 +781,10 @@ INCLUDE "data/maps/headers/Route18.asm"
 INCLUDE "data/maps/objects/Route18.asm"
 Route18_Blocks: INCBIN "maps/Route18.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedPokecenterCopy.blk"
+ENDC
 
 
 SECTION "Maps 14", ROMX
@@ -985,7 +988,10 @@ ViridianForest_Blocks: INCBIN "maps/ViridianForest.blk"
 UndergroundPathNorthSouth_Blocks: INCBIN "maps/UndergroundPathNorthSouth.blk"
 UndergroundPathWestEast_Blocks: INCBIN "maps/UndergroundPathWestEast.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedDiglettsCaveCopy.blk"
+ENDC
 
 SSAnneB1FRooms_Blocks:
 SSAnne2FRooms_Blocks: INCBIN "maps/SSAnne2FRooms.blk"
@@ -1020,7 +1026,10 @@ INCLUDE "scripts/PokemonTower6F.asm"
 INCLUDE "data/maps/objects/PokemonTower6F.asm"
 PokemonTower6F_Blocks: INCBIN "maps/PokemonTower6F.blk"
 
+; CWE-1164 No map header points to this block data.
+IF !DEF(_BUGFIX)
 	INCBIN "maps/UnusedEmptyMap.blk"
+ENDC
 
 INCLUDE "data/maps/headers/PokemonTower7F.asm"
 INCLUDE "scripts/PokemonTower7F.asm"
@@ -1225,33 +1234,33 @@ AgathasRoom_Blocks: INCBIN "maps/AgathasRoom.blk"
 
 SECTION "Maps 22", ROMX
 
-INCLUDE "scripts/ViridianCity2.asm"
-INCLUDE "scripts/VermilionCity2.asm"
-INCLUDE "scripts/CeladonCity2.asm"
+INCLUDE "scripts/ViridianCity_2.asm"
+INCLUDE "scripts/VermilionCity_2.asm"
+INCLUDE "scripts/CeladonCity_2.asm"
 INCLUDE "scripts/Route1_2.asm"
 INCLUDE "scripts/Route22_2.asm"
-INCLUDE "scripts/RedsHouse1F2.asm"
-INCLUDE "scripts/OaksLab2.asm"
-INCLUDE "scripts/ViridianSchoolHouse2.asm"
-INCLUDE "scripts/Museum1F2.asm"
-INCLUDE "scripts/PewterPokecenter2.asm"
+INCLUDE "scripts/RedsHouse1F_2.asm"
+INCLUDE "scripts/OaksLab_2.asm"
+INCLUDE "scripts/ViridianSchoolHouse_2.asm"
+INCLUDE "scripts/Museum1F_2.asm"
+INCLUDE "scripts/PewterPokecenter_2.asm"
 INCLUDE "scripts/PokemonTower2F_2.asm"
 INCLUDE "scripts/CeladonMart3F_2.asm"
 INCLUDE "scripts/CeladonMansion1F_2.asm"
 INCLUDE "scripts/CeladonMansion3F_2.asm"
-INCLUDE "scripts/GameCorner2.asm"
-INCLUDE "scripts/CeladonDiner2.asm"
-INCLUDE "scripts/SafariZoneGate2.asm"
-INCLUDE "scripts/CinnabarGym3.asm"
-INCLUDE "scripts/MtMoonPokecenter2.asm"
+INCLUDE "scripts/GameCorner_2.asm"
+INCLUDE "scripts/CeladonDiner_2.asm"
+INCLUDE "scripts/SafariZoneGate_2.asm"
+INCLUDE "scripts/CinnabarGym_3.asm"
+INCLUDE "scripts/MtMoonPokecenter_2.asm"
 
 INCLUDE "data/maps/headers/SummerBeachHouse.asm"
 INCLUDE "scripts/SummerBeachHouse.asm"
 SummerBeachHouse_Blocks: INCBIN "maps/SummerBeachHouse.blk"
 INCLUDE "data/maps/objects/SummerBeachHouse.asm"
-INCLUDE "scripts/SummerBeachHouse2.asm"
+INCLUDE "scripts/SummerBeachHouse_2.asm"
 
-INCLUDE "scripts/BillsHouse2.asm"
-INCLUDE "scripts/ViridianForest2.asm"
+INCLUDE "scripts/BillsHouse_2.asm"
+INCLUDE "scripts/ViridianForest_2.asm"
 INCLUDE "scripts/SSAnne2FRooms_2.asm"
 INCLUDE "scripts/SilphCo11F_2.asm"

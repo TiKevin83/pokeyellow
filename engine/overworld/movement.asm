@@ -1,5 +1,3 @@
-DEF MAP_TILESET_SIZE EQU $60
-
 UpdatePlayerSprite:
 	ld a, [wSpritePlayerStateData2WalkAnimationCounter]
 	and a
@@ -37,7 +35,7 @@ UpdatePlayerSprite:
 ; check if down
 	bit PLAYER_DIR_BIT_DOWN, a
 	jr z, .checkIfUp
-	xor a ; ld a, SPRITE_FACING_DOWN
+	xor a ; SPRITE_FACING_DOWN
 	jr .next
 .checkIfUp
 	bit PLAYER_DIR_BIT_UP, a
@@ -57,21 +55,21 @@ UpdatePlayerSprite:
 .next
 	ld [wSpritePlayerStateData1FacingDirection], a ; facing direction
 	ld a, [wFontLoaded]
-	bit 0, a
+	bit BIT_FONT_LOADED, a
 	jr z, .moving
 .notMoving
 ; zero the animation counters
 	xor a
 	ld [wSpritePlayerStateData1IntraAnimFrameCounter], a
 	ld [wSpritePlayerStateData1AnimFrameCounter], a
-	call Func_4e32
+	call .setImageIndex
 	jr .skipSpriteAnim
 .moving
-	ld a, [wd736]
-	bit 7, a ; is the player sprite spinning due to a spin tile?
+	ld a, [wMovementFlags]
+	bit BIT_SPINNING, a
 	jr nz, .skipSpriteAnim
-	call Func_5274
-	call Func_4e32
+	call AdvanceScriptedNPCIntraAnimFrameCounter
+	call .setImageIndex
 .skipSpriteAnim
 ; If the player is standing on a grass tile, make the player's sprite have
 ; lower priority than the background so that it's partially obscured by the
@@ -83,12 +81,12 @@ UpdatePlayerSprite:
 	cp c
 	ld a, 0
 	jr nz, .next2
-	ld a, OAM_BEHIND_BG
+	ld a, OAM_PRIO
 .next2
 	ld [wSpritePlayerStateData2GrassPriority], a
 	ret
 
-Func_4e32:
+.setImageIndex:
 	ld a, [wSpritePlayerStateData1AnimFrameCounter]
 	ld b, a
 	ld a, [wSpritePlayerStateData1FacingDirection]
@@ -114,32 +112,32 @@ UpdateNPCSprite:
 	and a
 	jp z, InitializeSpriteStatus
 	call CheckSpriteAvailability
-	ret c             ; if sprite is invisible, on tile >=MAP_TILESET_SIZE, in grass or player is currently walking
+	ret c             ; don't do anything if sprite is invisible
 	ld h, HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
 	ld l, a
 	inc l
 	ld a, [hl]        ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
-	bit 7, a ; is the face player flag set?
+	bit BIT_FACE_PLAYER, a
 	jp nz, MakeNPCFacePlayer
 	ld b, a
 	ld a, [wFontLoaded]
-	bit 0, a
-	jp nz, notYetMoving
+	bit BIT_FONT_LOADED, a
+	jp nz, NotYetMoving
 	ld a, b
-	cp $2
+	cp MOVEMENTSTATUS_DELAY
 	jp z, UpdateSpriteMovementDelay  ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] == 2
-	cp $3
+	cp MOVEMENTSTATUS_ANIM
 	jp z, UpdateSpriteInWalkingAnimation  ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] == 3
-	cp $4
-	jp z, Func_5357
+	cp MOVEMENTSTATUS_POS
+	jp z, UpdateSpriteScreenPosition
 	ld a, [wWalkCounter]
 	and a
-	ret nz           ; don't do anything yet if player is currently moving (redundant, already tested in CheckSpriteAvailability)
+	ret nz           ; don't do anything yet if player is currently moving
 	call InitializeSpriteScreenPosition
 	ld h, HIGH(wSpriteStateData2)
 	ldh a, [hCurrentSpriteOffset]
-	add $6
+	add SPRITESTATEDATA2_MOVEMENTBYTE1
 	ld l, a
 	ld a, [hl]       ; x#SPRITESTATEDATA2_MOVEMENTBYTE1
 	inc a
@@ -162,27 +160,33 @@ UpdateNPCSprite:
 	jr nz, .next
 ; reached end of wNPCMovementDirections list
 	ld [hl], a ; store $ff in movement byte 1, disabling scripted movement
-	ld hl, wd730
-	res 0, [hl]
+	ld hl, wStatusFlags5
+	res BIT_SCRIPTED_NPC_MOVEMENT, [hl]
 	xor a
 	ld [wSimulatedJoypadStatesIndex], a
-	ld [wWastedByteCD3A], a
+	ld [wUnusedOverrideSimulatedJoypadStatesIndex], a
 	ret
 .next
 	cp WALK
-	jr nz, .asm_4ecb
+	jr nz, .notWalk
 ; current NPC movement data is WALK ($fe). this seems buggy
-	ld [hl], $1     ; set movement byte 1 to $1
+	ld [hl], MOVEMENTSTATUS_READY
 	ld de, wNPCMovementDirections
 	call LoadDEPlusA ; a = [wNPCMovementDirections + $fe] (?)
-.asm_4ecb
+.notWalk
 	push af
-	call Func_5288
+	call FastNPCMovement
 	pop bc
 	ld a, b
 	jr nc, .determineDirection
 	ret
 .randomMovement
+; CWE-362 Don't start a walk into the landing tile between the two jump steps.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerJumpingYScreenCoordsIndex]
+	and a
+	ret nz
+ENDC
 	call GetTileSpriteStandsOn
 	call Random
 .determineDirection
@@ -256,27 +260,27 @@ ChangeFacingDirection:
 ; set carry on failure, clears carry on success
 TryWalking:
 	push hl
-	call Func_5337
+	call SetSpriteDirectionAndStepVectors
 	pop hl
 	push de
 	ld c, [hl]
 	call CanWalkOntoTile
 	pop de
 	ret c               ; cannot walk there (reinitialization of delay values already done)
-	call Func_5349
+	call AdvanceSpriteMapPosition
 	ldh a, [hCurrentSpriteOffset]
 	ld l, a
 	ld [hl], $10        ; [x#SPRITESTATEDATA2_WALKANIMATIONCOUNTER] = 16
 	dec h
 	inc l
-	ld [hl], $3         ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
+	ld [hl], MOVEMENTSTATUS_ANIM ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
 	jp UpdateSpriteImage
 
 ; update the walking animation parameters for a sprite that is currently walking
 UpdateSpriteInWalkingAnimation:
-	call Func_5274
+	call AdvanceScriptedNPCIntraAnimFrameCounter
 	ldh a, [hCurrentSpriteOffset]
-	add $3
+	add SPRITESTATEDATA1_YSTEPVECTOR
 	ld l, a
 	ld a, [hli]                      ; x#SPRITESTATEDATA1_YSTEPVECTOR
 	ld b, a
@@ -295,7 +299,7 @@ UpdateSpriteInWalkingAnimation:
 	dec a
 	ld [hl], a                       ; update walk animation counter
 	ret nz
-	ld a, $6                         ; walking finished, update state
+	ld a, SPRITESTATEDATA2_MOVEMENTBYTE1 ; walking finished, update state
 	add l
 	ld l, a
 	ld a, [hl]                       ; x#SPRITESTATEDATA2_MOVEMENTBYTE1
@@ -305,23 +309,22 @@ UpdateSpriteInWalkingAnimation:
 	inc a
 	ld l, a
 	dec h
-	ld [hl], $1                      ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] = 1 (movement status ready)
+	ld [hl], MOVEMENTSTATUS_READY    ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
 	ret
 .initNextMovementCounter
 	call Random
 	ldh a, [hCurrentSpriteOffset]
-	add $8
+	add SPRITESTATEDATA2_MOVEMENTDELAY
 	ld l, a
 	ldh a, [hRandomAdd]
 	and $7f
 	ld [hl], a                       ; x#SPRITESTATEDATA2_MOVEMENTDELAY:
 	                                 ; set next movement delay to a random value in [0,$7f]
-	                                 ; note that value 0 actually makes the delay $100 (bug?)
 	dec h ; HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
 	inc a
 	ld l, a
-	ld [hl], $2                      ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] = 2 (movement status)
+	ld [hl], MOVEMENTSTATUS_DELAY    ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
 	inc l
 	inc l
 	xor a
@@ -346,15 +349,22 @@ UpdateSpriteMovementDelay:
 	ld [hl], $0
 	jr .moving
 .tickMoveCounter
+; CWE-191 A zero delay has already expired. Decrementing it would wait 256 ticks.
+IF DEF(_BUGFIX)
+	ld a, [hl]
+	and a
+	jr z, .moving
+ENDC
 	dec [hl]                ; x#SPRITESTATEDATA2_MOVEMENTDELAY
-	jr nz, notYetMoving
+	jr nz, NotYetMoving
 .moving
 	dec h
 	ldh a, [hCurrentSpriteOffset]
 	inc a
 	ld l, a
-	ld [hl], $1             ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] = 1 (mark as ready to move)
-notYetMoving:
+	ld [hl], MOVEMENTSTATUS_READY ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
+	; fallthrough
+NotYetMoving:
 	ld h, HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
 	add SPRITESTATEDATA1_ANIMFRAMECOUNTER
@@ -367,10 +377,10 @@ MakeNPCFacePlayer:
 
 ; Check if the behaviour of the NPC facing the player when spoken to is
 ; disabled. This is only done when rubbing the S.S. Anne captain's back.
-	ld a, [wd72d]
-	bit 5, a
-	jr nz, notYetMoving
-	res 7, [hl]
+	ld a, [wStatusFlags3]
+	bit BIT_NO_NPC_FACE_PLAYER, a
+	jr nz, NotYetMoving
+	res BIT_FACE_PLAYER, [hl]
 	ld a, [wPlayerDirection]
 	bit PLAYER_DIR_BIT_UP, a
 	jr z, .notFacingDown
@@ -390,18 +400,18 @@ MakeNPCFacePlayer:
 	ld c, SPRITE_FACING_LEFT
 .facingDirectionDetermined
 	ldh a, [hCurrentSpriteOffset]
-	add $9
+	add SPRITESTATEDATA1_FACINGDIRECTION
 	ld l, a
 	ld [hl], c              ; [x#SPRITESTATEDATA1_FACINGDIRECTION]: set facing direction
-	jr notYetMoving
+	jr NotYetMoving
 
 InitializeSpriteStatus:
-	ld [hl], $1   ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] = ready
+	ld [hl], MOVEMENTSTATUS_READY ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
 	inc l
 	ld [hl], $ff  ; [x#SPRITESTATEDATA1_IMAGEINDEX] = invisible/off screen
 	inc h ; HIGH(wSpriteStateData2)
 	ldh a, [hCurrentSpriteOffset]
-	add $2
+	add SPRITESTATEDATA2_YDISPLACEMENT
 	ld l, a
 	ld a, $8
 	ld [hli], a   ; [x#SPRITESTATEDATA2_YDISPLACEMENT] = 8
@@ -419,8 +429,8 @@ InitializeSpriteScreenPosition:
 	ld b, a
 	ld a, [hl]      ; x#SPRITESTATEDATA2_MAPY
 	sub b           ; relative to player position
-	call Func_5033
-	sub $4          ; - 4
+	call .CalculateScreenPixelCoordinate
+	sub 4           ; - 4
 	dec h
 	ld [hli], a     ; [x#SPRITESTATEDATA1_YPIXELS]
 	inc h
@@ -428,27 +438,27 @@ InitializeSpriteScreenPosition:
 	ld b, a
 	ld a, [hli]     ; x#SPRITESTATEDATA2_MAPX
 	sub b           ; relative to player position
-	call Func_5033
+	call .CalculateScreenPixelCoordinate
 	dec h
 	ld [hl], a      ; [x#SPRITESTATEDATA1_XPIXELS]
 	ret
 
-Func_5033:
-	jr nc, .asm_503c
+.CalculateScreenPixelCoordinate:
+	jr nc, .positive
 	cpl
 	inc a
 	swap a
 	cpl
 	inc a
 	ret
-.asm_503c
+.positive
 	swap a
 	ret
 
 ; tests if sprite is off screen or otherwise unable to do anything
 CheckSpriteAvailability:
 	predef IsObjectHidden
-	ldh a, [hIsHiddenMissableObject]
+	ldh a, [hIsToggleableObjectOff]
 	and a
 	jp nz, .spriteInvisible
 	ld h, HIGH(wSpriteStateData2)
@@ -507,20 +517,32 @@ CheckSpriteAvailability:
 	scf
 	jr .done
 .spriteVisible
+IF DEF(_BUGFIX)
+; CWE-682 Use the same bottom-left grass sample as encounters, even under a star tile.
+	ld bc, SCREEN_WIDTH - 1
+	add hl, bc
+	ld c, [hl]
+; CWE-670 Refresh the NPC frame while scrolling. Only defer the grass check.
+	call UpdateSpriteImage
+	ld a, [wWalkCounter]
+	and a
+	ret nz
+ELSE
 	ld c, a
 	ld a, [wWalkCounter]
 	and a
 	jr nz, .done           ; if player is currently walking, we're done
 	call UpdateSpriteImage
+ENDC
 	inc h
 	ldh a, [hCurrentSpriteOffset]
-	add $7
+	add SPRITESTATEDATA2_GRASSPRIORITY
 	ld l, a
 	ld a, [wGrassTile]
 	cp c
 	ld a, 0
 	jr nz, .notInGrass
-	ld a, OAM_BEHIND_BG
+	ld a, OAM_PRIO
 .notInGrass
 	ld [hl], a       ; x#SPRITESTATEDATA2_GRASSPRIORITY
 	and a
@@ -530,7 +552,7 @@ CheckSpriteAvailability:
 UpdateSpriteImage:
 	ld h, HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
-	add $8
+	add SPRITESTATEDATA1_ANIMFRAMECOUNTER
 	ld l, a
 	ld a, [hli]        ; x#SPRITESTATEDATA1_ANIMFRAMECOUNTER
 	ld b, a
@@ -541,7 +563,7 @@ UpdateSpriteImage:
 	add b
 	ld b, a
 	ldh a, [hCurrentSpriteOffset]
-	add $2
+	add SPRITESTATEDATA1_IMAGEINDEX
 	ld l, a
 	ld [hl], b         ; x#SPRITESTATEDATA1_IMAGEINDEX
 	ret
@@ -568,7 +590,7 @@ CanWalkOntoTile:
 	jr c, .impassable
 	ld h, HIGH(wSpriteStateData2)
 	ldh a, [hCurrentSpriteOffset]
-	add $6
+	add SPRITESTATEDATA2_MOVEMENTBYTE1
 	ld l, a
 	ld a, [hl]         ; x#SPRITESTATEDATA2_MOVEMENTBYTE1
 	inc a
@@ -580,12 +602,22 @@ CanWalkOntoTile:
 	ld a, [hli]        ; x#SPRITESTATEDATA1_YPIXELS
 	add $4             ; align to blocks (Y pos is always 4 pixels off)
 	add d              ; add Y delta
+; CWE-193 The bottom row ($80) is still on screen.
+IF DEF(_BUGFIX)
+	cp $81
+ELSE
 	cp $80             ; if value is >$80, the destination is off screen (either $81 or $FF underflow)
+ENDC
 	jr nc, .impassable ; don't walk off screen
 	inc l
 	ld a, [hl]         ; x#SPRITESTATEDATA1_XPIXELS
 	add e              ; add X delta
+; CWE-193 The rightmost column ($90) is still on screen.
+IF DEF(_BUGFIX)
+	cp $91
+ELSE
 	cp $90             ; if value is >$90, the destination is off screen (either $91 or $FF underflow)
+ENDC
 	jr nc, .impassable ; don't walk off screen
 	push de
 	push bc
@@ -600,7 +632,7 @@ CanWalkOntoTile:
 	pop de
 	ld h, HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
-	add $c
+	add SPRITESTATEDATA1_COLLISIONDATA
 	ld l, a
 	ld a, [hl]         ; x#SPRITESTATEDATA1_COLLISIONDATA (directions in which sprite collision would occur)
 	and b              ; check against chosen direction (1,2,4 or 8)
@@ -610,7 +642,7 @@ CanWalkOntoTile:
 	add SPRITESTATEDATA2_YDISPLACEMENT
 	ld l, a
 	ld a, [hli]        ; x#SPRITESTATEDATA2_YDISPLACEMENT (initialized at $8, keep track of where a sprite did go)
-	bit 7, d           ; check if going upwards (d=$ff)
+	bit 7, d           ; check if going upwards (d == -1)
 	jr nz, .upwards
 	add d
 	; bug: these tests against $5 probably were supposed to prevent
@@ -628,7 +660,7 @@ CanWalkOntoTile:
 .checkHorizontal
 	ld d, a
 	ld a, [hl]         ; x#SPRITESTATEDATA2_XDISPLACEMENT (initialized at $8, keep track of where a sprite did go)
-	bit 7, e           ; check if going left (e=$ff)
+	bit 7, e           ; check if going left (e == -1)
 	jr nz, .left
 	add e
 	cp $5              ; compare, but no conditional jump like in the vertical check above (bug?)
@@ -646,7 +678,7 @@ CanWalkOntoTile:
 	ldh a, [hCurrentSpriteOffset]
 	inc a
 	ld l, a
-	ld [hl], $2        ; [x#SPRITESTATEDATA1_MOVEMENTSTATUS] = 2 (delayed)
+	ld [hl], MOVEMENTSTATUS_DELAY ; x#SPRITESTATEDATA1_MOVEMENTSTATUS
 	inc l
 	inc l
 	xor a
@@ -655,12 +687,12 @@ CanWalkOntoTile:
 	ld [hl], a         ; [x#SPRITESTATEDATA1_XSTEPVECTOR] = 0
 	inc h
 	ldh a, [hCurrentSpriteOffset]
-	add $8
+	add SPRITESTATEDATA2_MOVEMENTDELAY
 	ld l, a
 	call Random
 	ldh a, [hRandomAdd]
 	and $7f
-	ld [hl], a         ; x#SPRITESTATEDATA2_MOVEMENTDELAY: set to a random value in [0,$7f] (again with delay $100 if value is 0)
+	ld [hl], a         ; x#SPRITESTATEDATA2_MOVEMENTDELAY: set to a random value in [0,$7f]
 	scf                ; set carry (marking failure to walk)
 	ret
 
@@ -710,12 +742,12 @@ DoScriptedNPCMovement:
 ; a few times in the game. It is used when the NPC and player must walk together
 ; in sync, such as when the player is following the NPC somewhere. An NPC can't
 ; be moved in sync with the player using the other method.
-	ld a, [wd730]
-	bit 7, a
+	ld a, [wStatusFlags5]
+	bit BIT_SCRIPTED_MOVEMENT_STATE, a
 	ret z
-	ld hl, wd72e
-	bit 7, [hl]
-	set 7, [hl]
+	ld hl, wStatusFlags4
+	bit BIT_INIT_SCRIPTED_MOVEMENT, [hl]
+	set BIT_INIT_SCRIPTED_MOVEMENT, [hl]
 	jp z, InitScriptedNPCMovement
 	ld hl, wNPCMovementDirections2
 	ld a, [wNPCMovementDirections2Index]
@@ -762,7 +794,7 @@ DoScriptedNPCMovement:
 	add b
 	ld [hl], a
 	ldh a, [hCurrentSpriteOffset]
-	add $9
+	add SPRITESTATEDATA1_FACINGDIRECTION
 	ld l, a
 	ld a, c
 	ld [hl], a ; facing direction
@@ -840,19 +872,19 @@ AnimScriptedNPCMovement:
 	ret
 
 AdvanceScriptedNPCAnimFrameCounter:
-	call Func_5274
+	call AdvanceScriptedNPCIntraAnimFrameCounter
 	ld h, HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
-	add $8
+	add SPRITESTATEDATA1_ANIMFRAMECOUNTER
 	ld l, a
 	ld a, [hl] ; intra-animation frame counter
 	and $3
 	ldh [hSpriteAnimFrameCounter], a
 	ret
 
-Func_5274:
+AdvanceScriptedNPCIntraAnimFrameCounter:
 	ldh a, [hCurrentSpriteOffset]
-	add $7
+	add SPRITESTATEDATA1_INTRAANIMFRAMECOUNTER
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld a, [hl]                       ; x#SPRITESTATEDATA1_INTRAANIMFRAMECOUNTER
@@ -867,133 +899,135 @@ Func_5274:
 	ld [hl], a                       ; advance to next animation frame every 4 ticks (16 ticks total for one step)
 	ret
 
-Func_5288:
+FastNPCMovement:
 ; nice lookup table
 ; a is supposedly [wNPCMovementDirections + $fe]
-	cp $5
-	jr z, .asm_52af
-	cp $4
-	jr z, .asm_52aa
-	cp $6
-	jr z, .asm_52b4
-	cp $7
-	jr z, .asm_52b9
+	cp NPC_MOVEMENT_UP_FAST
+	jr z, .fastUp
+	cp NPC_MOVEMENT_DOWN_FAST
+	jr z, .fastDown
+	cp NPC_MOVEMENT_LEFT_FAST
+	jr z, .fastLeft
+	cp NPC_MOVEMENT_RIGHT_FAST
+	jr z, .fastRight
 	cp $11
-	jr z, .asm_52c3
+	jr z, .brokenUpMove
 	cp $12
-	jr z, .asm_52be
+	jr z, .brokenDownMove
 	cp $13
-	jr z, .asm_52c8
+	jr z, .brokenLeftMove
 	cp $14
-	jr z, .asm_52cd
+	jr z, .brokenRightMove
 	xor a
 	ret
-; set 1?
-.asm_52aa
-	call Func_531f
-	jr .asm_52e6
-.asm_52af
-	call Func_5325
-	jr .asm_52e6
-.asm_52b4
-	call Func_5331
-	jr .asm_52e6
-.asm_52b9
-	call Func_532b
-	jr .asm_52e6
-; set 2?
-.asm_52be
-	call Func_531f
-	jr .asm_52fa
-.asm_52c3
-	call Func_5325
-	jr .asm_52fa
-.asm_52c8
-	call Func_5331
-	jr .asm_52fa
-.asm_52cd
-	call Func_532b
-	jr .asm_52fa
-; set 3? (unused)
-.asm_52d2
-	call Func_531f
-	jr .asm_530b
-.asm_52d7
-	call Func_5325
-	jr .asm_530b
-.asm_52dc
-	call Func_5331
-	jr .asm_530b
-.asm_52e1
-	call Func_532b
-	jr .asm_530b
+; fast movements
+.fastDown
+	call .extraDownMovement
+	jr .fastMove
+.fastUp
+	call .extraUpMovement
+	jr .fastMove
+.fastLeft
+	call .extraLeftMovement
+	jr .fastMove
+.fastRight
+	call .extraRightMovement
+	jr .fastMove
+; broken movements
+.brokenDownMove
+	call .extraDownMovement
+	jr .brokenMove
+.brokenUpMove
+	call .extraUpMovement
+	jr .brokenMove
+.brokenLeftMove
+	call .extraLeftMovement
+	jr .brokenMove
+.brokenRightMove
+	call .extraRightMovement
+	jr .brokenMove
+; unused movements
+.unusedDownMove ; unreferenced
+	call .extraDownMovement
+	jr .unusedMove
+.unusedUpMove ; unreferenced
+	call .extraUpMovement
+	jr .unusedMove
+.unusedLeftMove ; unreferenced
+	call .extraLeftMovement
+	jr .unusedMove
+.unusedRightMove ; unreferenced
+	call .extraRightMovement
+	jr .unusedMove
 
-.asm_52e6
-	call Func_5337
-	call Func_5349
+.fastMove
+	call SetSpriteDirectionAndStepVectors
+	call AdvanceSpriteMapPosition
 	ldh a, [hCurrentSpriteOffset]
 	ld l, a
-	ld [hl], $8
+	ld [hl], $8 ; animation counter
 	dec h
 	inc l
-	ld [hl], $4
+	ld [hl], MOVEMENTSTATUS_POS
 	call UpdateSpriteImage
 	scf
 	ret
 
-.asm_52fa
-	call Func_5337
+.brokenMove
+; this results in no movement and the wrong sprite being loaded
+	call SetSpriteDirectionAndStepVectors
 	ldh a, [hCurrentSpriteOffset]
 	ld l, a
-	ld [hl], $8
+	ld [hl], $8 ; animation counter
 	dec h
 	inc l
-	ld [hl], $3
+	ld [hl], MOVEMENTSTATUS_ANIM
 	call UpdateSpriteImage
 	scf
 	ret
 
-.asm_530b
-	call Func_5337
-	call Func_5349
+.unusedMove
+; this results in skippy movement
+	call SetSpriteDirectionAndStepVectors
+	call AdvanceSpriteMapPosition
 	ldh a, [hCurrentSpriteOffset]
 	ld l, a
-	ld [hl], $8
+	ld [hl], $8 ; animation counter
 	dec h
 	inc l
-	ld [hl], $3
+	ld [hl], MOVEMENTSTATUS_ANIM
 	call UpdateSpriteImage
 	scf
 	ret
 
-Func_531f:
+.extraDownMovement:
 	lb de, 1, 0
 	ld c, SPRITE_FACING_DOWN
 	ret
 
-Func_5325:
+.extraUpMovement:
 	lb de, -1, 0
 	ld c, SPRITE_FACING_UP
 	ret
 
-Func_532b:
+.extraRightMovement:
 	lb de, 0, 1
 	ld c, SPRITE_FACING_RIGHT
 	ret
 
-Func_5331:
+.extraLeftMovement:
 	lb de, 0, -1
 	ld c, SPRITE_FACING_LEFT
 	ret
 
-Func_5337:
+SetSpriteDirectionAndStepVectors:
 	ldh a, [hCurrentSpriteOffset]
-	add $9
+	add SPRITESTATEDATA1_FACINGDIRECTION
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld [hl], c          ; x#SPRITESTATEDATA1_FACINGDIRECTION
 	ldh a, [hCurrentSpriteOffset]
-	add $3
+	add SPRITESTATEDATA1_YSTEPVECTOR
 	ld l, a
 	ld [hl], d          ; x#SPRITESTATEDATA1_YSTEPVECTOR
 	inc l
@@ -1001,10 +1035,10 @@ Func_5337:
 	ld [hl], e          ; x#SPRITESTATEDATA1_XSTEPVECTOR
 	ret
 
-Func_5349:
+AdvanceSpriteMapPosition:
 	ld h, HIGH(wSpriteStateData2)
 	ldh a, [hCurrentSpriteOffset]
-	add $4
+	add SPRITESTATEDATA2_MAPY
 	ld l, a
 	ld a, [hl]          ; x#SPRITESTATEDATA2_MAPY
 	add d
@@ -1014,10 +1048,10 @@ Func_5349:
 	ld [hl], a          ; update X position
 	ret
 
-Func_5357:
-	call Func_5274
+UpdateSpriteScreenPosition:
+	call AdvanceScriptedNPCIntraAnimFrameCounter
 	ldh a, [hCurrentSpriteOffset]
-	add $3
+	add SPRITESTATEDATA1_YSTEPVECTOR
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld a, [hli]
@@ -1037,22 +1071,22 @@ Func_5357:
 	ld h, HIGH(wSpriteStateData2)
 	dec [hl]
 	ret nz
-	ld a, $6
+	ld a, SPRITESTATEDATA2_MOVEMENTBYTE1
 	add l
 	ld l, a
 	ld a, [hl]
-	cp $fe
-	jr nc, .asm_5386
+	cp WALK
+	jr nc, .initNextMovementCounter
 	ldh a, [hCurrentSpriteOffset]
 	inc a
 	ld l, a
 	ld h, HIGH(wSpriteStateData1)
 	ld [hl], $1
 	ret
-.asm_5386
+.initNextMovementCounter
 	call Random
 	ldh a, [hCurrentSpriteOffset]
-	add $8
+	add SPRITESTATEDATA2_MOVEMENTDELAY
 	ld l, a
 	ld h, HIGH(wSpriteStateData2)
 	ldh a, [hRandomAdd]

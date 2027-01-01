@@ -2,6 +2,11 @@ HandleItemListSwapping::
 	ld a, [wListMenuID]
 	cp ITEMLISTMENU
 	jp nz, DisplayListMenuIDLoop ; only rearrange item list menus
+; CWE-129 Check both selections before calculating stack addresses.
+IF DEF(_BUGFIX)
+	farcall ValidateItemSwap
+	jp c, ExitListMenu
+ENDC
 	push hl
 	ld hl, wListPointer
 	ld a, [hli]
@@ -76,7 +81,7 @@ HandleItemListSwapping::
 	ld a, [hli]
 	cp b
 	jr z, .swapSameItemType
-.swapDifferentItems
+; swap different items
 	ldh [hSwapItemID], a ; save second item ID
 	ld a, [hld]
 	ldh [hSwapItemQuantity], a ; save second item quantity

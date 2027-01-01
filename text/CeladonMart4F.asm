@@ -1,14 +1,19 @@
-_CeladonMart4Text2::
+_CeladonMart4FSuperNerdText::
 	text "I'm getting a"
 	line "gift for COPYCAT"
+; CWE-684 Copycat's house is in Saffron City.
+IF DEF(_BUGFIX)
+	cont "in SAFFRON CITY."
+ELSE
 	cont "in CERULEAN CITY."
+ENDC
 
 	para "It's got to be a"
 	line "# DOLL. They"
 	cont "are trendy!"
 	done
 
-_CeladonMart4Text3::
+_CeladonMart4FYoungsterText::
 	text "I heard something"
 	line "useful."
 
@@ -18,7 +23,7 @@ _CeladonMart4Text3::
 	cont "with a # DOLL!"
 	done
 
-_CeladonMart4Text4::
+_CeladonMart4FCurrentFloorSignText::
 	text "Express yourself"
 	line "with gifts!"
 

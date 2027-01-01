@@ -1,4 +1,9 @@
 ParalyzeEffect_:
+; CWE-670 Direct paralysis cannot pass through a substitute.
+IF DEF(_BUGFIX)
+	callfar CheckTargetSubstitute
+	jr nz, .didntAffect
+ENDC
 	ld hl, wEnemyMonStatus
 	ld de, wPlayerMoveType
 	ldh a, [hWhoseTurn]

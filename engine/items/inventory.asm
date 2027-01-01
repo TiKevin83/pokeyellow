@@ -1,10 +1,24 @@
 ; function to add an item (in varying quantities) to the player's bag or PC box
 ; INPUT:
 ; hl = address of inventory (either wNumBagItems or wNumBoxItems)
-; [wcf91] = item ID
+; [wCurItem] = item ID
 ; [wItemQuantity] = item quantity
 ; sets carry flag if successful, unsets carry flag if unsuccessful
 AddItemToInventory_::
+; CWE-20 Reject malformed inventories and invalid additions before editing a stack.
+IF DEF(_BUGFIX)
+	push bc
+	push de
+	push hl
+	ld d, h
+	ld e, l
+	farcall ValidateAddition
+	pop hl
+	pop de
+	pop bc
+	ccf ; AddItemToInventory returns carry on success
+	ret nc
+ENDC
 	ld a, [wItemQuantity] ; a = item quantity
 	push af
 	push bc
@@ -30,7 +44,7 @@ AddItemToInventory_::
 .notAtEndOfInventory
 	ld a, [hli]
 	ld b, a ; b = ID of current item in table
-	ld a, [wcf91] ; a = ID of item being added
+	ld a, [wCurItem] ; a = ID of item being added
 	cp b ; does the current item in the table match the item being added?
 	jp z, .increaseItemQuantity ; if so, increase the item's quantity
 	inc hl
@@ -51,7 +65,7 @@ AddItemToInventory_::
 	ld c, a
 	ld b, 0
 	add hl, bc ; hl = address to store the item
-	ld a, [wcf91]
+	ld a, [wCurItem]
 	ld [hli], a ; store item ID
 	ld a, [wItemQuantity]
 	ld [hli], a ; store item quantity
@@ -99,6 +113,19 @@ AddItemToInventory_::
 ; [wWhichPokemon] = index (within the inventory) of the item to remove
 ; [wItemQuantity] = quantity to remove
 RemoveItemFromInventory_::
+; CWE-191 Check the slot and requested quantity before subtracting.
+IF DEF(_BUGFIX)
+	push bc
+	push de
+	push hl
+	ld d, h
+	ld e, l
+	farcall ValidateRemoval
+	pop hl
+	pop de
+	pop bc
+	ret c
+ENDC
 	push hl
 	inc hl
 	ld a, [wWhichPokemon] ; index (within the inventory) of the item being removed
@@ -119,7 +146,6 @@ RemoveItemFromInventory_::
 	jr nz, .skipMovingUpSlots
 ; if the remaining quantity is 0,
 ; remove the emptied item slot and move up all the following item slots
-.moveSlotsUp
 	ld e, l
 	ld d, h
 	inc de

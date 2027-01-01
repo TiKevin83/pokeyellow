@@ -22,7 +22,15 @@ sCurBoxData::  ds wBoxDataEnd - wBoxDataStart
 sTileAnimations:: db
 sGameDataEnd::
 sMainDataCheckSum:: db
+; CWE-754 Record an interrupted save across power cycles.
+IF DEF(_BUGFIX)
+sSaveInProgress:: db
+; CWE-335 Keep the generator state across power cycles.
+sRandomSeed:: db
+	
+	ds 3
 
+ENDC
 
 ; The PC boxes will not fit into one SRAM bank,
 ; so they use multiple SECTIONs
@@ -51,3 +59,5 @@ sBank3IndividualBoxChecksums:: ds 6
 ; All 12 boxes fit within 2 SRAM banks
 	ASSERT box_n == NUM_BOXES, \
 		"boxes: Expected {d:NUM_BOXES} total boxes, got {d:box_n}"
+
+ENDSECTION

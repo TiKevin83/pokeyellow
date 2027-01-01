@@ -11,13 +11,21 @@ HealEffect_:
 .healEffect
 	ld b, a
 	ld a, [de]
-	cp [hl] ; most significant bytes comparison is ignored
-	        ; causes the move to miss if max HP is 255 or 511 points higher than the current HP
+	cp [hl]
 	inc de
 	inc hl
+; CWE-697 Different high bytes rule out full HP. Equal high bytes leave
+; carry clear so the low-byte subtraction tests equality without a borrow.
+IF DEF(_BUGFIX)
+	jr nz, .passed
+ENDC
 	ld a, [de]
 	sbc [hl]
 	jp z, .failed ; no effect if user's HP is already at its maximum
+; CWE-697 Heal if either byte differs, including deficits of 255 or 511 HP.
+IF DEF(_BUGFIX)
+.passed
+ENDC
 	ld a, b
 	cp REST
 	jr nz, .healHP
@@ -27,11 +35,28 @@ HealEffect_:
 	ld c, 50
 	call DelayFrames
 	ld hl, wBattleMonStatus
+; CWE-459 Rest clears both Toxic state and its timer when it succeeds.
+IF DEF(_BUGFIX)
+	ld de, wPlayerBattleStatus3
+	ld bc, wPlayerToxicCounter
+ENDC
 	ldh a, [hWhoseTurn]
 	and a
 	jr z, .restEffect
 	ld hl, wEnemyMonStatus
+; CWE-459 Reset the resting side only.
+IF DEF(_BUGFIX)
+	ld de, wEnemyBattleStatus3
+	ld bc, wEnemyToxicCounter
 .restEffect
+	ld a, [de]
+	res BADLY_POISONED, a
+	ld [de], a
+	xor a
+	ld [bc], a
+ELSE
+.restEffect
+ENDC
 	ld a, [hl]
 	and a
 	ld [hl], 2 ; clear status and set number of turns asleep to 2

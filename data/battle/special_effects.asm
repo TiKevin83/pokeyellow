@@ -3,6 +3,10 @@ SpecialEffects:
 ; Includes all effects that do not need to be called at the end of
 ; ExecutePlayerMove (or ExecuteEnemyMove), because they have already been handled
 	db DRAIN_HP_EFFECT
+; CWE-675 Recharge is already set before the faint check.
+IF DEF(_BUGFIX)
+	db HYPER_BEAM_EFFECT
+ENDC
 	db EXPLODE_EFFECT
 	db DREAM_EATER_EFFECT
 	db PAY_DAY_EFFECT

@@ -5,11 +5,14 @@ YesNoChoice::
 	call InitYesNoTextBoxParameters
 	jr DisplayYesNoChoice
 
+; CWE-561 Omit this unused menu to free ROM space for Trainer Fly handling.
+IF !DEF(_BUGFIX)
 TwoOptionMenu:: ; unreferenced
 	ld a, TWO_OPTION_MENU
 	ld [wTextBoxID], a
 	call InitYesNoTextBoxParameters
 	jp DisplayTextBoxID
+ENDC
 
 InitYesNoTextBoxParameters::
 	xor a ; YES_NO_MENU
@@ -26,12 +29,15 @@ YesNoChoicePokeCenter::
 	lb bc, 8, 12
 	jr DisplayYesNoChoice
 
-WideYesNoChoice:: ; unused
+; CWE-561 Omit the unused wide menu while retaining the shared display code.
+IF !DEF(_BUGFIX)
+WideYesNoChoice:: ; unreferenced
 	call SaveScreenTilesToBuffer1
 	ld a, WIDE_YES_NO_MENU
 	ld [wTwoOptionMenuID], a
 	hlcoord 12, 7
 	lb bc, 8, 13
+ENDC
 
 DisplayYesNoChoice::
 	ld a, TWO_OPTION_MENU

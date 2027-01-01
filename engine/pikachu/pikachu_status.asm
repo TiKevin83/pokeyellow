@@ -1,4 +1,58 @@
-IsStarterPikachuInOurParty::
+; CWE-287 All party checks must agree on a single starter, even with duplicates.
+IF DEF(_BUGFIX)
+IsStarterPikachuAliveInOurParty::
+	call FindStarterPikachu
+	ret nc
+	ld hl, wPartyMon1HP
+	ld bc, PARTYMON_STRUCT_LENGTH
+	call AddNTimes
+	ld a, [hli]
+	or [hl]
+	ret z
+	scf
+	ret
+
+; Return the first matching slot in A with carry. Preserve the menu selection.
+FindStarterPikachu:
+	ld a, [wWhichPokemon]
+	push af
+	xor a
+.loop
+	ld hl, wPartyCount
+	cp [hl]
+	jr nc, .missing
+	cp PARTY_LENGTH
+	jr nc, .missing
+	ld [wWhichPokemon], a
+	ld hl, wPartySpecies
+	ld c, a
+	ld b, 0
+	add hl, bc
+	ld a, [hl]
+	cp STARTER
+	jr nz, .next
+	call CheckPartyPikachu
+	jr c, .found
+.next
+	ld a, [wWhichPokemon]
+	inc a
+	jr .loop
+.missing
+	pop af
+	ld [wWhichPokemon], a
+	and a
+	ret
+.found
+	ld a, [wWhichPokemon]
+	ld c, a
+	pop af
+	ld [wWhichPokemon], a
+	ld a, c
+	scf
+	ret
+
+ELSE
+IsStarterPikachuAliveInOurParty::
 	ld hl, wPartySpecies
 	ld de, wPartyMon1OTID
 	ld bc, wPartyMonOT
@@ -9,7 +63,7 @@ IsStarterPikachuInOurParty::
 	push hl
 	inc a
 	jr z, .noPlayerPikachu
-	cp STARTER_PIKACHU + 1
+	cp STARTER + 1
 	jr nz, .curMonNotPlayerPikachu
 	ld h, d
 	ld l, e
@@ -20,10 +74,11 @@ IsStarterPikachuInOurParty::
 	ld a, [wPlayerID+1]
 	cp [hl]
 	jr nz, .curMonNotPlayerPikachu
+
 	push de
 	push bc
 	ld hl, wPlayerName
-	ld d, $6 ; possible player length - 1
+	ld d, NAME_LENGTH_JP
 .nameCompareLoop
 	dec d
 	jr z, .sameOT
@@ -34,6 +89,7 @@ IsStarterPikachuInOurParty::
 	jr z, .nameCompareLoop
 	pop bc
 	pop de
+
 .curMonNotPlayerPikachu
 	ld hl, wPartyMon2 - wPartyMon1
 	add hl, de
@@ -50,11 +106,11 @@ IsStarterPikachuInOurParty::
 	pop de
 	ld h, d
 	ld l, e
-	ld bc, -NAME_LENGTH
+	ld bc, wPartyMon1HP - wPartyMon1OTID
 	add hl, bc
 	ld a, [hli]
 	or [hl]
-	jr z, .noPlayerPikachu ; XXX how is this determined?
+	jr z, .noPlayerPikachu ; fainted Starter Pikachu
 	pop hl
 	scf
 	ret
@@ -64,22 +120,56 @@ IsStarterPikachuInOurParty::
 	and a
 	ret
 
-IsThisPartymonStarterPikachu_Box::
+ENDC
+IsThisBoxMonStarterPikachu::
 	ld hl, wBoxMon1
 	ld bc, wBoxMon2 - wBoxMon1
 	ld de, wBoxMonOT
-	jr asm_fce21
+	jr IsThisMonStarterPikachu
 
-IsThisPartymonStarterPikachu_Party::
-IsThisPartymonStarterPikachu::
+IsThisPartyMonStarterPikachu::
+; CWE-287 Resolve duplicate party entries in the same order as the follower.
+IF DEF(_BUGFIX)
+	call FindStarterPikachu
+	ret nc
+	ld hl, wWhichPokemon
+	cp [hl]
+	jr z, .match
+	and a
+	ret
+.match
+	scf
+	ret
+
+CheckPartyPikachu:
+ENDC
 	ld hl, wPartyMon1
 	ld bc, wPartyMon2 - wPartyMon1
 	ld de, wPartyMonOT
-asm_fce21:
+IsThisMonStarterPikachu:
 	ld a, [wWhichPokemon]
 	call AddNTimes
+; CWE-287 Older saves lack the DV record and keep the original OT checks.
+IF DEF(_BUGFIX)
+	ld a, [wStarterPikachuRecorded]
+	cp TRUE
+	jr nz, .legacy
+	push hl
+	ld bc, MON_DVS
+	add hl, bc
+	ld a, [wStarterPikachuDVs]
+	cp [hl]
+	jr nz, .checked
+	inc hl
+	ld a, [wStarterPikachuDVs + 1]
+	cp [hl]
+.checked
+	pop hl
+	jr nz, .notPlayerPikachu
+.legacy
+ENDC
 	ld a, [hl]
-	cp STARTER_PIKACHU
+	cp STARTER
 	jr nz, .notPlayerPikachu
 	ld bc, wPartyMon1OTID - wPartyMon1
 	add hl, bc
@@ -96,7 +186,7 @@ asm_fce21:
 	ld bc, NAME_LENGTH
 	call AddNTimes
 	ld de, wPlayerName
-	ld b, $6
+	ld b, NAME_LENGTH_JP
 .loop
 	dec b
 	jr z, .isPlayerPikachu
@@ -117,7 +207,7 @@ UpdatePikachuMoodAfterBattle::
 ; because d is always $82 at this function, it serves to
 ; ensure Pikachu's mood is at least 130 after battle
 	push de
-	call IsStarterPikachuInOurParty
+	call IsStarterPikachuAliveInOurParty
 	pop de
 	ret nc
 	ld a, d
@@ -136,8 +226,9 @@ UpdatePikachuMoodAfterBattle::
 	ld [wPikachuMood], a
 	ret
 
-CheckPikachuFaintedOrStatused::
-; function to test if Pikachu is alive?
+CheckPikachuStatusCondition::
+; set carry flag if Starter Pikachu has a status condition
+; also return d = 0 if fainted, but no function uses it
 	xor a
 	ld [wWhichPokemon], a
 	ld hl, wPartyCount
@@ -145,9 +236,9 @@ CheckPikachuFaintedOrStatused::
 	inc hl
 	ld a, [hl]
 	cp $ff
-	jr z, .dead_or_not_in_party
+	jr z, .noAilment
 	push hl
-	call IsThisPartymonStarterPikachu_Party
+	call IsThisPartyMonStarterPikachu
 	pop hl
 	jr nc, .next
 	ld a, [wWhichPokemon]
@@ -161,8 +252,8 @@ CheckPikachuFaintedOrStatused::
 	inc hl
 	ld a, [hl] ; status
 	and a
-	jr nz, .alive
-	jr .dead_or_not_in_party
+	jr nz, .hasAilment
+	jr .noAilment
 
 .next
 	ld a, [wWhichPokemon]
@@ -170,15 +261,36 @@ CheckPikachuFaintedOrStatused::
 	ld [wWhichPokemon], a
 	jr .loop
 
-.alive
+.hasAilment
 	scf
 	ret
 
-.dead_or_not_in_party
+.noAilment
 	and a
 	ret
 
-IsSurfingPikachuInThePlayersParty::
+; CWE-287 Only the designated starter triggers the special Surf cry.
+IF DEF(_BUGFIX)
+IsSurfingStarterPikachuInParty::
+	call FindStarterPikachu
+	ret nc
+	ld hl, wPartyMon1Moves
+	ld bc, PARTYMON_STRUCT_LENGTH
+	call AddNTimes
+	ld b, NUM_MOVES
+.loop
+	ld a, [hli]
+	cp SURF
+	jr z, .found
+	dec b
+	jr nz, .loop
+	and a
+	ret
+.found
+	scf
+	ret
+ELSE
+IsSurfingStarterPikachuInParty::
 	ld hl, wPartySpecies
 	ld de, wPartyMon1Moves
 	ld bc, wPartyMonOT
@@ -189,7 +301,7 @@ IsSurfingPikachuInThePlayersParty::
 	push hl
 	inc a
 	jr z, .noSurfingPlayerPikachu
-	cp STARTER_PIKACHU + 1
+	cp STARTER + 1
 	jr nz, .curMonNotSurfingPlayerPikachu
 	ld h, d
 	ld l, e
@@ -223,7 +335,7 @@ IsSurfingPikachuInThePlayersParty::
 	push de
 	push bc
 	ld hl, wPlayerName
-	ld d, $6
+	ld d, NAME_LENGTH_JP
 .nameCompareLoop
 	dec d
 	jr z, .foundSurfingPlayerPikachu
@@ -256,3 +368,4 @@ IsSurfingPikachuInThePlayersParty::
 	pop hl
 	and a
 	ret
+ENDC

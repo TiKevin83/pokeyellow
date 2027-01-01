@@ -8,16 +8,47 @@ NamePointers::
 	dw wEnemyMonOT ; enemy's OT names list
 	dw TrainerNames
 
+; CWE-129 Substitute Struggle before looking up nonexistent move data.
+IF DEF(_BUGFIX)
+CheckedMoveID::
+	dec a
+	cp NUM_ATTACKS
+	jr c, .valid
+	ld a, STRUGGLE - 1
+.valid
+	inc a
+	ret
+
+ENDC
 GetName::
 ; arguments:
-; [wd0b5] = which name
+; [wNameListIndex] = which name
 ; [wNameListType] = which list
 ; [wPredefBank] = bank of list
 ;
 ; returns pointer to name in de
-	ld a, [wd0b5]
-	ld [wd11e], a
+; CWE-129 Bound move names even when the caller bypasses battle selection.
+IF DEF(_BUGFIX)
+	ld a, [wNameListType]
+	cp MOVE_NAME
+	jr nz, .loadIndex
+	ld a, [wNameListIndex]
+	call CheckedMoveID
+	ld [wNameListIndex], a
+.loadIndex
+ENDC
+	ld a, [wNameListIndex]
+	ld [wNamedObjectIndex], a
 
+; CWE-843 Only item IDs can refer to TMs and HMs.
+IF DEF(_BUGFIX)
+	cp HM01
+	jr c, .notMachine
+	ld a, [wNameListType]
+	cp ITEM_NAME
+	jp z, GetMachineName
+.notMachine
+ELSE
 	; TM names are separate from item names.
 	; BUG: This applies to all names instead of just items.
 	ASSERT NUM_POKEMON_INDEXES < HM01, \
@@ -28,6 +59,7 @@ GetName::
 		"A bug in GetName will get TM/HM names for trainers above ${x:HM01}."
 	cp HM01
 	jp nc, GetMachineName
+ENDC
 
 	ldh a, [hLoadedROMBank]
 	push af
@@ -66,7 +98,7 @@ GetName::
 	ld h, a
 	ldh a, [hSwapTemp + 1]
 	ld l, a
-	ld a, [wd0b5]
+	ld a, [wNameListIndex]
 	ld b, a ; wanted entry
 	ld c, 0 ; entry counter
 .nextName
@@ -74,7 +106,7 @@ GetName::
 	ld e, l
 .nextChar
 	ld a, [hli]
-	cp "@"
+	cp '@'
 	jr nz, .nextChar
 	inc c
 	ld a, b
@@ -82,14 +114,14 @@ GetName::
 	jr nz, .nextName
 	ld h, d
 	ld l, e
-	ld de, wcd6d
+	ld de, wNameBuffer
 	ld bc, NAME_BUFFER_LENGTH
 	call CopyData
 .gotPtr
 	ld a, e
-	ld [wUnusedCF8D], a
+	ld [wUnusedNamePointer], a
 	ld a, d
-	ld [wUnusedCF8D + 1], a
+	ld [wUnusedNamePointer + 1], a
 	pop de
 	pop bc
 	pop hl

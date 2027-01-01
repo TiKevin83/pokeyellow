@@ -3,6 +3,7 @@ MACRO hidden_coin
 ENDM
 
 HiddenCoinCoords:
+	table_width 3
 	; map id, x, y
 	hidden_coin GAME_CORNER,  0,  8
 	hidden_coin GAME_CORNER,  1, 16
@@ -15,5 +16,11 @@ HiddenCoinCoords:
 	hidden_coin GAME_CORNER, 10, 16
 	hidden_coin GAME_CORNER, 11,  7
 	hidden_coin GAME_CORNER, 15,  8
+; CWE-684 Keep the collection flag aligned with the moved pickup.
+IF DEF(_BUGFIX)
+	hidden_coin GAME_CORNER, 12, 16
+ELSE
 	hidden_coin GAME_CORNER, 12, 15
+ENDC
+	assert_max_table_length MAX_HIDDEN_COINS
 	db -1 ; end

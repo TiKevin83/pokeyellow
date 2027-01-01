@@ -10,8 +10,8 @@ PlayDefaultMusicFadeOutCurrent::
 ; Fade out the current music and then play the default music.
 	ld c, 10
 	ld d, 0
-	ld a, [wd72e]
-	bit 5, a ; has a battle just ended?
+	ld a, [wStatusFlags4]
+	bit BIT_BATTLE_OVER_OR_BLACKOUT, a
 	jr z, PlayDefaultMusicCommon
 	xor a
 	ld [wLastMusicSoundID], a
@@ -138,14 +138,17 @@ PlayMusic::
 	ld a, b
 	jr PlaySound
 
-Func_2223::
+; CWE-561 PlayMusic jumps over this unused channel reset.
+IF !DEF(_BUGFIX)
+ClearMusic:: ; unreferenced
 	xor a
 	ld [wChannelSoundIDs + CHAN5], a
 	ld [wChannelSoundIDs + CHAN6], a
 	ld [wChannelSoundIDs + CHAN7], a
 	ld [wChannelSoundIDs + CHAN8], a
-	ldh [rNR10], a
+	ldh [rAUD1SWEEP], a
 	ret
+ENDC
 
 StopAllMusic::
 	ld a, SFX_STOP_ALL_MUSIC

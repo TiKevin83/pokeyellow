@@ -1,5 +1,11 @@
 HealParty:
 ; Restore HP and PP.
+; CWE-191 A zero party count would wrap the PP Up loop to 256 iterations.
+IF DEF(_BUGFIX)
+	ld a, [wPartyCount]
+	and a
+	ret z
+ENDC
 
 	ld hl, wPartySpecies
 	ld de, wPartyMon1HP
@@ -11,7 +17,7 @@ HealParty:
 	push hl
 	push de
 
-	ld hl, wPartyMon1Status - wPartyMon1HP
+	ld hl, MON_STATUS - MON_HP
 	add hl, de
 	xor a
 	ld [hl], a
@@ -19,15 +25,20 @@ HealParty:
 	push de
 	ld b, NUM_MOVES ; A Pokémon has 4 moves
 .pp
-	ld hl, wPartyMon1Moves - wPartyMon1HP
+	ld hl, MON_MOVES - MON_HP
 	add hl, de
 
 	ld a, [hl]
 	and a
 	jr z, .nextmove
+; CWE-129 An invalid move from a damaged record has no PP table entry.
+IF DEF(_BUGFIX)
+	cp NUM_ATTACKS + 1
+	jr nc, .nextmove
+ENDC
 
 	dec a
-	ld hl, wPartyMon1PP - wPartyMon1HP
+	ld hl, MON_PP - MON_HP
 	add hl, de
 
 	push hl
@@ -37,30 +48,36 @@ HealParty:
 	ld hl, Moves
 	ld bc, MOVE_LENGTH
 	call AddNTimes
-	ld de, wcd6d
+	ld de, wMoveData
 	ld a, BANK(Moves)
 	call FarCopyData
-	ld a, [wcd6d + 5] ; PP is byte 5 of move data
+	ld a, [wMoveData + MOVE_PP]
 
 	pop bc
 	pop de
 	pop hl
 
+IF !DEF(_BUGFIX)
 	inc de
+ENDC
 	push bc
 	ld b, a
 	ld a, [hl]
-	and $c0
+	and PP_UP_MASK
 	add b
 	ld [hl], a
 	pop bc
 
 .nextmove
+; CWE-670 Skipping a slot must still advance to the next move.
+IF DEF(_BUGFIX)
+	inc de
+ENDC
 	dec b
 	jr nz, .pp
 	pop de
 
-	ld hl, wPartyMon1MaxHP - wPartyMon1HP
+	ld hl, MON_MAXHP - MON_HP
 	add hl, de
 	ld a, [hli]
 	ld [de], a
@@ -72,7 +89,7 @@ HealParty:
 	pop hl
 
 	push hl
-	ld bc, wPartyMon2 - wPartyMon1
+	ld bc, PARTYMON_STRUCT_LENGTH
 	ld h, d
 	ld l, e
 	add hl, bc
@@ -84,7 +101,7 @@ HealParty:
 .done
 	xor a
 	ld [wWhichPokemon], a
-	ld [wd11e], a
+	ld [wUsingPPUp], a
 
 	ld a, [wPartyCount]
 	ld b, a

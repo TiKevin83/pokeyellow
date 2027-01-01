@@ -1,6 +1,10 @@
 AlwaysHappenSideEffects:
 ; Attacks that aren't finished after they faint the opponent.
 	db DRAIN_HP_EFFECT
+; CWE-670 Recharge even after a knockout.
+IF DEF(_BUGFIX)
+	db HYPER_BEAM_EFFECT
+ENDC
 	db EXPLODE_EFFECT
 	db DREAM_EATER_EFFECT
 	db PAY_DAY_EFFECT

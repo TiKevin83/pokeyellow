@@ -7,7 +7,7 @@ VendingMachineMenu::
 	xor a
 	ld [wCurrentMenuItem], a
 	ld [wLastMenuItem], a
-	ld a, A_BUTTON | B_BUTTON
+	ld a, PAD_A | PAD_B
 	ld [wMenuWatchedKeys], a
 	ld a, 3
 	ld [wMaxMenuItem], a
@@ -15,8 +15,8 @@ VendingMachineMenu::
 	ld [wTopMenuItemY], a
 	ld a, 1
 	ld [wTopMenuItemX], a
-	ld hl, wd730
-	set 6, [hl]
+	ld hl, wStatusFlags5
+	set BIT_NO_TEXT_DELAY, [hl]
 	hlcoord 0, 3
 	lb bc, 8, 12
 	call TextBoxBorder
@@ -27,25 +27,36 @@ VendingMachineMenu::
 	hlcoord 9, 6
 	ld de, DrinkPriceText
 	call PlaceString
-	ld hl, wd730
-	res 6, [hl]
+	ld hl, wStatusFlags5
+	res BIT_NO_TEXT_DELAY, [hl]
 	call HandleMenuInput
-	bit BIT_B_BUTTON, a
+	bit B_PAD_B, a
 	jr nz, .notThirsty
 	ld a, [wCurrentMenuItem]
 	cp 3 ; chose Cancel?
 	jr z, .notThirsty
+; CWE-682 Compare the selected drink's BCD price before delivery.
+IF DEF(_BUGFIX)
+	call LoadVendingMachineItem
+	ld de, wPlayerMoney
+	ld hl, hVendingMachinePrice
+	ld c, 3
+	call StringCmp
+ELSE
 	xor a
 	ldh [hMoney], a
 	ldh [hMoney + 2], a
 	ld a, $2
 	ldh [hMoney + 1], a
 	call HasEnoughMoney
+ENDC
 	jr nc, .enoughMoney
 	ld hl, VendingMachineText4
 	jp PrintText
 .enoughMoney
+IF !DEF(_BUGFIX)
 	call LoadVendingMachineItem
+ENDC
 	ldh a, [hVendingMachineItem]
 	ld b, a
 	ld c, 1

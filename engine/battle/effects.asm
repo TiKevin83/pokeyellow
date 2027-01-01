@@ -7,10 +7,15 @@ _JumpMoveEffect:
 	ldh a, [hWhoseTurn]
 	and a
 	ld a, [wPlayerMoveEffect]
-	jr z, .next1
+	jr z, .next
 	ld a, [wEnemyMoveEffect]
-.next1
+.next
 	dec a ; subtract 1, there is no special effect for 00
+; CWE-129 Reject zero and out-of-range effect IDs.
+IF DEF(_BUGFIX)
+	cp NUM_MOVE_EFFECTS
+	ret nc
+ENDC
 	add a ; x2, 16bit pointers
 	ld hl, MoveEffectPointerTable
 	ld b, 0
@@ -19,6 +24,12 @@ _JumpMoveEffect:
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a
+; CWE-476 Some in-range effects are handled elsewhere and have NULL entries.
+IF DEF(_BUGFIX)
+	ld a, h
+	or l
+	ret z
+ENDC
 	jp hl ; jump to special effect handler
 
 INCLUDE "data/moves/effects_pointers.asm"
@@ -33,15 +44,22 @@ SleepEffect:
 	ld bc, wPlayerBattleStatus2
 
 .sleepEffect
+; CWE-670 Sleep must pass normal checks and cannot cancel recharge.
+IF DEF(_BUGFIX)
+	ld a, [bc]
+	bit HAS_SUBSTITUTE_UP, a
+	jr nz, .didntAffect
+ELSE
 	ld a, [bc]
 	bit NEEDS_TO_RECHARGE, a ; does the target need to recharge? (hyper beam)
 	res NEEDS_TO_RECHARGE, a ; target no longer needs to recharge
 	ld [bc], a
 	jr nz, .setSleepCounter ; if the target had to recharge, all hit tests will be skipped
 	                        ; including the event where the target already has another status
+ENDC
 	ld a, [de]
 	ld b, a
-	and $7
+	and SLP_MASK
 	jr z, .notAlreadySleeping ; can't affect a mon that is already asleep
 	ld hl, AlreadyAsleepText
 	jp PrintText
@@ -58,17 +76,18 @@ SleepEffect:
 .setSleepCounter
 ; set target's sleep counter to a random number between 1 and 7
 	call BattleRandom
-	and $7
+	and SLP_MASK
 	jr z, .setSleepCounter
 	ld b, a
-	ld a, [wUnknownSerialFlag_d499]
+	ld a, [wChosenColosseum2Cup]
 	and a
-	jr z, .asm_3f1ba ; XXX stadium stuff?
+	jr z, .notColosseum2
+	; In Yellow's Colosseum 2 (and Stadium), sleep lasts 1-3 turns, not 1-7
 	ld a, b
-	and $3
+	and %11
 	jr z, .setSleepCounter
 	ld b, a
-.asm_3f1ba
+.notColosseum2
 	ld a, b
 	ld [de], a
 	call PlayCurrentMoveAnimation2
@@ -128,7 +147,7 @@ PoisonEffect:
 	ret nc
 .inflictPoison
 	dec hl
-	set 3, [hl] ; mon is now poisoned
+	set PSN, [hl]
 	push de
 	dec de
 	ldh a, [hWhoseTurn]
@@ -204,7 +223,7 @@ ExplodeEffect:
 FreezeBurnParalyzeEffect:
 	xor a
 	ld [wAnimationType], a
-	call CheckTargetSubstitute ; test bit 4 of d063/d068 flags [target has substitute flag]
+	call CheckTargetSubstitute
 	ret nz ; return if they have a substitute, can't effect them
 	ldh a, [hWhoseTurn]
 	and a
@@ -221,22 +240,25 @@ FreezeBurnParalyzeEffect:
 	cp b ; do target type 2 and move type match?
 	ret z  ; return if they match
 	ld a, [wPlayerMoveEffect]
-	cp UNUSED_EFFECT_23 ; more stadium stuff
-	jr nz, .asm_3f2c7
-	ld a, [wUnknownSerialFlag_d499]
+	cp FREEZE_SIDE_EFFECT2
+	jr nz, .notBlizzard1
+	; In Yellow's Colosseum 2 (and Stadium), Blizzard has a 10% freeze chance, not 30%
+	ld a, [wChosenColosseum2Cup]
 	and a
-	ld a, FREEZE_SIDE_EFFECT
+	ld a, FREEZE_SIDE_EFFECT1
 	ld b, 30 percent + 1
 	jr z, .regular_effectiveness
 	ld b, 10 percent + 1
 	jr .regular_effectiveness
-.asm_3f2c7
+.notBlizzard1
 	cp PARALYZE_SIDE_EFFECT1 + 1
 	ld b, 10 percent + 1
 	jr c, .regular_effectiveness
 ; extra effectiveness
 	ld b, 30 percent + 1
-	sub BURN_SIDE_EFFECT2 - BURN_SIDE_EFFECT1 ; treat extra effective as regular from now on
+	ASSERT PARALYZE_SIDE_EFFECT2 - PARALYZE_SIDE_EFFECT1 == BURN_SIDE_EFFECT2 - BURN_SIDE_EFFECT1
+	ASSERT PARALYZE_SIDE_EFFECT2 - PARALYZE_SIDE_EFFECT1 == FREEZE_SIDE_EFFECT2 - FREEZE_SIDE_EFFECT1
+	sub PARALYZE_SIDE_EFFECT2 - PARALYZE_SIDE_EFFECT1 ; treat extra effective as regular from now on
 .regular_effectiveness
 	push af
 	call BattleRandom ; get random 8bit value for probability test
@@ -246,9 +268,9 @@ FreezeBurnParalyzeEffect:
 	ld a, b ; what type of effect is this?
 	cp BURN_SIDE_EFFECT1
 	jr z, .burn1
-	cp FREEZE_SIDE_EFFECT
+	cp FREEZE_SIDE_EFFECT1
 	jr z, .freeze1
-; .paralyze1
+; paralyze1
 	ld a, 1 << PAR
 	ld [wEnemyMonStatus], a
 	call QuarterSpeedDueToParalysis ; quarter speed of affected mon
@@ -284,16 +306,17 @@ FreezeBurnParalyzeEffect:
 	cp b
 	ret z
 	ld a, [wEnemyMoveEffect]
-	cp UNUSED_EFFECT_23 ; more stadium stuff
-	jr nz, .asm_3f341
-	ld a, [wUnknownSerialFlag_d499]
+	cp FREEZE_SIDE_EFFECT2
+	jr nz, .notBlizzard2
+	; In Yellow's Colosseum 2 (and Stadium), Blizzard has a 10% freeze chance, not 30%
+	ld a, [wChosenColosseum2Cup]
 	and a
-	ld a, FREEZE_SIDE_EFFECT
+	ld a, FREEZE_SIDE_EFFECT1
 	ld b, 30 percent + 1
 	jr z, .regular_effectiveness2
 	ld b, 10 percent + 1
 	jr .regular_effectiveness2
-.asm_3f341
+.notBlizzard2
 	cp PARALYZE_SIDE_EFFECT1 + 1
 	ld b, 10 percent + 1
 	jr c, .regular_effectiveness2
@@ -309,9 +332,9 @@ FreezeBurnParalyzeEffect:
 	ld a, b
 	cp BURN_SIDE_EFFECT1
 	jr z, .burn2
-	cp FREEZE_SIDE_EFFECT
+	cp FREEZE_SIDE_EFFECT1
 	jr z, .freeze2
-; .paralyze2
+; paralyze2
 	ld a, 1 << PAR
 	ld [wBattleMonStatus], a
 	call QuarterSpeedDueToParalysis
@@ -327,7 +350,10 @@ FreezeBurnParalyzeEffect:
 	ld hl, BurnedText
 	jp PrintText
 .freeze2
-; hyper beam bits aren't reseted for opponent's side
+; CWE-459 Clear pending Hyper Beam recharge when the player is frozen.
+IF DEF(_BUGFIX)
+	call ClearHyperBeam
+ENDC
 	ld a, 1 << FRZ
 	ld [wBattleMonStatus], a
 	ld a, SHAKE_SCREEN_ANIM
@@ -357,7 +383,7 @@ CheckDefrost:
 	ld [wEnemyMonStatus], a ; set opponent status to 00 ["defrost" a frozen monster]
 	ld hl, wEnemyMon1Status
 	ld a, [wEnemyMonPartyPos]
-	ld bc, wEnemyMon2 - wEnemyMon1
+	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	xor a
 	ld [hl], a ; clear status in roster
@@ -370,7 +396,7 @@ CheckDefrost:
 	ld [wBattleMonStatus], a
 	ld hl, wPartyMon1Status
 	ld a, [wPlayerMonNumber]
-	ld bc, wPartyMon2 - wPartyMon1
+	ld bc, PARTYMON_STRUCT_LENGTH
 	call AddNTimes
 	xor a
 	ld [hl], a
@@ -414,6 +440,34 @@ StatModifierUpEffect:
 	jr nc, .ok
 	ld b, a
 .ok
+; CWE-682 Check the cap before committing either stage of a two-stage raise.
+IF DEF(_BUGFIX)
+	ld a, c
+	cp NUM_STATS - 1
+	jr nc, .commitRaise
+	push hl
+	ld hl, wBattleMonAttack
+	ldh a, [hWhoseTurn]
+	and a
+	jr z, .checkCap
+	ld hl, wEnemyMonAttack
+.checkCap
+	call ReadModifiedStat
+	ld a, [hli]
+	cp HIGH(MAX_STAT_VALUE)
+	jr nz, .belowCap
+	ld a, [hl]
+	cp LOW(MAX_STAT_VALUE)
+	jr z, .atCap
+.belowCap
+	pop hl
+.commitRaise
+	ld [hl], b
+	jr UpdateStatDone
+.atCap
+	pop hl
+	jp PrintNothingHappenedText
+ELSE
 	ld [hl], b
 	ld a, c
 	cp $4
@@ -488,6 +542,7 @@ UpdateStat:
 	ldh a, [hProduct + 3]
 	ld [hl], a
 	pop hl
+ENDC
 UpdateStatDone:
 	ld b, c
 	inc b
@@ -528,6 +583,43 @@ UpdateStatDone:
 	pop af
 	call nz, Bankswitch
 .applyBadgeBoostsAndStatusPenalties
+; CWE-682 Rebuild the affected side once from base stats and current stages.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	call RebuildBattleStats
+	ld hl, MonsStatsRoseText
+	jp PrintText
+
+ReadModifiedStat:
+	push bc
+	sla c
+	ld b, 0
+	add hl, bc
+	pop bc
+	ret
+
+; CWE-665 Bankswitch replaces A, so select the player inside this bank.
+RebuildPlayerBattleStats:
+	xor a
+RebuildBattleStats:
+	ld [wCalculateWhoseStats], a
+	ldh a, [hWhoseTurn]
+	push af
+	call CalculateModifiedStats
+	ld a, [wCalculateWhoseStats]
+	and a
+	jr nz, .enemy
+	call ApplyBurnAndParalysisPenaltiesToPlayer
+	call ApplyBadgeStatBoosts
+	jr .done
+.enemy
+	call ApplyBurnAndParalysisPenaltiesToEnemy
+.done
+	pop af
+	ldh [hWhoseTurn], a
+	ret
+
+ELSE
 	ldh a, [hWhoseTurn]
 	and a
 	call z, ApplyBadgeStatBoosts ; whenever the player uses a stat-up move, badge boosts get reapplied again to every stat,
@@ -543,6 +635,7 @@ RestoreOriginalStatModifier:
 	pop hl
 	dec [hl]
 
+ENDC
 PrintNothingHappenedText:
 	ld hl, NothingHappenedText
 	jp PrintText
@@ -627,12 +720,40 @@ StatModifierDownEffect:
 	ld a, [de]
 	cp ATTACK_DOWN2_EFFECT - $16 ; $24
 	jr c, .ok
-	cp EVASION_DOWN2_EFFECT + $5 ; $44
+	cp ATTACK_DOWN_SIDE_EFFECT ; move side effects, stat mod decrease is always 1
 	jr nc, .ok
 	dec b ; stat down 2 effects only (dec mod again)
 	jr nz, .ok
 	inc b ; increment mod to 1 (-6) if it would become 0 (-7)
 .ok
+; CWE-682 Validate the floor before changing stages and reuse the capped calculation.
+IF DEF(_BUGFIX)
+	ld a, c
+	cp NUM_STATS - 1
+	jr nc, .commitDrop
+	push hl
+	ld hl, wEnemyMonAttack
+	ldh a, [hWhoseTurn]
+	and a
+	jr z, .checkFloor
+	ld hl, wBattleMonAttack
+.checkFloor
+	call ReadModifiedStat
+	ld a, [hli]
+	and a
+	jr nz, .aboveFloor
+	ld a, [hl]
+	cp 1
+	jr z, .atFloor
+.aboveFloor
+	pop hl
+.commitDrop
+	ld [hl], b
+	jr UpdateLoweredStatDone
+.atFloor
+	pop hl
+	jp CantLowerAnymore
+ELSE
 	ld [hl], b ; save modified mod
 	ld a, c
 	cp $4
@@ -707,6 +828,7 @@ UpdateLoweredStat:
 	ld [hl], a
 	pop de
 	pop hl
+ENDC
 UpdateLoweredStatDone:
 	ld b, c
 	inc b
@@ -714,14 +836,23 @@ UpdateLoweredStatDone:
 	call PrintStatText
 	pop de
 	ld a, [de]
-	cp $44
+	cp ATTACK_DOWN_SIDE_EFFECT ; for all side effects, move animation has already played, skip it
 	jr nc, .ApplyBadgeBoostsAndStatusPenalties
 	call PlayCurrentMoveAnimation2
 .ApplyBadgeBoostsAndStatusPenalties
+; CWE-665 Select the target explicitly before rebuilding its stats.
+IF DEF(_BUGFIX)
+	ldh a, [hWhoseTurn]
+	xor 1
+	call RebuildBattleStats
+	ld hl, MonsStatsFellText
+	jp PrintText
+
+ELSE
 	ldh a, [hWhoseTurn]
 	and a
-	call nz, ApplyBadgeStatBoosts ; whenever the player uses a stat-down move, badge boosts get reapplied again to every stat,
-	                              ; even to those not affected by the stat-up move (will be boosted further)
+	call nz, ApplyBadgeStatBoosts ; whenever the opponent uses a stat-down move, badge boosts get reapplied again to every stat,
+	                              ; even to those not affected by the stat-down move (will be boosted further)
 	ld hl, MonsStatsFellText
 	call PrintText
 
@@ -736,6 +867,7 @@ CantLowerAnymore_Pop:
 	pop hl
 	inc [hl]
 
+ENDC
 CantLowerAnymore:
 	ld a, [de]
 	cp ATTACK_DOWN_SIDE_EFFECT
@@ -745,7 +877,7 @@ CantLowerAnymore:
 
 MoveMissed:
 	ld a, [de]
-	cp $44
+	cp ATTACK_DOWN_SIDE_EFFECT
 	ret nc
 	jp ConditionalPrintButItFailed
 
@@ -777,7 +909,7 @@ FellText:
 
 PrintStatText:
 	ld hl, StatModTextStrings
-	ld c, "@"
+	ld c, '@'
 .findStatName_outer
 	dec b
 	jr z, .foundStatName
@@ -788,7 +920,7 @@ PrintStatText:
 	jr .findStatName_inner
 .foundStatName
 	ld de, wStringBuffer
-	ld bc, $a
+	ld bc, STAT_NAME_LENGTH
 	jp CopyData
 
 INCLUDE "data/battle/stat_mod_names.asm"
@@ -848,7 +980,7 @@ SwitchAndTeleportEffect:
 	ld a, [wIsInBattle]
 	dec a
 	jr nz, .notWildBattle1
-	ld a, [wCurEnemyLVL]
+	ld a, [wCurEnemyLevel]
 	ld b, a
 	ld a, [wBattleMonLevel]
 	cp b ; is the player's level greater than the enemy's level?
@@ -892,7 +1024,7 @@ SwitchAndTeleportEffect:
 	jr nz, .notWildBattle2
 	ld a, [wBattleMonLevel]
 	ld b, a
-	ld a, [wCurEnemyLVL]
+	ld a, [wCurEnemyLevel]
 	cp b
 	jr nc, .enemyMoveWasSuccessful
 	add b
@@ -1013,9 +1145,12 @@ FlinchSideEffect:
 	ld hl, wPlayerBattleStatus1
 	ld de, wEnemyMoveEffect
 .flinchSideEffect
+; CWE-670 A flinch roll cannot cancel recharge.
+IF !DEF(_BUGFIX)
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
 	call z, ClearHyperBeam
+ENDC
 	ld a, [de]
 	cp FLINCH_SIDE_EFFECT1
 	ld b, 10 percent + 1 ; chance of flinch (FLINCH_SIDE_EFFECT1)
@@ -1026,7 +1161,10 @@ FlinchSideEffect:
 	cp b
 	ret nc
 	set FLINCHED, [hl] ; set mon's status to flinching
+; CWE-670 Flinching delays recharge.
+IF !DEF(_BUGFIX)
 	call ClearHyperBeam
+ENDC
 	ret
 
 OneHitKOEffect:
@@ -1142,8 +1280,11 @@ TrappingEffect:
 .trappingEffect
 	bit USING_TRAPPING_MOVE, [hl]
 	ret nz
+; CWE-670 A trapping attempt cannot consume the target's recharge.
+IF !DEF(_BUGFIX)
 	call ClearHyperBeam ; since this effect is called before testing whether the move will hit,
                         ; the target won't need to recharge even if the trapping move missed
+ENDC
 	set USING_TRAPPING_MOVE, [hl] ; mon is now using a trapping move
 	call BattleRandom ; 3/8 chance for 2 and 3 attacks, and 1/8 chance for 4 and 5 attacks
 	and $3
@@ -1165,7 +1306,12 @@ FocusEnergyEffect:
 RecoilEffect:
 	jpfar RecoilEffect_
 
+; CWE-670 Secondary confusion respects an intact substitute.
 ConfusionSideEffect:
+IF DEF(_BUGFIX)
+	call CheckTargetSubstitute
+	ret nz
+ENDC
 	call BattleRandom
 	cp 10 percent ; chance of confusion
 	ret nc
@@ -1241,6 +1387,14 @@ ClearHyperBeam:
 	ld hl, wPlayerBattleStatus2
 .playerTurn
 	res NEEDS_TO_RECHARGE, [hl] ; mon no longer needs to recharge
+; CWE-459 A frozen mon loses its selection, so release forced moves on both sides.
+IF DEF(_BUGFIX)
+	res USING_RAGE, [hl]
+	dec hl ; BattleStatus1
+	ld a, [hl]
+	and ~((1 << STORING_ENERGY) | (1 << THRASHING_ABOUT) | (1 << CHARGING_UP) | (1 << USING_TRAPPING_MOVE) | (1 << INVULNERABLE))
+	ld [hl], a
+ENDC
 	pop hl
 	ret
 
@@ -1318,7 +1472,7 @@ MimicEffect:
 	add hl, bc
 	ld a, d
 	ld [hl], a
-	ld [wd11e], a
+	ld [wNamedObjectIndex], a
 	call GetMoveName
 	call PlayCurrentMoveAnimation
 	ld hl, MimicLearnedMoveText
@@ -1365,7 +1519,7 @@ DisableEffect:
 	pop hl
 	and a
 	jr z, .pickMoveToDisable ; loop until a non-00 move slot is found
-	ld [wd11e], a ; store move number
+	ld [wNamedObjectIndex], a ; store move number
 	push hl
 	ldh a, [hWhoseTurn]
 	and a
@@ -1375,7 +1529,7 @@ DisableEffect:
 	cp LINK_STATE_BATTLING
 	pop hl ; wEnemyMonMoves
 	jr nz, .playerTurnNotLinkBattle
-; .playerTurnLinkBattle
+; player's turn, Link Battle
 	push hl
 	ld hl, wEnemyMonPP
 .enemyTurn
@@ -1386,7 +1540,7 @@ DisableEffect:
 	or [hl]
 	inc hl
 	or [hl]
-	and $3f
+	and PP_MASK
 	pop hl ; wBattleMonPP or wEnemyMonPP
 	jr z, .moveMissedPopHL ; nothing to do if all moves have no PP left
 	add hl, bc
@@ -1410,7 +1564,7 @@ DisableEffect:
 	jr nz, .printDisableText
 	inc hl ; wEnemyDisabledMoveNumber
 .printDisableText
-	ld a, [wd11e] ; move number
+	ld a, [wNamedObjectIndex] ; move number
 	ld [hl], a
 	call GetMoveName
 	ld hl, MoveWasDisabledText
@@ -1492,9 +1646,9 @@ CheckTargetSubstitute:
 	ld hl, wEnemyBattleStatus2
 	ldh a, [hWhoseTurn]
 	and a
-	jr z, .next1
+	jr z, .next
 	ld hl, wPlayerBattleStatus2
-.next1
+.next
 	bit HAS_SUBSTITUTE_UP, [hl]
 	pop hl
 	ret
@@ -1510,15 +1664,16 @@ PlayCurrentMoveAnimation2:
 .notEnemyTurn
 	and a
 	ret z
+; fallthrough
 
 PlayBattleAnimation2:
 ; play animation ID at a and animation type 6 or 3
 	ld [wAnimationID], a
 	ldh a, [hWhoseTurn]
 	and a
-	ld a, $6
+	ld a, ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW_2
 	jr z, .storeAnimationType
-	ld a, $3
+	ld a, ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW
 .storeAnimationType
 	ld [wAnimationType], a
 	jp PlayBattleAnimationGotID
@@ -1536,6 +1691,7 @@ PlayCurrentMoveAnimation:
 .notEnemyTurn
 	and a
 	ret z
+; fallthrough
 
 PlayBattleAnimation:
 ; play animation ID at a and predefined animation type
@@ -1547,7 +1703,7 @@ PlayBattleAnimationGotID:
 	push de
 	push bc
 	predef MoveAnimation
-	callfar Func_78e98
+	callfar SaveScreenTilesAndTransferBGMap
 	pop bc
 	pop de
 	pop hl
