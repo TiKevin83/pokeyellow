@@ -17,6 +17,11 @@ CeruleanMelaniesHouseMelanieText:
 	jr nz, .got_bulbasaur
 	ld hl, MelanieText1
 	call PrintText
+; CWE-697 Require a present, conscious starter before using its happiness.
+IF DEF(_BUGFIX)
+	callfar IsStarterPikachuAliveInOurParty
+	jr nc, .no_bulbasaur
+ENDC
 	ld a, [wPikachuHappiness]
 	cp 147
 	jr c, .no_bulbasaur

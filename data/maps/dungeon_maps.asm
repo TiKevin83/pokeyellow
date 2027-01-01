@@ -5,7 +5,7 @@ DungeonMaps1:
 	db ROCK_TUNNEL_1F
 	db SEAFOAM_ISLANDS_1F
 	db ROCK_TUNNEL_B1F
-; fix missing dungeon maps
+; CWE-684 Include the individual maps missing from dungeon transitions.
 IF DEF(_BUGFIX)
 	db POKEMON_MANSION_1F
 	db VICTORY_ROAD_2F
@@ -27,6 +27,7 @@ DungeonMaps2:
 	; SILPH_CO_[2-8]F, POKEMON_MANSION[2F-B1F], SAFARI_ZONE, and
 	; CERULEAN_CAVE maps, except for SILPH_CO_1F
 	db SILPH_CO_2F, CERULEAN_CAVE_1F
+; CWE-684 Include the omitted ranges of dungeon floors.
 IF DEF(_BUGFIX)
 	; SILPH_CO_[9-11]F
 	db SILPH_CO_9F, SILPH_CO_11F

@@ -75,7 +75,12 @@ TypeEffects:
 	db ROCK,         BUG,          SUPER_EFFECTIVE
 	db ROCK,         ICE,          SUPER_EFFECTIVE
 	db GHOST,        NORMAL,       NO_EFFECT
+; CWE-682 Apply the Ghost weakness described in Saffron Gym.
+IF DEF(_BUGFIX)
+	db GHOST,        PSYCHIC_TYPE, SUPER_EFFECTIVE
+ELSE
 	db GHOST,        PSYCHIC_TYPE, NO_EFFECT
+ENDC
 	db FIRE,         DRAGON,       NOT_VERY_EFFECTIVE
 	db WATER,        DRAGON,       NOT_VERY_EFFECTIVE
 	db ELECTRIC,     DRAGON,       NOT_VERY_EFFECTIVE

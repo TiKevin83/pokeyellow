@@ -336,6 +336,14 @@ LearnMoveFromLevelUp:
 	ld a, [hli] ; move ID
 	jr nz, .learnSetLoop
 	ld d, a ; ID of move to learn
+; CWE-670 Continue past known, declined or learned moves at the same level.
+IF DEF(_BUGFIX)
+	push hl
+	call .tryMove
+	pop hl
+	jr .learnSetLoop
+.tryMove
+ENDC
 	ld a, [wMonDataLocation]
 	and a
 	jr nz, .next

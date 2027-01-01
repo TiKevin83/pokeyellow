@@ -20,12 +20,15 @@ GetRowColAddressBgMap::
 ; INPUT: h - high byte of background tile map address in VRAM
 ClearBgMap::
 	ld a, ' '
+; CWE-561 ClearBgMap can fall through when the alternate entry is absent.
+IF !DEF(_BUGFIX)
 	jr FillBgMapCommon
 
 ; fills a VRAM background map with tile index in register l
 ; INPUT: h - high byte of background tile map address in VRAM
 FillBgMap:: ; unreferenced
 	ld a, l
+ENDC
 
 FillBgMapCommon:
 	ld de, TILEMAP_AREA

@@ -71,7 +71,10 @@ DebugMenuOptions:
 	next "DEBUG@"
 
 INCLUDE "engine/debug/fight_debug_menu.asm"
+; CWE-561 The debug menu never opens the box editor.
+IF !DEF(_BUGFIX)
 INCLUDE "engine/debug/set_box_debug_menu.asm"
+ENDC
 ELSE
 	ret
 ENDC

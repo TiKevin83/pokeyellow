@@ -248,7 +248,7 @@ PokemonTower7FWarpToMrFujiHouseScript:
 	ld [wDestinationWarpID], a
 	ld a, LAVENDER_TOWN
 	ld [wLastMap], a
-; make it possible to leave mr fuji's house directly after warping
+; CWE-665 Initialize the warp flag so the player can leave Mr. Fuji's house.
 IF DEF(_BUGFIX)
 	ld hl, wMovementFlags
 	set BIT_STANDING_ON_WARP, [hl]

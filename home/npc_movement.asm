@@ -19,6 +19,10 @@ RunNPCMovementScript::
 	ld a, [wNPCMovementScriptPointerTableNum]
 	and a
 	ret z
+; CWE-829 Dispatch from the fixed ROM bank containing all movement tables.
+IF DEF(_BUGFIX)
+	farjp DispatchNPCMovement
+ELSE
 	dec a
 	add a
 	ld d, 0
@@ -42,6 +46,7 @@ RunNPCMovementScript::
 	dw PalletMovementScriptPointerTable
 	dw PewterMuseumGuyMovementScriptPointerTable
 	dw PewterGymGuyMovementScriptPointerTable
+ENDC
 .playerStepOutFromDoor
 	farjp PlayerStepOutFromDoor
 

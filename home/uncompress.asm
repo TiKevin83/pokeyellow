@@ -36,7 +36,7 @@ _UncompressSpriteData::
 	ld [wSpriteLoadFlags], a
 	call ReadNextInputByte    ; first byte of input determines sprite width (high nybble) and height (low nybble) in tiles (8x8 pixels)
 	ld b, a
-; fix glitch sprites corrupting SRAM
+; CWE-787 Restrict sprite height to 1–7 tiles to protect adjacent SRAM.
 IF DEF(_BUGFIX)
 	and $7
 	jr nz, .skip1
@@ -51,7 +51,7 @@ ENDC
 	ld [wSpriteHeight], a
 	ld a, b
 	swap a
-; fix glitch sprites corrupting SRAM
+; CWE-787 Restrict sprite width to 1–7 tiles for the same SRAM buffers.
 IF DEF(_BUGFIX)
 	and $7
 	jr nz, .skip2

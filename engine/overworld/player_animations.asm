@@ -90,7 +90,7 @@ PlayerSpinWhileMovingDown:
 	ld [hli], a ; wPlayerSpinWhileMovingUpOrDownAnimMaxY
 	call GetPlayerTeleportAnimFrameDelay
 	ld [hl], a ; wPlayerSpinWhileMovingUpOrDownAnimFrameDelay
-; fix a garbage text character appearing instead of the spinning animation when using escape rope
+; CWE-688 Pass the direction list in HL for the downward spin.
 IF DEF(_BUGFIX)
 	ld hl, wFacingDirectionList
 ENDC
@@ -115,7 +115,7 @@ _LeaveMapAnim::
 	ld [hli], a ; wPlayerSpinWhileMovingUpOrDownAnimMaxY
 	call GetPlayerTeleportAnimFrameDelay
 	ld [hl], a ; wPlayerSpinWhileMovingUpOrDownAnimFrameDelay
-; fix a garbage text character appearing instead of the spinning animation when using escape rope
+; CWE-688 Pass the direction list in HL when starting the Escape Rope spin.
 IF DEF(_BUGFIX)
 	ld hl, wFacingDirectionList
 ENDC
@@ -213,7 +213,7 @@ FlyAnimationScreenCoords2:
 	db $F0, $00
 
 LeaveMapThroughHoleAnim:
-; reset the music after falling through a hole on a bicycle
+; CWE-459 Stop bicycle music when a fall ends the ride.
 IF DEF(_BUGFIX)
 	ld a, [wLastMusicSoundID]
 	cp MUSIC_BIKE_RIDING

@@ -2,6 +2,26 @@ TransformEffect_:
 	ld hl, wBattleMonSpecies
 	ld de, wEnemyMonSpecies
 	ld bc, wEnemyBattleStatus3
+; CWE-835 Reject repeat transformations and transformed targets before copying PP or DVs.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerBattleStatus3]
+	ld hl, wEnemyBattleStatus3
+	or [hl]
+	bit TRANSFORMED, a
+	jp nz, .failed
+	ld hl, wBattleMonSpecies
+	ldh a, [hWhoseTurn]
+	and a
+	ld a, [wPlayerBattleStatus1]
+	jr nz, .hitTest
+	ld hl, wEnemyMonSpecies
+	ld de, wBattleMonSpecies
+	ld bc, wPlayerBattleStatus3
+	xor a
+	ld [wPlayerMoveListIndex], a
+	ld a, [wEnemyBattleStatus1]
+.hitTest
+ELSE
 	; bug: on enemy's turn, a is overloaded with hWhoseTurn,
 	; before the check for INVULNERABLE
 	ld a, [wEnemyBattleStatus1]
@@ -16,6 +36,7 @@ TransformEffect_:
 	; bug: this should be target's BattleStatus1 (i.e. wEnemyBattleStatus1)
 	ld a, [wPlayerBattleStatus1]
 .hitTest
+ENDC
 	bit INVULNERABLE, a ; is mon invulnerable to typical attacks? (fly/dig)
 	                    ; this check doesn't work due to above bugs
 	jp nz, .failed

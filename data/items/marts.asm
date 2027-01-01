@@ -10,8 +10,11 @@ PewterMartClerkText::
 CeruleanMartClerkText::
 	script_mart POKE_BALL, POTION, ESCAPE_ROPE, REPEL, ANTIDOTE, BURN_HEAL, AWAKENING, PARLYZ_HEAL
 
+; CWE-1164 The bike shop uses its own script.
+IF !DEF(_BUGFIX)
 UnusedBikeShopClerkText:: ; unreferenced
 	script_mart BICYCLE
+ENDC
 
 VermilionMartClerkText::
 	script_mart POKE_BALL, SUPER_POTION, ICE_HEAL, AWAKENING, PARLYZ_HEAL, REPEL
@@ -37,8 +40,11 @@ CeladonMart5FClerk2Text::
 FuchsiaMartClerkText::
 	script_mart ULTRA_BALL, GREAT_BALL, HYPER_POTION, REVIVE, FULL_HEAL, SUPER_REPEL
 
+; CWE-1164 No clerk uses this inventory.
+IF !DEF(_BUGFIX)
 UnusedMartClerkText:: ; unreferenced
 	script_mart GREAT_BALL, HYPER_POTION, SUPER_POTION, FULL_HEAL, REVIVE
+ENDC
 
 CinnabarMartClerkText::
 	script_mart ULTRA_BALL, GREAT_BALL, HYPER_POTION, MAX_REPEL, ESCAPE_ROPE, FULL_HEAL, REVIVE

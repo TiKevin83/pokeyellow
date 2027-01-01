@@ -17,7 +17,7 @@ ClearVariablesOnEnterMap::
 	ld hl, wWhichTrade
 	ld bc, wStandingOnWarpPadOrHole - wWhichTrade
 	call FillMemory
-; Clear a possible bad game state after Trainer Fly
+; CWE-459 Cancel stale trainer encounters on map entry after Trainer Fly.
 IF DEF(_BUGFIX)
 	ld hl, wStatusFlags5
 	set 3, [hl] ; Tells the trainer encounter script to cancel any pending encounters

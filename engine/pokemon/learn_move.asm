@@ -61,6 +61,27 @@ DontAbandonLearning:
 	ld a, [wPlayerMonNumber]
 	cp b
 	jp nz, PrintLearnedMove
+; CWE-668 Update only the learned slot and leave transformed moves untouched.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerBattleStatus3]
+	bit TRANSFORMED, a
+	jp nz, PrintLearnedMove
+	ld a, [hl]
+	push af
+	ld a, l
+	sub e
+	sub MON_PP - MON_MOVES
+	ld c, a
+	ld b, 0
+	ld hl, wBattleMonMoves
+	add hl, bc
+	ld a, [wMoveNum]
+	ld [hl], a
+	ld hl, wBattleMonPP
+	add hl, bc
+	pop af
+	ld [hl], a
+ELSE
 	ld h, d
 	ld l, e
 	ld de, wBattleMonMoves
@@ -71,6 +92,7 @@ DontAbandonLearning:
 	ld de, wBattleMonPP
 	ld bc, NUM_MOVES
 	call CopyData
+ENDC
 	jp PrintLearnedMove
 
 AbandonLearning:

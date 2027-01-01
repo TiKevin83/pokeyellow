@@ -1,4 +1,15 @@
 PewterPokecenter_Script:
+; CWE-459 Release the sleeping follower if its party record disappears.
+IF DEF(_BUGFIX)
+	call CheckPikachuFollowingPlayer
+	jr z, .ready
+	callfar IsStarterPikachuAliveInOurParty
+	jr c, .ready
+	call EnablePikachuFollowingPlayer
+	ld hl, wPikachuSpawnStateFlags
+	res BIT_PIKACHU_SPAWN_STARTER, [hl]
+.ready
+ENDC
 	ld hl, wPikachuMapScriptFlags
 	set BIT_PIKACHU_MAP_SCRIPT_ACTIVE, [hl]
 	call Serial_TryEstablishingExternallyClockedConnection

@@ -22,9 +22,9 @@ Route17_Object:
 	bg_event  9, 87, TEXT_ROUTE17_SIGN
 	bg_event  9, 111, TEXT_ROUTE17_NOTICE_SIGN2
 	bg_event  9, 141, TEXT_ROUTE17_CYCLING_ROAD_ENDS_SIGN
-; fix the sign at Route 16 showing Celadon <-> Fuchsia when read from the front
+; CWE-684 Make the Route 16 sign readable from the Route 17 side.
 IF DEF(_BUGFIX)
-	bg_event  5, -1, 17 ; Route17Text17
+	bg_event  5, -1, TEXT_ROUTE17_CROSS_MAP_SIGN
 ENDC
 
 	def_object_events

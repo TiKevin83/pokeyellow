@@ -140,11 +140,14 @@ SetSpriteFacingDirection::
 	ld [hl], a
 	ret
 
+; CWE-561 No caller uses this separate image-index update.
+IF !DEF(_BUGFIX)
 SetSpriteImageIndexAfterSettingFacingDirection::
 	ld de, SPRITESTATEDATA1_IMAGEINDEX - SPRITESTATEDATA1_FACINGDIRECTION
 	add hl, de
 	ld [hl], a
 	ret
+ENDC
 
 SetSpriteImageIndex::
 	ldh a, [hSpriteIndex]
@@ -277,6 +280,8 @@ DecodeRLEList::
 	inc a                        ; include sentinel in counting
 	ret
 
+; CWE-561 The unused $fe helper is separate from the live $ff routine.
+IF !DEF(_BUGFIX)
 ; sets movement byte 1 for sprite [hSpriteIndex] to $FE and byte 2 to [hSpriteMovementByte2]
 SetSpriteMovementBytesToFE::
 	push hl
@@ -287,6 +292,7 @@ SetSpriteMovementBytesToFE::
 	ld [hl], a
 	pop hl
 	ret
+ENDC
 
 ; sets both movement bytes for sprite [hSpriteIndex] to $FF
 SetSpriteMovementBytesToFF::

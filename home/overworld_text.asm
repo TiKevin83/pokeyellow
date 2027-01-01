@@ -5,6 +5,8 @@ TextScriptEnd::
 	ld hl, TextScriptEndingText
 	ret
 
+; CWE-1164 These two overworld text pointers have no callers.
+IF !DEF(_BUGFIX)
 ExclamationText::
 	text_far _ExclamationText
 	text_end
@@ -12,6 +14,7 @@ ExclamationText::
 GroundRoseText::
 	text_far _GroundRoseText
 	text_end
+ENDC
 
 BoulderText::
 	text_far _BoulderText

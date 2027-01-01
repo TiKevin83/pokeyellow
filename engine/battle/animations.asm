@@ -1415,7 +1415,7 @@ AdjustOAMBlockYPos2:
 	add b
 	cp 112
 	jr c, .skipSettingPreviousEntrysAttribute
-; fix swag boulder
+; CWE-193 Stepping back here writes into the previous sprite's attributes.
 IF !DEF(_BUGFIX)
 	dec hl
 ENDC
@@ -1933,8 +1933,7 @@ _AnimationSlideMonOff:
 .EnemyNextTile
 	ld a, [hl]
 	sub 7
-; This has the same problem as above, but it has no visible effect because
-; the lower right tile is in the first column to slide off the screen.
+; CWE-193 The last enemy tile ($30) is valid even as it slides off screen.
 IF DEF(_BUGFIX)
 	cp $31
 ELSE
@@ -1977,7 +1976,7 @@ AnimationWavyScreen:
 	ld c, $ff
 	ld hl, WavyScreenLineOffsets
 .loop
-; Fix the wave effect for the top 3 lines of the screen
+; CWE-665 Set the scroll offset before the first three scanlines.
 IF DEF(_BUGFIX)
 	ld a, [hl]
 	ldh [hSCX], a
@@ -1998,7 +1997,7 @@ ENDC
 	dec c
 	jr nz, .loop
 	xor a
-; Fix the wave effect for the top 3 lines of the screen
+; CWE-459 Restore horizontal scroll when the wave ends.
 IF DEF(_BUGFIX)
 	ldh [hSCX], a
 ENDC

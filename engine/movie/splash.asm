@@ -136,7 +136,7 @@ AnimateShootingStar:
 	ld a, [wMoveDownSmallStarsOAMCount]
 	cp 24
 	jr z, .next2
-; originally 2 extra stars are set up but only offscreen
+; CWE-682 Count only the four active stars, excluding two off-screen entries.
 IF DEF(_BUGFIX)
 	add 4
 ELSE

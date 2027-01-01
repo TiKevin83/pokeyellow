@@ -967,8 +967,14 @@ GetPikachuWalkingAnimationSpeed:
 	add hl, bc
 	ld a, [hl]
 	inc a
+; CWE-697 An interrupted turn can leave the frame timer above walking speed.
+IF DEF(_BUGFIX)
+	cp d
+	jr c, .dont_reset
+ELSE
 	cp d
 	jr nz, .dont_reset
+ENDC
 	xor a
 .dont_reset
 	ld [hli], a
@@ -1166,6 +1172,7 @@ ClearPikachuFollowCommandBuffer:
 
 AppendPikachuFollowCommandToBuffer:
 	ld hl, wPikachuFollowCommandBufferSize
+; CWE-787 Bound the next write to the 16 allocated command slots.
 IF DEF(_BUGFIX)
 	; Size is the last occupied index; $ff denotes an empty buffer.
 	; Reject a full buffer before changing the index, including after 256 steps.
@@ -1185,6 +1192,7 @@ ENDC
 	add hl, de
 	ld [hl], a
 	ret
+; CWE-787 Discard an excess command without advancing the index.
 IF DEF(_BUGFIX)
 .skipAppending
 	pop af
@@ -1381,6 +1389,7 @@ PikachuLedgeOrFishingDirection:
 GetNextPikachuFollowCommand:
 	ld hl, wPikachuFollowCommandBufferSize
 	ld a, [hl]
+; CWE-129 Validate the last index before shifting the queue in place.
 IF DEF(_BUGFIX)
 	cp wPikachuFollowCommandBufferEnd - wPikachuFollowCommandBuffer
 	jr nc, .exit
@@ -1453,6 +1462,7 @@ ComputePikachuFacingDirection::
 GetPikachuFollowCommand:
 	ld hl, wPikachuFollowCommandBufferSize
 	ld a, [hl]
+; CWE-125 Reject invalid indices before reading a follow command.
 IF DEF(_BUGFIX)
 	cp wPikachuFollowCommandBufferEnd - wPikachuFollowCommandBuffer
 	jr nc, .done
@@ -1474,6 +1484,7 @@ ENDC
 GetPikachuFollowCommandIfBufferSizeNonzero:
 	ld hl, wPikachuFollowCommandBufferSize
 	ld a, [hl]
+; CWE-125 Bound the read even when the queue appears nonempty.
 IF DEF(_BUGFIX)
 	cp wPikachuFollowCommandBufferEnd - wPikachuFollowCommandBuffer
 	jr nc, .default
@@ -1496,6 +1507,7 @@ ENDC
 
 AreThereAtLeastTwoStepsInPikachuFollowCommandBuffer:
 	ld a, [wPikachuFollowCommandBufferSize]
+; CWE-129 An out-of-range index cannot establish that two steps remain.
 IF DEF(_BUGFIX)
 	cp wPikachuFollowCommandBufferEnd - wPikachuFollowCommandBuffer
 	jr c, .validSize

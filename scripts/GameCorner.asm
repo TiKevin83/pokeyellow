@@ -13,6 +13,18 @@ GameCornerSelectLuckySlotMachine:
 	ret z
 	call Random
 	ldh a, [hRandomAdd]
+; CWE-129 Pick a one-based slot with a free seat and no blocking event.
+IF DEF(_BUGFIX)
+.reduce
+	sub .end - .playable
+	jr nc, .reduce
+	add .end - .playable
+	ld c, a
+	ld b, 0
+	ld hl, .playable
+	add hl, bc
+	ld a, [hl]
+ELSE
 	cp $7
 	jr nc, .not_max
 	ld a, $8
@@ -20,8 +32,16 @@ GameCornerSelectLuckySlotMachine:
 	srl a
 	srl a
 	srl a
+ENDC
 	ld [wLuckySlotHiddenEventIndex], a
 	ret
+; CWE-129 Match the hidden event order and skip occupied seats.
+IF DEF(_BUGFIX)
+.playable
+	db 1, 2, 4, 5, 7, 10, 11, 12, 14, 15, 16, 17, 18
+	db 19, 21, 22, 24, 25, 26, 27, 30, 32, 33, 35, 36
+.end
+ENDC
 
 GameCornerSetRocketHideoutDoorTile:
 	ld hl, wCurrentMapScriptFlags

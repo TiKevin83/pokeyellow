@@ -116,6 +116,11 @@ AccessedMyPCText:
 
 ; removes one of the specified item ID [hItemToRemoveID] from bag (if existent)
 RemoveItemByID::
+; CWE-125 Do not search past a damaged bag.
+IF DEF(_BUGFIX)
+	farcall ValidateBag
+	ret c
+ENDC
 	ld hl, wBagItems
 	ldh a, [hItemToRemoveID]
 	ld b, a

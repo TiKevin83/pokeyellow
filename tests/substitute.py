@@ -28,7 +28,7 @@ class BattleRoutines:
             str(rom), symbols=str(rom.with_suffix('.sym')),
             window='null', sound_emulated=False, log_level='ERROR',
         )
-        self.game.symbol_lookup('wScaledPlayerMoveAccuracy')  # BUGFIX=1 build
+        self.game.symbol_lookup('wCounterDamage')  # BUGFIX=1 build
         self.game.memory[0xff50] = 1  # Disable the boot ROM.
         self.game.memory[0, 0x100:0x102] = [0x18, 0xfe]  # Return trap: jr -2
         for label in ('DelayFrames', 'SubstituteEffect_.animationEnabled',
@@ -64,7 +64,7 @@ class BattleRoutines:
         address = self.address(label)
         return self.game.memory[address] * 256 + self.game.memory[address + 1]
 
-    def run(self, label):
+    def run(self, label, frames=1):
         bank, address = self.game.symbol_lookup(label)
         self.game.memory[0x2000] = bank
         self.game.memory[0x3000] = 0
@@ -72,7 +72,7 @@ class BattleRoutines:
         self.game.memory[0xdff0:0xdff2] = [0, 1]  # Return address: $0100
         self.game.register_file.SP = 0xdff0
         self.game.register_file.PC = address
-        self.game.tick(1, False, False)
+        self.game.tick(frames, False, False)
         if (self.game.register_file.PC, self.game.register_file.SP) != (0x100, 0xdff2):
             raise AssertionError(f'{label} did not return with a balanced stack')
 

@@ -1,3 +1,5 @@
+; CWE-561 No caller uses this bank-switching text wrapper.
+IF !DEF(_BUGFIX)
 FarPrintText::
 ; print text b:hl at (1, 14)
 	ldh a, [hLoadedROMBank]
@@ -8,6 +10,7 @@ FarPrintText::
 	pop af
 	call BankswitchCommon
 	ret
+ENDC
 
 PrintNumber::
 ; Print the c-digit, b-byte value at de.

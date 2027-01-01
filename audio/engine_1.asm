@@ -1238,11 +1238,8 @@ Audio1_InitPitchSlideVars:
 	sub e
 	ld e, a
 
-; Bug. Instead of borrowing from the high byte of the target frequency as it
-; should, it borrows from the high byte of the current frequency instead.
-; This means that the result will be 0x200 greater than it should be if the
-; low byte of the current frequency is greater than the low byte of the
-; target frequency.
+; CWE-682 Borrow from the target high byte on an upward pitch slide.
+; Borrowing from the current frequency instead adds $200 to the difference.
 IF DEF(_BUGFIX)
 	push af
 	ld hl, wChannelPitchSlideTargetFrequencyHighBytes

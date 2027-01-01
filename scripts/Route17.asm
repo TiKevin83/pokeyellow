@@ -31,9 +31,9 @@ Route17_TextPointers:
 	dw_const Route17SignText,                TEXT_ROUTE17_SIGN
 	dw_const Route17NoticeSign2Text,         TEXT_ROUTE17_NOTICE_SIGN2
 	dw_const Route17CyclingRoadEndsSignText, TEXT_ROUTE17_CYCLING_ROAD_ENDS_SIGN
-; fix the sign at Route 16 showing Celadon <-> Fuchsia when read from the front
+; CWE-684 Connect the cross-map sign event to its own text pointer.
 IF DEF(_BUGFIX)
-	dw Route17Text17
+	dw_const Route17Text17, TEXT_ROUTE17_CROSS_MAP_SIGN
 ENDC
 
 Route17TrainerHeaders:
@@ -263,7 +263,7 @@ Route17NoticeSign2Text:
 Route17CyclingRoadEndsSignText:
 	text_far _Route17CyclingRoadEndsSignText
 	text_end
-; fix the sign at Route 16 showing Celadon <-> Fuchsia when read from the front
+; CWE-684 Use the Route 16 sign text from both sides of the map boundary.
 IF DEF(_BUGFIX)
 Route17Text17:
 	text_far _Route16SignText

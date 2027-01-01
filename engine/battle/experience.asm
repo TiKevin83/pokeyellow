@@ -2,6 +2,26 @@ GainExperience:
 	ld a, [wLinkState]
 	cp LINK_STATE_BATTLING
 	ret z ; return if link battle
+; CWE-682 Give each Exp. All pass the same undivided inputs.
+IF DEF(_BUGFIX)
+	ld hl, wEnemyMonBaseStats
+	ld b, wEnemyMonBaseExp + 1 - wEnemyMonBaseStats
+.save
+	ld a, [hli]
+	push af
+	dec b
+	jr nz, .save
+	call .distribute
+	ld hl, wEnemyMonBaseExp
+	ld b, wEnemyMonBaseExp + 1 - wEnemyMonBaseStats
+.restore
+	pop af
+	ld [hld], a
+	dec b
+	jr nz, .restore
+	ret
+.distribute
+ENDC
 	call DivideExpDataByNumMonsGainingExp
 	ld hl, wPartyMon1
 	xor a
@@ -163,6 +183,12 @@ GainExperience:
 	ld a, [wCurEnemyLevel]
 	push af
 	push hl
+; CWE-193 Keep both ends of the level interval across the stats screen.
+IF DEF(_BUGFIX)
+	ld b, [hl]
+	ld c, d
+	push bc
+ENDC
 	ld a, d
 	ld [wCurEnemyLevel], a
 	ld [hl], a
@@ -259,7 +285,22 @@ GainExperience:
 	ld [wMonDataLocation], a
 	ld a, [wCurSpecies]
 	ld [wPokedexNum], a
+; CWE-193 Visit every gained level in ascending order.
+IF DEF(_BUGFIX)
+	pop bc
+.learnLevels
+	inc b
+	ld a, b
+	ld [wCurEnemyLevel], a
+	push bc
 	predef LearnMoveFromLevelUp
+	pop bc
+	ld a, b
+	cp c
+	jr c, .learnLevels
+ELSE
+	predef LearnMoveFromLevelUp
+ENDC
 	ld hl, wCanEvolveFlags
 	ld a, [wWhichPokemon]
 	ld c, a
@@ -298,6 +339,33 @@ GainExperience:
 
 ; divide enemy base stats, catch rate, and base exp by the number of mons gaining exp
 DivideExpDataByNumMonsGainingExp:
+; CWE-682 Count only occupied, conscious recipients in the divisor.
+IF DEF(_BUGFIX)
+	ld a, [wPartyGainExpFlags]
+	ld b, a
+	ld a, [wPartyCount]
+	ld c, a
+	ld hl, wPartyMon1HP
+	and a
+	ret z
+	xor a
+.count
+	srl b
+	jr nc, .skip
+	ld d, a
+	ld a, [hli]
+	or [hl]
+	dec hl
+	ld a, d
+	jr z, .skip
+	inc a
+.skip
+	inc hl
+	ld de, PARTYMON_STRUCT_LENGTH - 1
+	add hl, de
+	dec c
+	jr nz, .count
+ELSE
 	ld a, [wPartyGainExpFlags]
 	ld b, a
 	xor a
@@ -310,6 +378,7 @@ DivideExpDataByNumMonsGainingExp:
 	ld d, a
 	dec c
 	jr nz, .countSetBitsLoop
+ENDC
 	cp $2
 	ret c ; return if only one mon is gaining exp
 	ld [wTempByteValue], a ; store number of mons gaining exp

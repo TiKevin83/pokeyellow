@@ -547,7 +547,7 @@ Subanim_0Circle_1Square_TossBack:
 	db FRAMEBLOCK_47, BASECOORD_B0, FRAMEBLOCKMODE_00
 
 Subanim_0CirclesCentering:
-; fix animation when AI uses double edge
+; CWE-684 Double-Edge needs both axes flipped when the opponent attacks.
 IF DEF(_BUGFIX)
 	subanim SUBANIMTYPE_HVFLIP, 6
 ELSE

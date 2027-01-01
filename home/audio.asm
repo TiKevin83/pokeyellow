@@ -138,6 +138,8 @@ PlayMusic::
 	ld a, b
 	jr PlaySound
 
+; CWE-561 PlayMusic jumps over this unused channel reset.
+IF !DEF(_BUGFIX)
 ClearMusic:: ; unreferenced
 	xor a
 	ld [wChannelSoundIDs + CHAN5], a
@@ -146,6 +148,7 @@ ClearMusic:: ; unreferenced
 	ld [wChannelSoundIDs + CHAN8], a
 	ldh [rAUD1SWEEP], a
 	ret
+ENDC
 
 StopAllMusic::
 	ld a, SFX_STOP_ALL_MUSIC

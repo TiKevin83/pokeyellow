@@ -45,6 +45,11 @@ MACRO? const_next
 ENDM
 
 MACRO? dw_const
+; CWE-129 Count the pointers emitted by the current map table.
+IF DEF(_BUGFIX)
+	DEF {_NUM_MAP_POINTERS} += 1
+	ASSERT {_NUM_MAP_POINTERS} <= 128
+ENDC
 	dw \1
 	const \2
 ENDM

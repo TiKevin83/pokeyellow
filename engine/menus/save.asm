@@ -2,31 +2,15 @@ TryLoadSaveFile:
 	call ClearScreen
 	call LoadFontTilePatterns
 	call LoadTextBoxTilePatterns
-; tell the user the save is corrupt if they turned off the power while saving
-; and carry random state through power on/off
-IF DEF(_BUGFIX)
-	call EnableSRAM
-	ld a, $1
-	ld [rRAMB], a
-	ld a, [sSaveInProgress]
-	cp 1
-	jr z, .badsum
-	ld a, [sRandomSeed]
-	ld [wRandomSeed], a
-	ld a, [sRandomSeed+1]
-	ld [wRandomSeed+1], a
-	ld a, [sRandomSeed+2]
-	ld [wRandomSeed+2], a
-	ld a, [sRandomSeed+3]
-	ld [wRandomSeed+3], a
-	call DisableSRAM
-ENDC
 	call LoadMainData
 	jr c, .badsum
+; CWE-367 Load the complete validated snapshot while the same bank is open.
+IF !DEF(_BUGFIX)
 	call LoadCurrentBoxData
 	jr c, .badsum
 	call LoadPartyAndDexData
 	jr c, .badsum
+ENDC
 	ld a, $2 ; good checksum
 	jr .done
 .badsum
@@ -73,6 +57,29 @@ LoadMainData:
 	jp nz, CheckSumFailed
 
 .checkSumMatched
+; CWE-20 Reject interrupted and structurally invalid saves before copying any data.
+IF DEF(_BUGFIX)
+	farcall ValidateSavedGame
+	jp c, CheckSumFailed
+; CWE-335 Do not resume an all-zero Xorshift state.
+	ld hl, sRandomSeed
+	ld de, wRandomSeed
+	ld b, 4
+	ld c, 0
+.seed
+	ld a, [hli]
+	ld [de], a
+	inc de
+	or c
+	ld c, a
+	dec b
+	jr nz, .seed
+	and a
+	jr nz, .seedOK
+	inc a
+	ld [wRandomSeed+3], a
+.seedOK
+ENDC
 	ld hl, sPlayerName
 	ld de, wPlayerName
 	ld bc, NAME_LENGTH
@@ -90,12 +97,16 @@ LoadMainData:
 	ld a, [sTileAnimations]
 	ldh [hTileAnimations], a
 
-; this part is redundant, LoadCurrentBoxData is always called next
+; The original also loads the box again in LoadCurrentBoxData.
 	ld hl, sCurBoxData
 	ld de, wBoxDataStart
 	ld bc, wBoxDataEnd - wBoxDataStart
 	call CopyData
 
+; CWE-367 Finish the validated snapshot without reopening SRAM.
+IF DEF(_BUGFIX)
+	jr LoadPartyAndDexData.copyParty
+ELSE
 	and a
 	jp GoodCheckSum
 
@@ -117,6 +128,8 @@ LoadCurrentBoxData:
 	and a
 	jp GoodCheckSum
 
+ENDC
+
 LoadPartyAndDexData:
 	call EnableSRAM
 	ld a, BANK("Save Data")
@@ -128,6 +141,12 @@ LoadPartyAndDexData:
 	ld a, [sMainDataCheckSum]
 	cp c
 	jp nz, CheckSumFailed
+; CWE-20 Validate standalone party reads too.
+IF DEF(_BUGFIX)
+	farcall ValidateSavedGame
+	jp c, CheckSumFailed
+.copyParty
+ENDC
 	ld hl, sPartyData
 	ld de, wPartyDataStart
 	ld bc, wPartyDataEnd - wPartyDataStart
@@ -147,12 +166,15 @@ GoodCheckSum:
 	call DisableSRAM
 	ret
 
+; CWE-561 No load path uses this alternate save reader.
+IF !DEF(_BUGFIX)
 TryLoadSaveFileIgnoreChecksum: ; unreferenced
 ; don't update wSaveFileStatus upon success or failure
 ; don't display warning in case of failed checksum
 	call LoadMainData
 	call LoadCurrentBoxData
 	jp LoadPartyAndDexData
+ENDC
 
 SaveMenu:
 	farcall PrintSaveScreenText
@@ -174,36 +196,15 @@ SaveMenu:
 	and a
 	ret nz
 .save
-; fix the order of text printing so that saving actually happens when the game says it does
-; also load a flag into sSaveInProgress to mark if the game was turned off during saving
-; and carry random state through power off
+; CWE-696 Announce the write before entering the shared save path.
 IF DEF(_BUGFIX)
 	ld hl, SavingText
 	call PrintText
-	call EnableSRAM
-	ld a, $1
-	ld [rRAMB], a
-	xor a
-	inc a
-	ld [sSaveInProgress], a
-	ld a, [wRandomSeed]
-	ld [sRandomSeed], a
-	ld a, [wRandomSeed+1]
-	ld [sRandomSeed+1], a
-	ld a, [wRandomSeed+2]
-	ld [sRandomSeed+2], a
-	ld a, [wRandomSeed+3]
-	ld [sRandomSeed+3], a
 ENDC
 	call SaveGameData
-; reset the saving in progress flag
+; CWE-393 Do not report success if validation prevented a write.
 IF DEF(_BUGFIX)
-	call EnableSRAM
-	ld a, $1
-	ld [rRAMB], a
-	xor a
-	ld [sSaveInProgress], a
-	call DisableSRAM
+	jp c, SaveFailed
 ELSE
 	ld hl, SavingText
 	call PrintText
@@ -247,7 +248,25 @@ OlderFileWillBeErasedText:
 	text_far _OlderFileWillBeErasedText
 	text_end
 
+; CWE-393 Explain a rejected save without claiming the old file was damaged.
+IF DEF(_BUGFIX)
+SaveFailed:
+	ld hl, .text
+	jp PrintText
+.text
+	text "Could not save!"
+	done
+
+ENDC
 SaveMainData:
+; CWE-754 Protect standalone writes as well as full saves.
+IF DEF(_BUGFIX)
+	call BeginPartialSave
+	ret c
+	call .write
+	jp FinishSave
+.write
+ENDC
 	call EnableSRAM
 	ld a, BANK("Save Data")
 	ld [rRAMB], a
@@ -265,7 +284,7 @@ SaveMainData:
 	ld bc, wSpriteDataEnd - wSpriteDataStart
 	call CopyData
 
-; this part is redundant, SaveCurrentBoxData is always called next
+; The original also writes the box again in SaveCurrentBoxData.
 	ld hl, wBoxDataStart
 	ld de, sCurBoxData
 	ld bc, wBoxDataEnd - wBoxDataStart
@@ -273,14 +292,25 @@ SaveMainData:
 
 	ldh a, [hTileAnimations]
 	ld [sTileAnimations], a
+; CWE-754 The shared commit writes one checksum after the last data copy.
+IF !DEF(_BUGFIX)
 	ld hl, sGameData
 	ld bc, sGameDataEnd - sGameData
 	call CalcCheckSum
 	ld [sMainDataCheckSum], a
 	call DisableSRAM
+ENDC
 	ret
 
 SaveCurrentBoxData:
+; CWE-754 Protect standalone writes as well as full saves.
+IF DEF(_BUGFIX)
+	call BeginPartialSave
+	ret c
+	call .write
+	jp FinishSave
+.write
+ENDC
 	call EnableSRAM
 	ld a, BANK("Save Data")
 	ld [rRAMB], a
@@ -288,14 +318,25 @@ SaveCurrentBoxData:
 	ld de, sCurBoxData
 	ld bc, wBoxDataEnd - wBoxDataStart
 	call CopyData
+; CWE-754 The shared commit writes one checksum after the last data copy.
+IF !DEF(_BUGFIX)
 	ld hl, sGameData
 	ld bc, sGameDataEnd - sGameData
 	call CalcCheckSum
 	ld [sMainDataCheckSum], a
 	call DisableSRAM
+ENDC
 	ret
 
 SavePartyAndDexData:
+; CWE-754 Protect standalone writes as well as full saves.
+IF DEF(_BUGFIX)
+	call BeginPartialSave
+	ret c
+	call .write
+	jp FinishSave
+.write
+ENDC
 	call EnableSRAM
 	ld a, BANK("Save Data")
 	ld [rRAMB], a
@@ -314,19 +355,71 @@ SavePartyAndDexData:
 	inc de
 	ld a, [hl]
 	ld [de], a
+; CWE-754 The shared commit writes one checksum after the last data copy.
+IF !DEF(_BUGFIX)
 	ld hl, sGameData
 	ld bc, sGameDataEnd - sGameData
 	call CalcCheckSum
 	ld [sMainDataCheckSum], a
 	call DisableSRAM
+ENDC
 	ret
 
 SaveGameData::
+; CWE-20 Do not replace a good save with an unloadable one.
+IF DEF(_BUGFIX)
+	farcall ValidateLiveGame
+	ret c
+	call BeginSave
+.write
+ENDC
 	ld a, $2
 	ld [wSaveFileStatus], a
+; CWE-754 Keep the marker set across all components, including the last checksum.
+IF DEF(_BUGFIX)
+	call SaveMainData.write ; also writes the current box
+	call SavePartyAndDexData.write
+FinishSave:
+	ld hl, sGameData
+	ld bc, sGameDataEnd - sGameData
+	call CalcCheckSum
+	ld [sMainDataCheckSum], a
+	xor a
+	ld [sSaveInProgress], a
+	jp CloseSRAM
+
+; CWE-354 Reject damaged or interrupted snapshots before a partial update.
+BeginPartialSave:
+	farcall ValidateLiveGame
+	ret c
+	ld a, BANK("Save Data")
+	call OpenSRAM
+	ld hl, sGameData
+	ld bc, sGameDataEnd - sGameData
+	call CalcCheckSum
+	ld hl, sMainDataCheckSum
+	cp [hl]
+	jp nz, CheckSumFailed
+	farcall ValidateSavedGame
+	jp c, CheckSumFailed
+; fallthrough
+BeginSave:
+	ld a, BANK("Save Data")
+	call OpenSRAM
+	ld a, 1
+	ld [sSaveInProgress], a
+; CWE-335 Save the generator state on every save path, including trades.
+	ld hl, wRandomSeed
+	ld de, sRandomSeed
+	ld bc, 4
+	call CopyData
+	and a
+	jp CloseSRAM
+ELSE
 	call SaveMainData
 	call SaveCurrentBoxData
 	jp SavePartyAndDexData
+ENDC
 
 CalcCheckSum:
 ;Check Sum (result[1 byte] is complemented)
@@ -334,7 +427,7 @@ CalcCheckSum:
 .loop
 	ld a, [hli]
 	add d
-; make the checksum a little more powerful
+; CWE-682 A plain sum misses reordered bytes. Rotate between additions.
 IF DEF(_BUGFIX)
 	rrca
 ENDC
@@ -367,8 +460,15 @@ CalcIndividualBoxCheckSums:
 GetBoxSRAMLocation:
 ; in: a = box num
 ; out: b = box SRAM bank, hl = pointer to start of box
+; CWE-129 Allow checking the requested box without changing the active one.
+IF DEF(_BUGFIX)
+	ld a, [wCurrentBoxNum]
+.byIndex
+	ld hl, BoxSRAMPointerTable
+ELSE
 	ld hl, BoxSRAMPointerTable
 	ld a, [wCurrentBoxNum]
+ENDC
 	and BOX_NUM_MASK
 	cp NUM_BOXES / 2
 	ld b, 2
@@ -394,6 +494,11 @@ BoxSRAMPointerTable:
 	dw sBox6 ; sBox12
 
 ChangeBox::
+; CWE-129 Check the active box and save data before any SRAM changes.
+IF DEF(_BUGFIX)
+	farcall ValidateLiveGame
+	jp c, SaveFailed
+ENDC
 	ld hl, WhenYouChangeBoxText
 	call PrintText
 	call YesNoChoice
@@ -412,9 +517,18 @@ ChangeBox::
 	res BIT_DOUBLE_SPACED_MENU, [hl]
 	bit B_PAD_B, a
 	ret nz
+; CWE-354 Check the incoming box before modifying either copy.
+IF DEF(_BUGFIX)
+	call CheckIncomingBox
+	jp c, SaveFailed
+ENDC
 	ld a, SFX_SAVE
 	call PlaySoundWaitForCurrent
 	call WaitForSoundToFinish
+; CWE-754 Set the marker immediately before transferring the old box.
+IF DEF(_BUGFIX)
+	call BeginSave
+ENDC
 	call GetBoxSRAMLocation
 	ld e, l
 	ld d, h
@@ -434,10 +548,42 @@ ChangeBox::
 	ld a, [hl]
 	ld [de], a
 	call RestoreMapTextPointer
+; CWE-754 This transaction began before the first box copy.
+IF DEF(_BUGFIX)
+	call SaveGameData.write
+ELSE
 	call SaveGameData
+ENDC
 	ld hl, wChangeBoxSavedMapTextPointer
 	call SetMapTextPointer
 	ret
+; CWE-354 A failed checksum must leave the current box and save intact.
+IF DEF(_BUGFIX)
+CheckIncomingBox:
+	ld a, [wCurrentMenuItem]
+	cp NUM_BOXES
+	jr nc, .bad
+	call GetBoxSRAMLocation.byIndex
+	ld a, b
+	call OpenSRAM
+	push de ; zero-based index in this bank
+	push hl
+	ld bc, wBoxDataEnd - wBoxDataStart
+	call CalcCheckSum
+	pop bc
+	pop de
+	ld hl, sBank2IndividualBoxChecksums ; same offset in bank 3
+	add hl, de
+	cp [hl]
+	jr nz, .bad
+	ld d, b
+	ld e, c
+	farcall ValidateBox
+	jp CloseSRAM
+.bad
+	scf
+	jp CloseSRAM
+ENDC
 
 WhenYouChangeBoxText:
 	text_far _WhenYouChangeBoxText
@@ -463,7 +609,19 @@ CopyBoxToOrFromSRAM:
 	ld bc, sBank2AllBoxesChecksum - sBox1
 	call CalcCheckSum
 	ld [sBank2AllBoxesChecksum], a ; sBank3AllBoxesChecksum
+; CWE-354 Updating one box must not renew a damaged neighbor's checksum.
+IF DEF(_BUGFIX)
+	call GetBoxSRAMLocation
+	push de
+	ld bc, wBoxDataEnd - wBoxDataStart
+	call CalcCheckSum
+	pop de
+	ld hl, sBank2IndividualBoxChecksums
+	add hl, de
+	ld [hl], a
+ELSE
 	call CalcIndividualBoxCheckSums
+ENDC
 	call DisableSRAM
 	ret
 

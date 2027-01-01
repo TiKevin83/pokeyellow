@@ -1,7 +1,7 @@
 AnimateHealingMachine:
 	ld de, PokeCenterFlashingMonitorAndHealBall
 	ld hl, vChars0 tile $7c
-; fix an animation in the healing machine
+; CWE-126 Copying a third tile reads past the two healing machine tiles.
 IF DEF(_BUGFIX)
 	lb bc, BANK(PokeCenterFlashingMonitorAndHealBall), 2
 ELSE

@@ -250,11 +250,28 @@ MACRO connection
 	dw wOverworldMap + _win
 ENDM
 
+; CWE-129 Emit each map table length in ROM without changing the IDs.
+IF DEF(_BUGFIX)
+MACRO def_map_pointer_count
+	REDEF _NUM_MAP_POINTERS EQUS "_NUM_MAP_POINTERS_\@"
+	db {_NUM_MAP_POINTERS}
+	DEF {_NUM_MAP_POINTERS} = 0
+ENDM
+
+ENDC
 MACRO def_script_pointers
+; CWE-129 Prefix the table with its entry count.
+IF DEF(_BUGFIX)
+	def_map_pointer_count
+ENDC
 	const_def
 ENDM
 
 MACRO def_text_pointers
+; CWE-129 Prefix the table with its entry count.
+IF DEF(_BUGFIX)
+	def_map_pointer_count
+ENDC
 	const_def 1
 ENDM
 

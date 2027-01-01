@@ -107,12 +107,15 @@ DisplayTownMap:
 	ld [wWhichTownMapLocation], a
 	jp .townMapLoop
 
+; CWE-561 The map input loop skips this unused cry handler.
+IF !DEF(_BUGFIX)
 UnusedTownMapPlayPikaCry: ; unreferenced
 	ldh a, [hJoy5]
 	and PAD_DOWN | PAD_UP
 	ret z
 	callfar PlayPikachuSoundClip
 	ret
+ENDC
 
 INCLUDE "data/maps/town_map_order.asm"
 

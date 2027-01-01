@@ -5,7 +5,7 @@ YesNoChoice::
 	call InitYesNoTextBoxParameters
 	jr DisplayYesNoChoice
 
-; removed in bugfix patch to make space for trainer fly glitch fixes
+; CWE-561 Omit this unused menu to free ROM space for Trainer Fly handling.
 IF !DEF(_BUGFIX)
 TwoOptionMenu:: ; unreferenced
 	ld a, TWO_OPTION_MENU
@@ -29,6 +29,7 @@ YesNoChoicePokeCenter::
 	lb bc, 8, 12
 	jr DisplayYesNoChoice
 
+; CWE-561 Omit the unused wide menu while retaining the shared display code.
 IF !DEF(_BUGFIX)
 WideYesNoChoice:: ; unreferenced
 	call SaveScreenTilesToBuffer1

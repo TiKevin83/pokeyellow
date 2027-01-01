@@ -3,6 +3,10 @@ MACRO add_tx_pre
 	dw \1
 ENDM
 
+; CWE-129 Keep IDs relative to the first pointer, excluding the length byte.
+IF DEF(_BUGFIX)
+	db (TextPredefsEnd - TextPredefs) / 2
+ENDC
 TextPredefs::
 	add_tx_pre CardKeySuccessText                   ; 01
 	add_tx_pre CardKeyFailText                      ; 02
@@ -72,3 +76,4 @@ TextPredefs::
 	add_tx_pre BookOrSculptureText                  ; 42
 	add_tx_pre ElevatorText                         ; 43
 	add_tx_pre PokemonStuffText                     ; 44
+TextPredefsEnd:

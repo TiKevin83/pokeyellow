@@ -9,6 +9,10 @@ PrepareOakSpeech:
 	; To fix this in debug builds, reset BIT_ALWAYS_ON_BIKE here or in StartNewGame.
 	; In non-debug builds, the instructions can be removed.
 	ld a, [wStatusFlags6]
+; CWE-459 Preserve only debug mode for a new game.
+IF DEF(_BUGFIX)
+	and 1 << BIT_DEBUG_MODE
+ENDC
 	push af
 	ld a, [wPrinterSettings]
 	push af

@@ -107,7 +107,7 @@ ifeq ($(BUGFIX),1)
 RGBASMFLAGS += -D _BUGFIX
 endif
 
-# Reusing the same output names must not reuse objects from the other mode.
+# CWE-665 Invalidate stale objects when BUGFIX or DEBUG changes between builds.
 # Only update the timestamp when the effective configuration changes.
 .build-config: FORCE
 	@printf 'BUGFIX=%s\nDEBUG=%s\n' '$(if $(filter 1,$(BUGFIX)),1,0)' '$(if $(filter 1,$(DEBUG)),1,0)' > $@.tmp

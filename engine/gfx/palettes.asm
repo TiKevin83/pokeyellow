@@ -31,6 +31,8 @@ SetPal_Battle:
 	ld bc, $10
 	call CopyData
 	ld hl, wBattleMonSpecies
+; CWE-684 Use the current battle species after Transform redraws.
+IF !DEF(_BUGFIX)
 	ld a, [hl]
 	and a
 	jr z, .noBattleMon
@@ -39,9 +41,18 @@ SetPal_Battle:
 	ld bc, wPartyMon2 - wPartyMon1
 	call AddNTimes
 .noBattleMon
+ENDC
 	call DeterminePaletteID
 	ld b, a
 	ld hl, wEnemyMonSpecies2
+; CWE-684 The opponent also uses the copied sprite while transformed.
+IF DEF(_BUGFIX)
+	ld a, [wEnemyBattleStatus3]
+	bit TRANSFORMED, a
+	jr z, .enemyPalette
+	ld hl, wEnemyMonSpecies
+.enemyPalette
+ENDC
 	call DeterminePaletteID
 	ld c, a
 	ld hl, wPalPacket + 1

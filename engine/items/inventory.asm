@@ -5,6 +5,20 @@
 ; [wItemQuantity] = item quantity
 ; sets carry flag if successful, unsets carry flag if unsuccessful
 AddItemToInventory_::
+; CWE-20 Reject malformed inventories and invalid additions before editing a stack.
+IF DEF(_BUGFIX)
+	push bc
+	push de
+	push hl
+	ld d, h
+	ld e, l
+	farcall ValidateAddition
+	pop hl
+	pop de
+	pop bc
+	ccf ; AddItemToInventory returns carry on success
+	ret nc
+ENDC
 	ld a, [wItemQuantity] ; a = item quantity
 	push af
 	push bc
@@ -99,6 +113,19 @@ AddItemToInventory_::
 ; [wWhichPokemon] = index (within the inventory) of the item to remove
 ; [wItemQuantity] = quantity to remove
 RemoveItemFromInventory_::
+; CWE-191 Check the slot and requested quantity before subtracting.
+IF DEF(_BUGFIX)
+	push bc
+	push de
+	push hl
+	ld d, h
+	ld e, l
+	farcall ValidateRemoval
+	pop hl
+	pop de
+	pop bc
+	ret c
+ENDC
 	push hl
 	inc hl
 	ld a, [wWhichPokemon] ; index (within the inventory) of the item being removed
