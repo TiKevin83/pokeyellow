@@ -196,7 +196,12 @@ DEF FIRST_INDOOR_MAP EQU const_value
 	map_const HALL_OF_FAME,                   5,  4 ; $76
 	end_indoor_group POKEMON_LEAGUE
 
-	map_const UNDERGROUND_PATH_NORTH_SOUTH,   4, 24 ; $77 ; UndergroundPathNorthSouth.blk is actually 4x23
+; CWE-126 A 24th row reads four blocks from the east-west tunnel.
+IF DEF(_BUGFIX)
+	map_const UNDERGROUND_PATH_NORTH_SOUTH,   4, 23 ; $77
+ELSE
+	map_const UNDERGROUND_PATH_NORTH_SOUTH,   4, 24 ; $77
+ENDC
 	end_indoor_group UNDERGROUND_PATH
 
 	map_const CHAMPIONS_ROOM,                 4,  4 ; $78

@@ -700,6 +700,82 @@ class ExternalTests(unittest.TestCase):
             self.assertEqual(b.game.memory[0xc800], int(trainer == 43 and evolved))
 
 
+class RomHackTests(unittest.TestCase):
+    def setUp(self):
+        self.b = BattleRoutines(ROM)
+        self.addCleanup(self.b.game.stop, save=False)
+        self.b.reset(0)
+
+    def test_underground_path_dimensions(self):
+        b = self.b
+        bank, header = b.game.symbol_lookup('UndergroundPathNorthSouth_h')
+        height, width = b.game.memory[bank, header + 1:header + 3]
+        size = (Path(__file__).resolve().parents[1] / 'maps/UndergroundPathNorthSouth.blk').stat().st_size
+        self.assertEqual((width, height * width), (4, size))
+
+    def test_elevator_redraws_only_outside_view(self):
+        b = self.b
+        for label in ('StopAllMusic', 'PlayMusic', 'UpdateSprites', 'PlayDefaultMusic'):
+            b.patch(label, [0xc9])
+        # Execute the pending VRAM copy synchronously during each delay.
+        redraw = b.address('RedrawRowOrColumn')
+        b.patch('Delay3', [0xc3, redraw & 255, redraw >> 8])
+        mem = b.game.memory
+        tilemap = b.address('wTileMap')
+        mem[tilemap:tilemap + 40] = [1] * 20 + [2] * 20
+        for offset in (0, 0x40):
+            b.set('wMapViewVRAMPointer', offset)
+            mem[b.address('wMapViewVRAMPointer') + 1] = 0x98
+            mem[0x9800:0x9c00] = [0] * 1024
+            b.run('ShakeElevator', 5)
+            rows = {n for n in range(32) if mem[0x9800 + 32 * n]}
+            self.assertEqual(rows, {(offset // 32 + n) % 32 for n in (-2, -1, 18, 19)})
+
+    def test_hideout_door_sound_once(self):
+        b = self.b
+        b.patch('RocketHideoutB1FDoorCallbackScript.set_door_block', [0xc9])
+        b.patch('PlaySound', [0x21, 0x00, 0xc8, 0x34, 0xc9])  # Count calls at $c800.
+        flags = b.address('wEventFlags') + 0x670 // 8
+        for beaten, expected in ((False, 0), (True, 1), (True, 1)):
+            if beaten:
+                b.game.memory[flags] |= 1 << 5
+            b.set('wCurrentMapScriptFlags', 1 << 5)
+            b.run('RocketHideoutB1FDoorCallbackScript')
+            self.assertEqual(b.game.memory[0xc800], expected)
+
+    def test_mimic_clears_previous_message(self):
+        b = self.b
+        b.patch('SelectMenuItem.select', [0xc9])  # Stop before waiting for input.
+        b.set('wMoveMenuType', 1)
+        b.set('wEnemyMonMoves', 1)
+        b.set('wNumMovesMinusOne', 0)
+        start = b.address('wTileMap') + 16 * 20
+        b.game.memory[start:start + 20] = [0x80] * 20
+        b.run('MoveSelectionMenu', 5)
+        self.assertEqual(list(b.game.memory[start:start + 20]), [0x80] + [0x7f] * 18 + [0x80])
+
+    def test_empty_party_skips_healing(self):
+        b = self.b
+        b.set('wPartySpecies', 0xff)
+        for routine, work in [('HealParty', 'RestoreBonusPP'),
+                              ('AnimateHealingMachine', 'CopyVideoData')]:
+            # Neither routine should begin processing party data.
+            calls = []
+            b.game.hook_register(*b.game.symbol_lookup(work), lambda _: calls.append(1), None)
+            b.run(routine, 5)
+            self.assertFalse(calls, routine)
+        b.patch('PrintText', [0xc9])
+        b.patch('UpdateSprites', [0xc9])
+        b.run('DisplayPokemonCenterDialogue_')
+        self.assertEqual(b.game.register_file.HL, b.address('PokemonCenterFarewellText'))
+
+    def test_copycat_directions(self):
+        b = self.b
+        bank, addr = b.game.symbol_lookup('_CeladonMart4FSuperNerdText')
+        saffron = bytes(0x80 + ord(c) - ord('A') for c in 'SAFFRON')
+        self.assertIn(saffron, bytes(b.game.memory[bank, addr:addr + 48]))
+
+
 class ArchiveTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

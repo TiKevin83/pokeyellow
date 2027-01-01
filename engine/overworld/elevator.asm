@@ -1,5 +1,10 @@
 ShakeElevator::
+; CWE-193 The redraw copies two rows. Keep both above the visible area.
+IF DEF(_BUGFIX)
+	ld de, -2 * TILEMAP_WIDTH
+ELSE
 	ld de, -$20
+ENDC
 	call ShakeElevatorRedrawRow
 	ld de, SCREEN_HEIGHT * $20
 	call ShakeElevatorRedrawRow
