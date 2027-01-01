@@ -13,15 +13,29 @@ CinnabarIsland_ScriptPointers:
 	dw_const CinnabarIslandDefaultScript,      SCRIPT_CINNABARISLAND_DEFAULT
 	dw_const CinnabarIslandPlayerMovingScript, SCRIPT_CINNABARISLAND_PLAYER_MOVING
 
-CinnabarIslandDefaultScript:
-	ld b, SECRET_KEY
-	call IsItemInBag
-	ret nz
+IF DEF(_BUGFIX)
+CinnabarIslandAtGymDoor:
 	ld a, [wYCoord]
 	cp 4
 	ret nz
 	ld a, [wXCoord]
 	cp 18
+	ret
+ENDC
+
+CinnabarIslandDefaultScript:
+	ld b, SECRET_KEY
+	call IsItemInBag
+	ret nz
+IF DEF(_BUGFIX)
+	call CinnabarIslandAtGymDoor
+ELSE
+	ld a, [wYCoord]
+	cp 4
+	ret nz
+	ld a, [wXCoord]
+	cp 18
+ENDC
 	ret nz
 	ld a, PLAYER_DIR_UP
 	ld [wPlayerMovingDirection], a
@@ -46,6 +60,21 @@ CinnabarIslandPlayerMovingScript:
 	ld a, [wSimulatedJoypadStatesIndex]
 	and a
 	ret nz
+IF DEF(_BUGFIX)
+; CWE-835 If the walker blocked the retreat, step left onto the clear path
+; at (17, 4) before returning control. Never let the player through the lock.
+	ld a, [wSimulatedJoypadStatesEnd]
+	cp PAD_DOWN
+	jr nz, .done
+	call CinnabarIslandAtGymDoor
+	jr nz, .done
+	ld a, PAD_LEFT
+	ld [wSimulatedJoypadStatesEnd], a
+	ld a, 1
+	ld [wSimulatedJoypadStatesIndex], a
+	ret
+.done
+ENDC
 	call Delay3
 	ld a, SCRIPT_CINNABARISLAND_DEFAULT
 	ld [wCinnabarIslandCurScript], a

@@ -2,7 +2,7 @@
 
 Fort Knox aims to preserve the challenge of battles, the uncertainty of encounters and the integrity of progress and saves. We use the [OWASP Risk Rating Methodology](https://community.owasp.org/OWASP_Risk_Rating_Methodology) with six factors tailored to those goals. **Severity** combines impact and likelihood. The **score out of 10** is a project-specific way to rank cases within a severity level.
 
-See [speedrunning](#speedrunning), [how to rate a report](#how-to-rate-a-report) or the [263 individual ratings](#individual-ratings).
+See [speedrunning](#speedrunning), [how to rate a report](#how-to-rate-a-report) or the [270 individual ratings](#individual-ratings).
 
 ## Scope
 
@@ -10,11 +10,11 @@ Rate the reported behavior before the fix. The [catalog status](bugfix-compilati
 
 | Reports | Critical | High | Medium | Low | Note | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Original Yellow | 3 | 39 | 76 | 54 | 3 | 175 |
-| Provisional | 0 | 2 | 8 | 12 | 0 | 22 |
-| Other releases | 3 | 9 | 30 | 17 | 0 | 59 |
+| Original Yellow | 3 | 39 | 77 | 60 | 3 | 182 |
+| Provisional | 0 | 2 | 8 | 13 | 0 | 23 |
+| Other releases | 3 | 9 | 30 | 16 | 0 | 58 |
 | Design choices | 0 | 0 | 2 | 2 | 3 | 7 |
-| All reports | 6 | 50 | 116 | 85 | 6 | 263 |
+| All reports | 6 | 50 | 117 | 91 | 6 | 270 |
 
 - **Original Yellow** covers Protected, Changed and Mitigated entries in `BUGFIX=0`. Of these, [004](#issue-004) remains partially mitigated because two consoles save independently.
 - **Provisional** assumes a Latent, Unverified or Not reproduced report occurs as described. The estimate does not confirm the report.
@@ -44,7 +44,7 @@ The [extended inventory](https://bulbapedia.bulbagarden.net/wiki/Item_underflow)
 
 ### Additional scenarios
 
-These four estimates sit outside the 263-report count. The [Pikawalk report](tcrf-bugs.md#L92) describes potential in-game code execution. That rating assumes the full reported outcome and a practiced setup. Fort Knox checks both the [follower queue](#issue-036) and [dialogue commands](#issue-200).
+These four estimates sit outside the 270-report count. The [Pikawalk report](tcrf-bugs.md#L92) describes potential in-game code execution. That rating assumes the full reported outcome and a practiced setup. Fort Knox checks both the [follower queue](#issue-036) and [dialogue commands](#issue-200).
 
 | Scenario | G P S | R E D | Impact | Likelihood | Severity | Score / 10 |
 | --- | --- | --- | --- | --- | --- | ---: |
@@ -90,17 +90,16 @@ One project exception keeps cases with zero impact at **Note**, even if they hap
 
 ## Individual ratings
 
-Each title links to the symptom, patch status and evidence. Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
+Each title links to the symptom, patch status and evidence. Reports follow the compilation’s topics and retain their original IDs. Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
 
-- [001 · Storage, rewards and travel](#storage-rewards-and-travel)
-- [034 · Pikachu and the adventure](#pikachu-and-the-adventure)
-- [071 · Battle mechanics and presentation](#battle-mechanics-and-presentation)
-- [136 · Menus, map events and audiovisual effects](#menus-map-events-and-audiovisual-effects)
-- [190 · Data integrity and exceptional states](#data-integrity-and-exceptional-states)
-- [216 · Gameplay and presentation choices](#gameplay-and-presentation-choices)
-- [222 · Reports specific to other versions](#reports-specific-to-other-versions)
-- [247 · Map data, elevators and interactions](#map-data-elevators-and-interactions)
-- [254 · Findings from source comments and Git history](#findings-from-source-comments-and-git-history)
+- [Storage, rewards and travel](#storage-rewards-and-travel)
+- [Pikachu and the adventure](#pikachu-and-the-adventure)
+- [Battle mechanics and presentation](#battle-mechanics-and-presentation)
+- [Menus, map events and audiovisual effects](#menus-map-events-and-audiovisual-effects)
+- [Data integrity and exceptional states](#data-integrity-and-exceptional-states)
+- [Gameplay and presentation choices](#gameplay-and-presentation-choices)
+- [Reports specific to other versions](#reports-specific-to-other-versions)
+- [Map data, elevators and interactions](#map-data-elevators-and-interactions)
 
 ### Storage, rewards and travel
 
@@ -139,6 +138,8 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-031"></a>[031 · Disable builds Rage without damage](bugfix-compilation.md#031--disable-builds-rage-without-damage) · Changed | `5 1 3` | `8 4 6` | Low | Medium | **Low** | 4.30 |
 | <a name="issue-032"></a>[032 · Ball-specific capture bias](bugfix-compilation.md#032--ball-specific-capture-bias) · Protected | `6 3 6` | `5 9 3` | Medium | Medium | **Medium** | 5.40 |
 | <a name="issue-033"></a>[033 · Link animations disagree](bugfix-compilation.md#033--link-animations-disagree) · Base | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
+| <a name="issue-258"></a>[258 · Poké Flute counts empty party slots](bugfix-compilation.md#258--poké-flute-counts-empty-party-slots) · Changed | `2 0 1` | `9 4 4` | Low | Medium | **Low** | 3.00 |
+| <a name="issue-270"></a>[270 · Reloading postpones poison damage](bugfix-compilation.md#270--reloading-postpones-poison-damage) · Changed | `3 1 2` | `9 5 4` | Low | Medium | **Low** | 3.75 |
 
 ### Pikachu and the adventure
 
@@ -181,6 +182,7 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-068"></a>[068 · Lorelei’s Dewgong cannot finish the battle](bugfix-compilation.md#068--loreleis-dewgong-cannot-finish-the-battle) · Base | `6 4 4` | `10 3 7` | Medium | Medium | **Medium** | 5.55 |
 | <a name="issue-069"></a>[069 · A species substitutes for an evolution stone](bugfix-compilation.md#069--a-species-substitutes-for-an-evolution-stone) · Base | `6 4 9` | `10 3 7` | Medium | Medium | **Medium** | 6.30 |
 | <a name="issue-070"></a>[070 · Unrelated items trigger evolution](bugfix-compilation.md#070--unrelated-items-trigger-evolution) · Base | `6 4 9` | `10 4 6` | Medium | High | **High** | 6.35 |
+| <a name="issue-255"></a>[255 · Pikachu loses the walking cycle during scripted steps](bugfix-compilation.md#255--pikachu-loses-the-walking-cycle-during-scripted-steps) · Changed | `1 0 1` | `10 6 3` | Low | High | **Medium** | 3.10 |
 
 ### Battle mechanics and presentation
 
@@ -251,6 +253,7 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-133"></a>[133 · Minimized substitute redraw](bugfix-compilation.md#133--minimized-substitute-redraw) · Base | `1 0 1` | `10 4 4` | Low | Medium | **Low** | 2.90 |
 | <a name="issue-134"></a>[134 · Dungeon gets the wrong transition](bugfix-compilation.md#134--dungeon-gets-the-wrong-transition) · Protected | `1 0 1` | `10 9 3` | Low | High | **Medium** | 3.55 |
 | <a name="issue-135"></a>[135 · Repeated attacks lose accuracy each turn](bugfix-compilation.md#135--repeated-attacks-lose-accuracy-each-turn) · Protected | `6 2 3` | `9 6 7` | Medium | High | **High** | 5.30 |
+| <a name="issue-254"></a>[254 · Leech Seed heals more HP than it drains](bugfix-compilation.md#254--leech-seed-heals-more-hp-than-it-drains) · Changed | `4 1 2` | `10 5 6` | Low | High | **Medium** | 4.35 |
 
 ### Menus, map events and audiovisual effects
 
@@ -310,6 +313,12 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-187"></a>[187 · Tower rival reads extra coordinates](bugfix-compilation.md#187--tower-rival-reads-extra-coordinates) · Protected | `4 2 2` | `7 2 3` | Low | Medium | **Low** | 3.35 |
 | <a name="issue-188"></a>[188 · Mt. Moon battles stay disabled](bugfix-compilation.md#188--mt-moon-battles-stay-disabled) · Base | `6 5 6` | `8 3 6` | Medium | Medium | **Medium** | 5.65 |
 | <a name="issue-189"></a>[189 · Holding A keeps the save dialog open](bugfix-compilation.md#189--holding-a-keeps-the-save-dialog-open) · Choice | `0 0 0` | `10 10 7` | Low | High | **Note** | 3.70 |
+| <a name="issue-257"></a>[257 · Marsh and Volcano Badges play part of a ball effect](bugfix-compilation.md#257--marsh-and-volcano-badges-play-part-of-a-ball-effect) · Changed | `1 0 1` | `10 8 4` | Low | High | **Medium** | 3.50 |
+| <a name="issue-262"></a>[262 · Copyright screen copies an extra tile](bugfix-compilation.md#262--copyright-screen-copies-an-extra-tile) · Protected | `0 0 0` | `10 10 1` | Low | High | **Note** | 3.10 |
+| <a name="issue-263"></a>[263 · Perfect pitch loses the high byte increment](bugfix-compilation.md#263--perfect-pitch-loses-the-high-byte-increment) · Protected | `1 0 1` | `10 2 2` | Low | Medium | **Low** | 2.40 |
+| <a name="issue-265"></a>[265 · Scrambled tiles on entering the Trade Center](bugfix-compilation.md#265--scrambled-tiles-on-entering-the-trade-center) · Changed | `1 0 1` | `4 4 3` | Low | Medium | **Low** | 1.90 |
+| <a name="issue-266"></a>[266 · Letters replace the player during an escape](bugfix-compilation.md#266--letters-replace-the-player-during-an-escape) · Protected | `1 0 1` | `7 7 4` | Low | Medium | **Low** | 2.90 |
+| <a name="issue-267"></a>[267 · Game Freak logo flickers during the star animation](bugfix-compilation.md#267--game-freak-logo-flickers-during-the-star-animation) · Changed | `1 0 1` | `8 8 3` | Low | High | **Medium** | 3.10 |
 
 ### Data integrity and exceptional states
 
@@ -341,6 +350,8 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-213"></a>[213 · Battle continues after a capture](bugfix-compilation.md#213--battle-continues-after-a-capture) · Unverified | `6 3 4` | `5 1 4` | Medium | Low | **Low** | 4.00 |
 | <a name="issue-214"></a>[214 · Invalid trainer damages party data](bugfix-compilation.md#214--invalid-trainer-damages-party-data) · Unverified | `9 6 10` | `6 1 5` | High | Medium | **High** | 6.50 |
 | <a name="issue-215"></a>[215 · Battle sprites appear reversed](bugfix-compilation.md#215--battle-sprites-appear-reversed) · Unverified | `1 0 3` | `5 2 5` | Low | Medium | **Low** | 2.25 |
+| <a name="issue-259"></a>[259 · Pokémon removal shifts beyond the species list](bugfix-compilation.md#259--pokémon-removal-shifts-beyond-the-species-list) · Protected | `8 5 9` | `9 1 4` | High | Medium | **High** | 6.25 |
+| <a name="issue-261"></a>[261 · Three predefined calls select unrelated ROM banks](bugfix-compilation.md#261--three-predefined-calls-select-unrelated-rom-banks) · Protected | `6 3 3` | `10 0 1` | Medium | Medium | **Medium** | 4.15 |
 
 ### Gameplay and presentation choices
 
@@ -373,7 +384,7 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-235"></a>[235 · Starter sequence freezes](bugfix-compilation.md#235--starter-sequence-freezes) · Other | `7 5 4` | `8 4 6` | Medium | Medium | **Medium** | 5.75 |
 | <a name="issue-236"></a>[236 · Pewter tips sign typo](bugfix-compilation.md#236--pewter-tips-sign-typo) · Other | `1 0 1` | `10 8 6` | Low | High | **Medium** | 3.70 |
 | <a name="issue-237"></a>[237 · Overworld sprites appear at the wrong coordinates](bugfix-compilation.md#237--overworld-sprites-appear-at-the-wrong-coordinates) · Other | `3 1 2` | `7 4 5` | Low | Medium | **Low** | 3.40 |
-| <a name="issue-238"></a>[238 · Walking on a water square](bugfix-compilation.md#238--walking-on-a-water-square) · Other | `3 2 2` | `9 4 6` | Low | Medium | **Low** | 4.00 |
+| <a name="issue-238"></a>[238 · Walking on a water square](bugfix-compilation.md#238--walking-on-a-water-square) · Unverified | `3 2 2` | `9 4 6` | Low | Medium | **Low** | 4.00 |
 | <a name="issue-239"></a>[239 · Swift performs an accuracy check](bugfix-compilation.md#239--swift-performs-an-accuracy-check) · Other | `5 1 1` | `5 6 6` | Low | Medium | **Low** | 3.85 |
 | <a name="issue-240"></a>[240 · Wrong side faints during binding](bugfix-compilation.md#240--wrong-side-faints-during-binding) · Other | `7 2 4` | `9 4 6` | Medium | Medium | **Medium** | 5.30 |
 | <a name="issue-241"></a>[241 · A fainted lead gains experience](bugfix-compilation.md#241--a-fainted-lead-gains-experience) · Other | `4 2 7` | `10 6 6` | Medium | High | **High** | 5.45 |
@@ -394,18 +405,8 @@ Each title links to the symptom, patch status and evidence. Read the two triples
 | <a name="issue-251"></a>[251 · Mimic leaves old battle text under its prompt](bugfix-compilation.md#251--mimic-leaves-old-battle-text-under-its-prompt) · Changed | `1 0 1` | `10 5 5` | Low | High | **Medium** | 3.15 |
 | <a name="issue-252"></a>[252 · Healing an empty party overruns party and sprite data](bugfix-compilation.md#252--healing-an-empty-party-overruns-party-and-sprite-data) · Changed | `8 5 8` | `10 1 4` | High | Medium | **High** | 6.25 |
 | <a name="issue-253"></a>[253 · Celadon shopper sends players to the wrong city](bugfix-compilation.md#253--celadon-shopper-sends-players-to-the-wrong-city) · Changed | `2 2 1` | `10 7 5` | Low | High | **Medium** | 4.10 |
-
-### Findings from source comments and Git history
-
-| Report and status | G P S | R E D | Impact | Likelihood | Severity | Score / 10 |
-| --- | --- | --- | --- | --- | --- | ---: |
-| <a name="issue-254"></a>[254 · Leech Seed heals more HP than it drains](bugfix-compilation.md#254--leech-seed-heals-more-hp-than-it-drains) · Changed | `4 1 2` | `10 5 6` | Low | High | **Medium** | 4.35 |
-| <a name="issue-255"></a>[255 · Pikachu loses the walking cycle during scripted steps](bugfix-compilation.md#255--pikachu-loses-the-walking-cycle-during-scripted-steps) · Changed | `1 0 1` | `10 6 3` | Low | High | **Medium** | 3.10 |
 | <a name="issue-256"></a>[256 · Viridian Forest repeats Trainer Tips at the exit](bugfix-compilation.md#256--viridian-forest-repeats-trainer-tips-at-the-exit) · Changed | `2 1 1` | `10 7 4` | Low | High | **Medium** | 3.80 |
-| <a name="issue-257"></a>[257 · Marsh and Volcano Badges play part of a ball effect](bugfix-compilation.md#257--marsh-and-volcano-badges-play-part-of-a-ball-effect) · Changed | `1 0 1` | `10 8 4` | Low | High | **Medium** | 3.50 |
-| <a name="issue-258"></a>[258 · Poké Flute counts empty party slots](bugfix-compilation.md#258--poké-flute-counts-empty-party-slots) · Changed | `2 0 1` | `9 4 4` | Low | Medium | **Low** | 3.00 |
-| <a name="issue-259"></a>[259 · Pokémon removal shifts beyond the species list](bugfix-compilation.md#259--pokémon-removal-shifts-beyond-the-species-list) · Protected | `8 5 9` | `9 1 4` | High | Medium | **High** | 6.25 |
 | <a name="issue-260"></a>[260 · Bench dialogue scans past the table](bugfix-compilation.md#260--bench-dialogue-scans-past-the-table) · Protected | `2 0 1` | `10 5 3` | Low | Medium | **Low** | 3.20 |
-| <a name="issue-261"></a>[261 · Three predefined calls select unrelated ROM banks](bugfix-compilation.md#261--three-predefined-calls-select-unrelated-rom-banks) · Protected | `6 3 3` | `10 0 1` | Medium | Medium | **Medium** | 4.15 |
-| <a name="issue-262"></a>[262 · Copyright screen copies an extra tile](bugfix-compilation.md#262--copyright-screen-copies-an-extra-tile) · Protected | `0 0 0` | `10 10 1` | Low | High | **Note** | 3.10 |
-| <a name="issue-263"></a>[263 · Perfect pitch loses the high byte increment](bugfix-compilation.md#263--perfect-pitch-loses-the-high-byte-increment) · Protected | `1 0 1` | `10 2 2` | Low | Medium | **Low** | 2.40 |
+| <a name="issue-264"></a>[264 · Turning while using a PC](bugfix-compilation.md#264--turning-while-using-a-pc) · Changed | `1 0 1` | `7 5 4` | Low | Medium | **Low** | 2.60 |
+| <a name="issue-268"></a>[268 · Locked Cinnabar Gym door repeats its message](bugfix-compilation.md#268--locked-cinnabar-gym-door-repeats-its-message) · Protected | `2 2 1` | `8 4 4` | Low | Medium | **Low** | 3.25 |
+| <a name="issue-269"></a>[269 · Holding A at binoculars stops walkers](bugfix-compilation.md#269--holding-a-at-binoculars-stops-walkers) · Protected | `1 0 1` | `8 5 4` | Low | Medium | **Low** | 2.75 |

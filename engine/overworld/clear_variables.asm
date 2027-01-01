@@ -4,7 +4,17 @@ ClearVariablesOnEnterMap::
 	ldh [rWY], a
 	xor a
 	ldh [hAutoBGTransferEnabled], a
+IF DEF(_BUGFIX)
+; CWE-665 Resume the poison and Pikachu walking timers once after Continue.
+	ld hl, wSavedStepCounterInverse
+	ld a, [hl]
+	ld [hl], $ff
+	cpl
 	ld [wStepCounter], a
+	xor a
+ELSE
+	ld [wStepCounter], a
+ENDC
 	ld [wLoneAttackNo], a
 	ldh [hJoyPressed], a
 	ldh [hJoyReleased], a

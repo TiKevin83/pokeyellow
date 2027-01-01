@@ -88,6 +88,12 @@ OverworldLoopLessDelay::
 	jp nz, .noDirectionButtonsPressed
 	call IsPlayerCharacterBeingControlledByGame
 	jr nz, .checkForOpponent
+IF DEF(_BUGFIX)
+; CWE-696 Finish a pending turn before looking up hidden events or facing an NPC.
+	ld a, [wMiscFlags]
+	bit BIT_TURNING, a
+	jp nz, .noDirectionButtonsPressed
+ENDC
 	call CheckForHiddenEventOrBookshelfOrCardKeyDoor
 	ldh a, [hItemAlreadyFound]
 	and a
@@ -2068,6 +2074,11 @@ ResetMapVariables::
 	ld [wMapViewVRAMPointer], a
 	ldh [hSCY], a
 	ldh [hSCX], a
+IF DEF(_BUGFIX)
+; CWE-665 The LCD is off. Start the new map at its origin before the first VBlank.
+	ldh [rSCY], a
+	ldh [rSCX], a
+ENDC
 	ld [wWalkCounter], a
 	ld [wUnusedCurMapTilesetCopy], a
 	ld [wSpriteSetID], a

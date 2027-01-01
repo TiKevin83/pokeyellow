@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import unittest
 
+from pyboy import PyBoy
 from substitute import BattleRoutines, INVULNERABLE, SUBSTITUTE
 
 
@@ -1105,6 +1106,121 @@ class RomHackTests(unittest.TestCase):
         self.assertIn(saffron, bytes(b.game.memory[bank, addr:addr + 48]))
 
 
+class GlitchCityTests(unittest.TestCase):
+    def setUp(self):
+        b = self.b = BattleRoutines(ROM)
+        self.addCleanup(b.game.stop, save=False)
+        b.reset(0)
+
+    def test_turn_finishes_before_pc_or_sprite_lookup(self):
+        b = self.b
+        for label in ('OverworldLoop', 'PrintPredefTextID', 'UpdateSprites'):
+            b.patch(label, [0xc9])
+        b.set('wCurMap', 0x29)  # Viridian Pokémon Center, directly below the PC.
+        b.set('wXCoord', 13)
+        b.set('wYCoord', 4)
+        b.set('wSpritePlayerStateData1FacingDirection', 4)
+        b.set('wPlayerMovingDirection', 2)  # Turning left.
+        b.set('wMiscFlags', 4)
+        b.set('hJoyHeld', 0x21)
+        b.game.register_file.A = 1
+        b.run('OverworldLoopLessDelay.startButtonNotPressed')
+        self.assertEqual(b.get('wMiscFlags') & 4, 0)
+        self.assertEqual(b.get('wPlayerLastStopDirection'), 2)
+        self.assertEqual(b.get('wAutoTextBoxDrawingControl'), 0)
+        # With no pending turn the same PC must still open.
+        b.set('hJoyHeld', 1)
+        b.game.register_file.A = 1
+        b.run('OverworldLoopLessDelay.startButtonNotPressed')
+        self.assertEqual(b.get('wAutoTextBoxDrawingControl'), 1)
+        # Away from the PC, the old facing must not turn a nearby NPC either.
+        b.set('wXCoord', 10)
+        b.set('wMiscFlags', 4)
+        b.set('wSprite01StateData1', 1)
+        b.set('wSprite01StateData1XPixels', 64)
+        b.set('wSprite01StateData1YPixels', 44)
+        b.game.register_file.A = 1
+        b.run('OverworldLoopLessDelay.startButtonNotPressed')
+        self.assertEqual(b.get('wSprite01StateData1MovementStatus') & 128, 0)
+
+    def test_first_map_frame_uses_reset_scroll(self):
+        b = self.b
+        mem = b.game.memory
+        mem[0xff40] = 0  # LoadMapData has disabled the LCD.
+        mem[0xff42], mem[0xff43] = 48, 160
+        b.set('hSCY', 48)
+        b.set('hSCX', 160)
+        b.run('ResetMapVariables')
+        self.assertEqual((b.get('hSCY'), b.get('hSCX')), (0, 0))
+        self.assertEqual((mem[0xff42], mem[0xff43]), (0, 0))
+
+    def test_escape_spins_use_standing_images(self):
+        b = self.b
+        for label in ('PlaySound', 'GBFadeOutToWhite', 'RestoreFacingDirectionAndYScreenPos'):
+            b.patch(label, [0xc9])
+        frames = []
+        b.game.hook_register(*b.game.symbol_lookup('SpinPlayerSprite'),
+                             lambda _: frames.append(b.game.memory[b.game.register_file.HL]), None)
+        for sgb in (0, 1):
+            for routine, y in (('_LeaveMapAnim.spinWhileMovingUp', 60),
+                               ('PlayerSpinWhileMovingDown', 236)):
+                frames.clear()
+                b.set('wOnSGB', sgb)
+                b.set('wSpritePlayerStateData1YPixels', y)
+                b.run('InitFacingDirectionList')
+                b.run(routine)
+                self.assertEqual(frames, [0, 8, 4, 12, 0], (sgb, routine))
+
+    def test_locked_gym_retreat(self):
+        b = self.b
+        b.patch('DisplayTextID', [0xc9])
+        b.patch('Delay3', [0xc9])
+        b.set('wBagItems', 255)
+        for blocked in (False, True):
+            b.set('wXCoord', 18)
+            b.set('wYCoord', 4)
+            b.run('CinnabarIslandDefaultScript')
+            b.run('AreInputsSimulated')
+            self.assertEqual(b.get('hJoyHeld'), 0x80)  # Down
+            if blocked:
+                b.run('CinnabarIslandPlayerMovingScript')
+                b.run('AreInputsSimulated')
+                self.assertEqual(b.get('hJoyHeld'), 0x20)  # Left
+                b.set('wXCoord', 17)
+            else:
+                b.set('wYCoord', 5)
+            b.run('CinnabarIslandPlayerMovingScript')
+            b.run('AreInputsSimulated')
+            self.assertEqual(b.get('wCinnabarIslandCurScript'), 0)
+            self.assertEqual(b.get('wStatusFlags5') & 128, 0)
+        b.set('wXCoord', 18)
+        b.set('wYCoord', 4)
+        bag = b.address('wNumBagItems')
+        b.game.memory[bag:bag + 4] = [1, 0x2b, 1, 255]  # One Secret Key.
+        b.run('CinnabarIslandDefaultScript')
+        self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 0)
+
+
+class LogoTests(unittest.TestCase):
+    def test_last_letters_visible_throughout_star_crossing(self):
+        for color in (False, True):
+            game = PyBoy(str(ROM), window='null', sound_emulated=False, cgb=color, log_level='ERROR')
+            self.addCleanup(game.stop, save=False)
+            # The final A and K are clear of the star but used to drop out
+            # when the Game Boy selected the first ten sprites on the line.
+            frames = {}
+            for _ in range(600):
+                game.tick(1, True, False)
+                y = game.memory[0xfe00]
+                if game.memory[0xfe02] == 0xa0 and 80 <= y <= 112:
+                    frames[y] = game.screen.ndarray[80:88, 104:120].tobytes()
+                    if y == 112:
+                        break
+            self.assertEqual(sorted(frames), list(range(80, 113, 4)))
+            self.assertGreater(len(set(frames[80][::4])), 1)
+            self.assertEqual(len(set(frames.values())), 1)
+
+
 class ArchiveTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1141,6 +1257,7 @@ class ArchiveTests(unittest.TestCase):
                 self.assertEqual(reg.HL, normal)
             else:
                 self.assertEqual(b.game.memory[b.get('hLoadedROMBank'), reg.HL:reg.HL + 5], expected)
+            self.assertEqual(b.get('wDoNotWaitForButtonPressAfterDisplayingText'), 0)
 
     def test_machine_selection_after_move_lookup(self):
         b = self.b

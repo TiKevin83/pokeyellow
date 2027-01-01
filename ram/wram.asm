@@ -2373,7 +2373,11 @@ wLastBlackoutMap:: db
 ; destination map (for certain types of special warps, not ordinary walking)
 wDestinationMap:: db
 
-; initialized to $ff, but nothing ever reads it
+; Original games initialize this byte to $ff. Invert the saved step counter
+; so that old saves resume at zero.
+IF DEF(_BUGFIX)
+wSavedStepCounterInverse::
+ENDC
 wUnusedPlayerDataByte:: db
 
 ; used to store the tile in front of the boulder when trying to push a boulder

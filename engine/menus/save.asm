@@ -279,6 +279,12 @@ ENDC
 	ld de, sMainData
 	ld bc, wMainDataEnd - wMainDataStart
 	call CopyData
+IF DEF(_BUGFIX)
+; CWE-665 Save the walking phase without arming a restore in the live game.
+	ld a, [wStepCounter]
+	cpl
+	ld [sMainData + (wSavedStepCounterInverse - wMainDataStart)], a
+ENDC
 	ld hl, wSpriteDataStart
 	ld de, sSpriteData
 	ld bc, wSpriteDataEnd - wSpriteDataStart

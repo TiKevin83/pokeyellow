@@ -28,6 +28,23 @@ LoadShootingStarGraphics:
 
 AnimateShootingStar:
 	call LoadShootingStarGraphics
+IF DEF(_BUGFIX)
+; CWE-684 The lettering alone fills the ten sprites allowed on a scanline.
+; Mirror it in the background before the star crosses it. These tiles use
+; only colors 0 and 3, and the background already has the same tile data.
+	ld hl, wShadowOAMSprite30TileID
+	decoord 5, 10
+	ld b, 10
+.copyLetters
+	ld a, [hli]
+	ld [de], a
+	inc de
+	inc hl
+	inc hl
+	inc hl
+	dec b
+	jr nz, .copyLetters
+ENDC
 	ld a, SFX_SHOOTING_STAR
 	call PlaySound
 
@@ -54,9 +71,38 @@ AnimateShootingStar:
 	pop hl
 	ret c
 	ld a, [hl]
+IF DEF(_BUGFIX)
+	cp 80 ; hide before the lower half of the star reaches OAM Y=96
+	jr z, .hideLetters
+	cp 104 ; the upper half has passed the last letter scanline
+	jr nz, .next
+; Restore the sprites for the palette flash and clear their background copy.
+	push hl
+	push bc
+	ld hl, GameFreakLogoOAMData.letters
+	ld de, wShadowOAMSprite30
+	ld bc, GameFreakLogoOAMDataEnd - GameFreakLogoOAMData.letters
+	call CopyData
+	hlcoord 5, 10
+	ld bc, 10
+	ld a, ' '
+	jr .fill
+.hideLetters
+	push hl
+	push bc
+	ld hl, wShadowOAMSprite30
+	ld bc, 10 * OBJ_SIZE
+	xor a
+.fill
+	call FillMemory
+	pop bc
+	pop hl
+	jr .bigStarLoop
+ELSE
 	cp 80
 	jr nz, .next
 	jr .bigStarLoop
+ENDC
 .next
 	cp b
 	jr nz, .bigStarLoop
@@ -240,6 +286,7 @@ GameFreakLogoOAMData:
 	dbsprite 11, 10,  0,  0, $90, 0
 	dbsprite 10, 11,  0,  0, $91, 0
 	dbsprite 11, 11,  0,  0, $92, 0
+.letters
 	dbsprite  6, 12,  0,  0, $80, 0
 	dbsprite  7, 12,  0,  0, $81, 0
 	dbsprite  8, 12,  0,  0, $82, 0
@@ -251,6 +298,7 @@ GameFreakLogoOAMData:
 	dbsprite 14, 12,  0,  0, $81, 0
 	dbsprite 15, 12,  0,  0, $86, 0
 GameFreakLogoOAMDataEnd:
+	ASSERT GameFreakLogoOAMDataEnd - GameFreakLogoOAMData.letters == 10 * OBJ_SIZE
 
 GameFreakShootingStarOAMData:
 	dbsprite 20,  0,  0,  0, $a0, OAM_PAL1 | OAM_HIGH_PALS

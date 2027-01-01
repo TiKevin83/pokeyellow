@@ -159,6 +159,35 @@ class IntegrityTests(unittest.TestCase):
             self.assertEqual(warps[2:4], floors[-2:], name)
             self.assertEqual(warps[6:8], floors[-2:], name)
 
+    def test_poison_step_survives_continue_once(self):
+        b = self.cpu
+        for label in ('ChangeBGPalColor0_4Frames', 'PlaySound', 'IncrementDayCareMonExp',
+                      'UpdatePikachuHappinessAndMood'):
+            bank, addr = b.game.symbol_lookup(label)
+            self.addCleanup(b.patch, label, [self.mem[bank, addr]])
+            b.patch(label, [0xc9])
+        self.fixture()
+        b.set('wPartyMon1Status', 8)
+        b.set_hp('wPartyMon1HP', 10)
+        b.set('wUnusedPlayerDataByte', 0xff)  # Initial value in legacy saves.
+        b.run('ClearVariablesOnEnterMap')
+        self.assertEqual(b.get('wStepCounter'), 0)
+        for step in range(1, 13):
+            b.run('StepCountCheck')
+            b.run('ApplyOutOfBattlePoisonDamage')
+            self.assertEqual(b.hp('wPartyMon1HP'), 10 - step // 4)
+            if step % 3 == 0:
+                b.run('SaveGameData', 60)
+                b.run('ClearVariablesOnEnterMap')  # An ordinary warp still resets it.
+                self.assertEqual(b.get('wStepCounter'), 0)
+                b.reset(0)
+                b.run('TryLoadSaveFile', 40)
+                self.assertEqual(b.get('wSaveFileStatus'), 2)
+                b.run('ClearVariablesOnEnterMap')
+                self.assertEqual(b.get('wStepCounter'), (-step) & 255)
+        b.run('ClearVariablesOnEnterMap')
+        self.assertEqual(b.get('wStepCounter'), 0)
+
     def test_save_paths_and_interruption(self):
         for count, size in [(0, 0), (6, 20)]:
             self.fixture(count, size)
