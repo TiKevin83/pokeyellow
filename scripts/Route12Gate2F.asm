@@ -69,9 +69,9 @@ GateUpstairsScript_PrintIfFacingUp:
 	ld a, [wSpritePlayerStateData1FacingDirection]
 	cp SPRITE_FACING_UP
 	jr z, .up
-; CWE-684 Show the wrong-side message when the player faces away from the view.
+; CWE-684 PrintText needs a local pointer to show the wrong-side message.
 IF DEF(_BUGFIX)
-	ld hl, RedsHouse1FPrintTVText.WrongSideText
+	ld hl, .WrongSideText
 .up
 	call PrintText
 ELSE
@@ -84,3 +84,9 @@ ELSE
 	ld [wDoNotWaitForButtonPressAfterDisplayingText], a
 ENDC
 	jp TextScriptEnd
+
+IF DEF(_BUGFIX)
+.WrongSideText:
+	text_far _RedsHouse1FTVWrongSideText
+	text_end
+ENDC

@@ -146,10 +146,22 @@ DisplayListMenuIDLoop::
 	ld [wMaxItemQuantity], a
 .skipGettingQuantity
 	ld a, [wCurItem]
+; CWE-665 Select the same name source as the list display, ignoring stale move state.
+IF DEF(_BUGFIX)
+	ld [wNamedObjectIndex], a
+	ld a, [wListMenuID]
+	cp MOVESLISTMENU
+	jr z, .moveName
+	call GetItemName
+	jr .storeChosenEntry
+.moveName
+	call GetMoveName
+ELSE
 	ld [wNameListIndex], a
 	ld a, BANK(ItemNames)
 	ld [wPredefBank], a
 	call GetName
+ENDC
 	jr .storeChosenEntry
 .pokemonList
 	ASSERT wCurListMenuItem == wCurPartySpecies

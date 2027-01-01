@@ -1,0 +1,4432 @@
+# Pokémon Yellow bugfix compilation
+
+This catalog covers the international Yellow build with `BUGFIX=1`. It has **246 entries**. A single report can describe several defects, and several reports can describe the same defect. Search for an audit ID such as `W09` or a CWE number to find a case.
+
+## Results of the external review
+
+Of the 27 Bulbapedia reports selected for closer review, 20 received fixes, four already had guards (G07, G11, B04 and B26), and base Yellow handles B52. The trade change reduces the risk of duplication (G12). The reported disappearance during repeated lab exits (W34) did not reproduce.
+
+The same pass addressed extreme experience and level values (G01, B10 and G05), Oak’s parcel check (W28), healing malformed move lists (H49) and the missed Disable interaction with Rage. The nine earlier fixes cover [H7], [H35], [H41], [H43], [H44], [H57], [H60], [H76] and [H91]. The Route 8 abbreviation and button-release behavior remain unchanged.
+
+### Verification and limits
+
+The [review](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites together passed 95 checks on each of the release, debug and Virtual Console builds, giving 285 passes in total. The intro replay matched all 124 sampled frames per build through the player’s room. With `BUGFIX=0` the release ROM, debug ROM and VC patch matched the reference hashes.
+
+For W34, a separate PyBoy replay started a new game, followed Oak into the lab and walked south during starter selection. After the first warning it repeated the exit attempt 256 times per build. Each time it checked the forced step back and compared the rendered 16×16 regions for Oak, the player and the Poké Ball with the first return. All 768 comparisons of the three regions matched.
+
+The tests run assembled routines with controlled inputs. Some replace the display, sound, peer or surrounding script. Full gameplay checks remain for the progression traps, ledge jumps, Pewter guide exit, connected-map redraws after Cut, Pikachu’s first step after the Tower heal and color palettes. Use matching patched builds on two consoles for link battles and interrupted trades because the battle rules and random draws have changed. Back up saves before testing. Interruption detection cannot roll back a write.
+
+## Reading an entry
+
+- **Changed** indicates a fix in the external review. **Protected** indicates earlier patch coverage, including the historical follow-up. **Mitigated** indicates a remaining failure window.
+- **Base** means the international Yellow path already addresses or avoids the problem. **Other** identifies another release or service. **Choice** records an unchanged rule or presentation decision.
+- **Not reproduced** records a negative replay result. **Latent** describes a conditional implementation concern. **Unverified** identifies a report that still needs reproduction or a stronger trace. Expected behavior describes the goal for an unresolved case.
+- **Developer mistake** describes the implementation error where known. For a choice or an unconfirmed report it records the limits of the evidence. [CWE](https://cwe.mitre.org/data/index.html) numbers describe programming mistakes by analogy for gameplay issues. They do not imply a security finding. Entries without an established Yellow defect can have no CWE.
+
+### Source key
+
+**Yes** links to a mention in the reviewed material. **No** means no matching mention was located in that source set. These are coverage labels. A mention can describe the same bug family in another version or group several effects under one heading. The ID links above each table include all matching rows, including additional references in the same column.
+
+- **Local** uses the [current Yellow file](bugs_and_glitches.md) (P, source line). **Archive** uses the four historical [Yellow entries][Y22] (Y, original line).
+- **Red/Blue** uses the 94 [archived pokered wiki](https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches) cases (H, heading order in wiki revision `3317246`).
+- **TCRF** uses 66 headings from the [local transcription](tcrf-bugs.md) (T, source line).
+- **Bulbapedia** covers 139 headings from the Generation I lists, including 26 from [general revision 4681288](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_glitches_in_Generation_I&oldid=4681288) (G), 52 from [overworld revision 4683058](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_overworld_glitches_in_Generation_I&oldid=4683058) (W) and 61 from [battle revision 4658166](https://bulbapedia.bulbagarden.net/w/index.php?title=List_of_battle_glitches_in_Generation_I&oldid=4658166) (B).
+- **Serebii** covers the selected [FAQ][F] and [forum posts][S], including [the Ditto variation](https://forums.serebii.net/threads/missingno-and-glitches-talk-about-them-here.76413/page-110). **Smogon** uses the [RBY mechanics guide][M]. **Glitch City** uses the [Yellow follower investigation][L]. The forum columns cover only these selected discussions.
+- **Hardening** uses the local [hardening notes](bugfix-hardening.md) (D, source line) for implementation findings. A Yes here denotes a documented guard.
+
+## Contents
+
+- [Storage, rewards and travel](#storage-rewards-and-travel)
+- [Pikachu and the adventure](#pikachu-and-the-adventure)
+- [Battle mechanics and presentation](#battle-mechanics-and-presentation)
+- [Menus, map events and audiovisual effects](#menus-map-events-and-audiovisual-effects)
+- [Data integrity and exceptional states](#data-integrity-and-exceptional-states)
+- [Gameplay and presentation choices](#gameplay-and-presentation-choices)
+- [Reports specific to other versions](#reports-specific-to-other-versions)
+
+## Storage, rewards and travel
+
+### 001 · Box change cloning
+
+**Protected** · [CWE-754] · [G07], [D44]
+
+**Before** An interrupted box transfer can leave the party and the box reflecting different saves.
+
+**After** The save marker spans the old box transfer, new box and party. An interrupted snapshot fails validation.
+
+#### Developer mistake
+
+The copies could become durable independently, allowing the same Pokémon to appear in two places.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G07] | No | No | No | [Yes][D44] |
+
+### 002 · Continue accepts an interrupted save
+
+**Protected** · [CWE-754] · [G10], [H93], [D44]
+
+**Before** A reset during a multi-part save can leave data from two moments in a single file.
+
+**After** An interruption marker remains set until the final checksum is written. Continue refuses an unfinished snapshot.
+
+#### Developer mistake
+
+A checksum could describe an intermediate set of copies and make partial progress look complete.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H93] | No | [Yes][G10] | No | No | No | [Yes][D44] |
+
+### 003 · New game inherits an old party
+
+**Protected** · [CWE-754] · [G11]
+
+**Before** A reset while replacing a save can mix the new player with old party records or an invalid count.
+
+**After** Continue rejects a partial write. This does not restore an overwritten save.
+
+#### Developer mistake
+
+Separate copies and intermediate checksums let an incomplete snapshot look finished.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G11] | No | No | No | No |
+
+### 004 · Reset during a trade
+
+**Mitigated** · [CWE-362], [CWE-393] · [G12]
+
+**Before** One console can keep the outgoing Pokémon while the other has saved the incoming one.
+
+**With the mitigation** Each console saves the swap before animation and any evolution before the final acknowledgement. A reset between the two physical writes remains possible.
+
+#### Developer mistake
+
+The game deferred saving until after the animation and completion message. The cartridges have independent storage.
+
+[cable_club.asm L856](../engine/link/cable_club.asm#L856)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G12] | No | No | No | No |
+
+### 005 · Depositing the last conscious Pokémon
+
+**Changed** · [CWE-754] · [G08], [T279]
+
+**Before** A party of fainted Pokémon remains after a PC or day-care deposit and can black out immediately.
+
+**After** Both services refuse the deposit unless at least one other member has HP.
+
+#### Developer mistake
+
+The count check treated fainted members as usable replacements.
+
+[bills_pc.asm L211](../engine/pokemon/bills_pc.asm#L211) · [Daycare.asm L39](../scripts/Daycare.asm#L39)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T279] | [Yes][G08] | No | No | No | No |
+
+### 006 · PC withdrawal never returns
+
+**Changed** · [CWE-835] · [G01]
+
+**Before** An extreme experience total can keep the player waiting forever when withdrawing a boxed Pokémon.
+
+**After** The level search stops at 100 even if the stored total is too large.
+
+#### Developer mistake
+
+An eight-bit level counter could wrap before reaching a larger experience threshold.
+
+[experience.asm L8](../engine/pokemon/experience.asm#L8)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G01] | No | No | No | No |
+
+### 007 · A level-one Pokémon jumps to level 100
+
+**Changed** · [CWE-191] · [B10]
+
+**Before** A small award can propel a newly generated Medium Slow Pokémon straight to the cap.
+
+**After** The low end starts at zero experience. Existing malformed totals are not rewritten.
+
+#### Developer mistake
+
+At level one the growth formula yields −54, which an unsigned experience field represents as a very large number.
+
+[experience.asm L38](../engine/pokemon/experience.asm#L38)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B10] | No | No | No | No |
+
+### 008 · Rare Candy wraps the level byte
+
+**Changed** · [CWE-190] · [G05]
+
+**Before** Candy can raise an already invalid level and eventually turn 255 into zero.
+
+**After** Levels at or above 100 cannot be raised with candy.
+
+#### Developer mistake
+
+The code checked equality with the limit instead of checking the entire upper range.
+
+[item_effects.asm L1548](../engine/items/item_effects.asm#L1548)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G05] | No | No | No | No |
+
+### 009 · Invalid moves during party healing
+
+**Changed** · [CWE-129], [CWE-670] · [H49]
+
+**Before** An invalid move can fetch unrelated PP data. Skipping a slot can also leave later moves untreated.
+
+**After** Healing skips invalid or empty slots and still restores later valid moves, including PP Ups. PP items ignore damaged slots and the maximum PP lookup returns zero.
+
+#### Developer mistake
+
+The base PP, bonus and display paths all trusted the move ID. The healing loop advanced its record pointer only for valid entries.
+
+[heal_party.asm L28](../engine/events/heal_party.asm#L28) · [add_mon.asm L261](../engine/pokemon/add_mon.asm#L261) · [item_effects.asm L2908](../engine/items/item_effects.asm#L2908)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H49] | No | No | No | No | No | No |
+
+### 010 · Oak’s missing Poké Balls
+
+**Changed** · [CWE-252] · [W09]
+
+**Before** After the optional Route 22 battle Oak can announce five Poké Balls even when the bag is full. The player loses the offer.
+
+**After** A failed gift leaves the event unset. Make space and return while eligible to receive the balls once.
+
+#### Developer mistake
+
+The script set the event before calling GiveItem and ignored its failure result.
+
+[OaksLab.asm L883](../scripts/OaksLab.asm#L883)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W09] | No | No | No | No |
+
+### 011 · Oak refuses the parcel
+
+**Changed** · [CWE-697] · [W28]
+
+**Before** Two owned species before receiving the Pokédex can make Oak offer a rating instead of accepting the parcel.
+
+**After** The handoff remains available until the Pokédex event is set. Normal Yellow play rarely reaches this state.
+
+#### Developer mistake
+
+The script inferred story progression from the number of owned species.
+
+[OaksLab.asm L824](../scripts/OaksLab.asm#L824)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W28] | No | No | No | No |
+
+### 012 · Friendship from ineffective items
+
+**Changed** · [CWE-670], [CWE-672] · [G16], [T65]
+
+**Before** Repeated unsuccessful medicine, vitamin or capped stat-item uses can raise Pikachu’s friendship.
+
+**After** Only eligible treatments and actual stat stage increases award friendship. The battle item still follows its usual consumption rules.
+
+#### Developer mistake
+
+The friendship call could run regardless of the treatment result or use the menu cursor instead of the recipient.
+
+[item_effects.asm L1923](../engine/items/item_effects.asm#L1923)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T65] | [Yes][G16] | No | No | No | No |
+
+### 013 · Town Map repeats the current location
+
+**Changed** · [CWE-665], [CWE-125] · [G23]
+
+**Before** From Route 1 the first Up can appear to do nothing. The Power Plant has the same problem with Down.
+
+**After** The cursor starts at the displayed map’s list index. Unlisted maps retain the Pallet fallback.
+
+#### Developer mistake
+
+The first drawing used the current map but the first input used index zero.
+
+[town_map.asm L29](../engine/items/town_map.asm#L29)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G23] | No | No | No | No |
+
+### 014 · Cycling Road without a bicycle
+
+**Changed** · [CWE-841] · [W03]
+
+**Before** Holding Left can carry the player past the guard from the lane beside the counter.
+
+**After** The guard controls direction input through the warning and the forced step back.
+
+#### Developer mistake
+
+Only the longer route through the upward walking script locked direction input.
+
+[Route16Gate1F.asm L22](../scripts/Route16Gate1F.asm#L22)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W03] | No | No | No | No |
+
+### 015 · Ten coins under a slot machine
+
+**Changed** · [CWE-684] · [W04]
+
+**Before** Examining the hidden coins starts a machine instead.
+
+**After** The ten coins are on the floor at (12, 16). Their original collection flag is preserved.
+
+#### Developer mistake
+
+A higher-priority machine event and a pickup shared (12, 15).
+
+[hidden_events.asm L529](../data/events/hidden_events.asm#L529) · [hidden_coins.asm L19](../data/events/hidden_coins.asm#L19)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W04] | No | No | No | No |
+
+### 016 · Unreachable Safari gate Nugget
+
+**Changed** · [CWE-129] · [W40]
+
+**Before** Itemfinder can signal treasure the player cannot reach.
+
+**After** The event and detector agree on the floor at (4, 1). The pickup retains its collection flag.
+
+#### Developer mistake
+
+The original X coordinate of 10 was outside the gate’s eight columns.
+
+[hidden_events.asm L543](../data/events/hidden_events.asm#L543) · [hidden_item_coords.asm L61](../data/events/hidden_item_coords.asm#L61)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W40] | No | No | No | No |
+
+### 017 · Repel expires after Continue
+
+**Changed** · [CWE-665] · [W11]
+
+**Before** Reloading loses unused protection.
+
+**After** The remaining count survives a full save and load in a previously unused byte. New games clear it.
+
+#### Developer mistake
+
+The counter lived outside the saved range.
+
+[wram.asm L1959](../ram/wram.asm#L1959)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W11] | No | No | No | No |
+
+### 018 · Turning spends Repel
+
+**Changed** · [CWE-682] · [W12]
+
+**Before** A change of facing uses up protection without moving a tile.
+
+**After** Turning can still check for encounters while leaving the counter intact.
+
+#### Developer mistake
+
+Turning and stepping both called the encounter routine, which decremented the counter unconditionally.
+
+[wild_encounters.asm L19](../engine/battle/wild_encounters.asm#L19)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W12] | No | No | No | No |
+
+### 019 · Cut terrain and collision disagree
+
+**Changed** · [CWE-459] · [W08], [H33]
+
+**Before** After crossing a connected border, a cut patch can look clear while grass encounters return, or a tree can block a clear-looking path.
+
+**After** The next connected map redraws the reloaded blocks after Cut. A full Route 14 replay is still useful.
+
+#### Developer mistake
+
+Reloading rebuilt collision data without refreshing the visible portion of the previous map.
+
+[cut.asm L253](../engine/overworld/cut.asm#L253) · [overworld.asm L660](../home/overworld.asm#L660)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H33] | No | [Yes][W08] | No | No | No | No |
+
+### 020 · Walking NPCs slide while the map scrolls
+
+**Changed** · [CWE-670] · [W33]
+
+**Before** NPC positions can advance while their walking images stay on one frame.
+
+**After** Active NPCs refresh their frame during player movement.
+
+#### Developer mistake
+
+The early exit for scrolling also bypassed the sprite image update.
+
+[movement.asm L525](../engine/overworld/movement.asm#L525)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W33] | No | No | No | No |
+
+### 021 · Pallet Town walkers obstruct Oak
+
+**Changed** · [CWE-684] · [W37], [W42]
+
+**Before** A wandering resident can block the lab door or overlap the escort.
+
+**After** The girl walks vertically and the fisher horizontally, keeping their routes clear of the escort and doorway.
+
+#### Developer mistake
+
+Unrestricted roaming overlapped a fixed scripted path that ignores normal collisions.
+
+[PalletTown.asm L22](../data/maps/objects/PalletTown.asm#L22)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W37] | No | No | No | No |
+
+### 022 · Pewter guide disappears at a dead end
+
+**Changed** · [CWE-684] · [W39]
+
+**Before** The guide walks straight toward a blocked path and disappears there.
+
+**After** After four steps east he turns south and leaves the screen before hiding.
+
+#### Developer mistake
+
+The exit list specified only eastward steps and ended at the obstruction.
+
+[PewterCity.asm L162](../scripts/PewterCity.asm#L162)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W39] | No | No | No | No |
+
+### 023 · Delayed Pikachu after the Tower heal
+
+**Changed** · [CWE-665], [CWE-696] · [W49]
+
+**Before** A quick first step after revival can leave Pikachu behind or overlapping the player.
+
+**After** The healing script refreshes starter eligibility and places a revived follower behind the player before releasing movement.
+
+#### Developer mistake
+
+Eligibility was sampled before the map script healed the party. The first command could arrive before the next refresh.
+
+[PokemonTower5F.asm L34](../scripts/PokemonTower5F.asm#L34)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W49] | No | No | No | No |
+
+### 024 · Forest Lass floats above grass
+
+**Changed** · [CWE-682] · [W51]
+
+**Before** A stationary trainer appears on top of tall grass instead of partly behind it.
+
+**After** NPCs use the bottom-left grass sample. The Lass still has zero sight range and can be challenged by talking.
+
+#### Developer mistake
+
+The old priority test sampled the decorated top-right subtile while encounters sampled the bottom left.
+
+[movement.asm L521](../engine/overworld/movement.asm#L521)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W51] | No | No | No | No |
+
+### 025 · Sprites disappear during repeated lab exits
+
+**Not reproduced** · [W34]
+
+**Before** The report describes missing people and ball graphics after repeated attempts to leave during starter selection.
+
+**Replay result** The player returned to (5, 5) on each attempt. The player, Oak and the Poké Ball remained visible on all three builds.
+
+#### Developer mistake
+
+No cause was established in Yellow. The report refers to a middle ball, while this lab has one ball. The replay sampled each return and cannot exclude a transient frame.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W34] | No | No | No | No |
+
+### 026 · A cave trainer can be challenged repeatedly
+
+**Protected** · [CWE-841] · [B26]
+
+**Before** Losing a wild battle during trainer detection can leave a challenge pending on return.
+
+**After** Map entry cancels the pending script. The cancellation path was tested separately from a full cave playthrough.
+
+#### Developer mistake
+
+The trainer script could survive a map change without a valid encounter to finish.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B26] | No | No | No | No |
+
+### 027 · Double resistance becomes a miss
+
+**Changed** · [CWE-682] · [B01]
+
+**Before** A weak attack against two resisting types can display a miss even when it hits.
+
+**After** A resisted hit deals at least one HP. True immunities still produce no damage in either type order.
+
+#### Developer mistake
+
+Integer division rounded the result to zero and the engine treated every zero as immunity.
+
+[core.asm L5866](../engine/battle/core.asm#L5866)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B01] | No | No | No | No |
+
+### 028 · Sleep never counts down after trapping
+
+**Changed** · [CWE-670] · [B35]
+
+**Before** A combatant put to sleep as binding ends can keep skipping turns until cured.
+
+**After** Both sides still advance the sleep counter while a stale no-move selection is present.
+
+#### Developer mistake
+
+The no-move sentinel bypassed the sleep handler left responsible for waking the combatant.
+
+[core.asm L3412](../engine/battle/core.asm#L3412) · [core.asm L6201](../engine/battle/core.asm#L6201)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B35] | No | No | No | No |
+
+### 029 · Silence after beating the Champion
+
+**Changed** · [CWE-684] · [B47]
+
+**Before** An evolution can leave the victory scene silent until Oak appears.
+
+**After** The Champion’s victory theme resumes after evolution. Other trainers keep their ordinary music path.
+
+#### Developer mistake
+
+Evolution stopped the theme while the final battle suppressed automatic map music.
+
+[end_of_battle.asm L48](../engine/battle/end_of_battle.asm#L48)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B47] | No | No | No | No |
+
+### 030 · Residual damage after fainting
+
+**Changed** · [CWE-841] · [B54]
+
+**Before** An attacker that faints from recoil or confusion can still receive a poison or burn message and animation.
+
+**After** Residual effects stop at zero HP, including Leech Seed after a lethal poison or burn tick.
+
+#### Developer mistake
+
+The turn checked the defender’s survival before applying effects to the attacker but omitted the attacker’s HP check.
+
+[core.asm L517](../engine/battle/core.asm#L517)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B54] | No | No | No | No |
+
+### 031 · Disable builds Rage without damage
+
+**Changed** · [CWE-670] · [M]
+
+**Before** A missed Disable can raise the target’s Attack.
+
+**After** Rage requires a successful damaging hit.
+
+#### Developer mistake
+
+The Rage handler ran before Disable’s accuracy check despite the move having inflicted no damage.
+
+[core.asm L5537](../engine/battle/core.asm#L5537)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | [Yes][M] | No | No |
+
+### 032 · Ball-specific capture bias
+
+**Protected** · [CWE-330] · [B04]
+
+**Before** Repeated draws from the original generator can distort the odds for balls that reject high rolls.
+
+**After** The branch uses a different generator. Sampling 262,144 accepted rolls per cap (255, 200 and 150) showed no comparable large bias. Full capture rates were not measured.
+
+#### Developer mistake
+
+The rejection loop depended on draws from a correlated generator.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B04] | No | No | No | No |
+
+### 033 · Link animations disagree
+
+**Base** · [B52]
+
+**Before** With different animation preferences the two players can see different effects such as Acid Armor’s disappearance.
+
+**In Yellow** Yellow enables animations at link battle entry for both peers. No change was needed.
+
+#### Developer mistake
+
+The reported condition depends on separate preferences remaining active. Yellow clears the local disable bit.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B52] | No | No | No | No |
+
+## Pikachu and the adventure
+
+### 034 · Options cursor moves on entry
+
+**Protected** · [CWE-665] · [Y22], [P23]
+
+**Before** Holding a direction while opening Options can change a setting immediately.
+
+**After** The menu begins with no pending directional press.
+
+#### Developer mistake
+
+The initializer reused input from the previous screen.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P23] | [Yes][Y22] | No | No | No | No | No | No | No |
+
+### 035 · Oak’s first battle reads beyond the party
+
+**Protected** · [CWE-125] · [Y37], [P38], [T6], [D19]
+
+**Before** Before the player owns a Pokémon the opponent comparison can depend on unrelated memory, changing the transition.
+
+**After** The scan stops at the party count and uses a fallback for an empty or fainted team.
+
+#### Developer mistake
+
+The loop assumed a living lead existed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P38] | [Yes][Y37] | No | [Yes][T6] | No | No | No | No | [Yes][D19] |
+
+### 036 · Pikachu walks off the command queue
+
+**Protected** · [CWE-787], [CWE-125] · [Y55], [P56], [T76], [T92], [W27], [L], [D18]
+
+**Before** Leaving the follower behind can corrupt nearby state such as play time or friendship and destabilize the game.
+
+**After** The 16-command queue stops accepting entries when full and validates each read and shift.
+
+#### Developer mistake
+
+The writer kept advancing the last index even after the allocated commands ran out.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Yes][P56] | [Yes][Y55] | No | [Yes][T76] | [Yes][W27] | No | No | [Yes][L] | [Yes][D18] |
+
+### 037 · Pikachu presses Victory Road switches
+
+**Base** · [T27]
+
+**Before** Early Japanese releases can count the follower as a boulder and lower a barrier.
+
+**In Yellow** International Yellow excludes Pikachu from those switch checks.
+
+#### Developer mistake
+
+A sprite occupancy check accepted a follower where a boulder was required.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T27] | No | No | No | No | No |
+
+### 038 · Bulbasaur offered for an absent starter
+
+**Protected** · [CWE-697] · [T33]
+
+**Before** A saved friendship score can qualify the player for the gift without the required companion present.
+
+**After** Melanie checks for a conscious starter and at least 147 friendship.
+
+#### Developer mistake
+
+The score alone was used as proof that the eligible Pokémon was present.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T33] | No | No | No | No | No |
+
+### 039 · Several Pikachu qualify as the starter
+
+**Protected** · [CWE-287] · [T39]
+
+**Before** Lookalikes can receive starter treatment, affecting walking and item reactions.
+
+**After** The branch records the starter’s DVs and consistently picks the first matching slot. Legacy saves retain their original identity checks. Identical clones still match.
+
+#### Developer mistake
+
+Original trainer information alone could identify more than one Pokémon.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T39] | No | No | No | No | No |
+
+### 040 · Sleeping Pikachu left in Pewter
+
+**Protected** · [CWE-459] · [T51]
+
+**Before** The sleeping companion can disappear or leave a stale follower state after the party changes.
+
+**After** The Pokémon Center clears the sleep and spawn state when the starter is absent.
+
+#### Developer mistake
+
+The event assumed the sleeping party member would remain available.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T51] | No | No | No | No | No |
+
+### 041 · A dancing Pikachu freezes after a jump
+
+**Protected** · [CWE-697] · [T59], [W50]
+
+**Before** An interrupted animation stalls until its counter wraps.
+
+**After** The walking animation proceeds once the frame threshold has been reached or passed.
+
+#### Developer mistake
+
+An equality check missed overshot frames.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T59] | [Yes][W50] | No | No | No | No |
+
+### 042 · First rival battle shows the wrong entry
+
+**Protected** · [CWE-684] · [T68], [B60]
+
+**Before** Pikachu slides into battle before it has left the Poké Ball in the story.
+
+**After** The laboratory battle uses the ball entrance.
+
+#### Developer mistake
+
+The follower entrance ignored the laboratory context.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T68] | [Yes][B60] | No | No | No | No |
+
+### 043 · Link partners see different Pikachu entrances
+
+**Protected** · [CWE-684] · [T72], [B61]
+
+**Before** One player sees Pikachu walk in while the other sees a Poké Ball.
+
+**After** Both sides see the ordinary ball entrance.
+
+#### Developer mistake
+
+Only the owner knows which Pokémon is the starter.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T72] | [Yes][B61] | No | No | No | No |
+
+### 044 · Link partners hear different Pikachu cries
+
+**Protected** · [CWE-684] · [B48]
+
+**Before** The owner can hear a voice clip while the peer hears a regular cry.
+
+**After** The standard entrance routes the owner to the regular cry too. Paired audio remains unverified.
+
+#### Developer mistake
+
+The special entrance selected a local voice clip without corresponding remote state.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B48] | No | No | No | No |
+
+### 045 · Pikachu lights up Rock Tunnel
+
+**Protected** · [CWE-684] · [T109]
+
+**Before** An electric reaction can temporarily reveal the unlit map.
+
+**After** The animation keeps its timing and leaves the darkness palette alone.
+
+#### Developer mistake
+
+The effect restored a normal palette without checking darkness.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T109] | No | No | No | No | No |
+
+### 046 · Orange portrait box in darkness
+
+**Protected** · [CWE-684] · [T112]
+
+**Before** Viewing Pikachu can leave a colored rectangle in Rock Tunnel.
+
+**After** The portrait respects the dark palette. Hardware color verification is pending.
+
+#### Developer mistake
+
+The portrait loader assumed normal lighting.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T112] | No | No | No | No | No |
+
+### 047 · Water graphics damage Pikachu’s image
+
+**Base** · [T116]
+
+**Before** The earlier tile transfer can corrupt the picture on water.
+
+**In Yellow** The local TCRF notes describe the international release as corrected.
+
+#### Developer mistake
+
+The report concerns conflicting video memory use in an earlier build.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T116] | No | No | No | No | No |
+
+### 048 · Vaporeon misses a same-level move
+
+**Protected** · [CWE-670] · [T119]
+
+**Before** Only the first of several moves learned at the same level is offered.
+
+**After** The learner continues through every matching entry.
+
+#### Developer mistake
+
+The scan stopped after one match.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T119] | No | No | No | No | No |
+
+### 049 · Vermilion Gym’s second switch
+
+**Protected** · [CWE-129], [CWE-571] · [T1], [D24]
+
+**Before** A first switch along the edge can send the second switch to an unrelated location or leave it unreachable.
+
+**After** The selector returns one of the three valid neighbors for all 256 rolls.
+
+#### Developer mistake
+
+The chosen index went to the wrong register. A later attempted fix also reused a carry result incorrectly.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T1] | No | No | No | No | [Yes][D24] |
+
+### 050 · Predictable Red and Blue locks
+
+**Base** · [T206], [H29]
+
+**Before** The earlier algorithm makes particular switch locations disproportionately likely.
+
+**In Yellow** Yellow uses a revised picker. Its separate three-neighbor error is covered above.
+
+#### Developer mistake
+
+The earlier mapping constrained the random choice before the second lock was placed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H29] | [Yes][T206] | No | No | No | No | No |
+
+### 051 · Safari timeout outside the park
+
+**Protected** · [CWE-457], [CWE-459] · [T124], [H63], [W07], [W38], [D25]
+
+**Before** After a save, reset or blackout the timer can continue outside and cause a wrong warp or repeated spin.
+
+**After** The gate reconstructs the visit from the saved event and clears both counter bytes on exit.
+
+#### Developer mistake
+
+Transient script state and the persisted visit flag could disagree.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H63] | [Yes][T124] | [Yes][W07] | No | No | No | [Yes][D25] |
+
+### 052 · Trainer Fly and unexpected encounters
+
+**Protected** · [CWE-841] · [T154], [H66], [B20], [F]
+
+**Before** Interrupting an approaching trainer can launch an unrelated battle when the map is revisited.
+
+**After** Reentry cancels stale encounters, including the documented Mew route.
+
+#### Developer mistake
+
+The script kept a pending challenge across a map change and reused unrelated battle data.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H66] | [Yes][T154] | [Yes][B20] | [Yes][F] | No | No | No |
+
+### 053 · Safari admission blocks completion
+
+**Base** · [T176]
+
+**Before** A player without enough money can be unable to reach required items.
+
+**In Yellow** Yellow provides a way to enter when short of funds.
+
+#### Developer mistake
+
+The old gate had no fallback for an essential area.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T176] | No | No | No | No | No |
+
+### 054 · Man on the roof
+
+**Base** · [T186], [H42]
+
+**Before** Opening a dialog as an NPC loads can leave the sprite facing down in the wrong place, often the top-left corner.
+
+**In Yellow** Yellow hides the sprite until its position is ready.
+
+#### Developer mistake
+
+The dialog interrupted setup before both coordinates and facing were initialized.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H42] | [Yes][T186] | No | No | No | No | No |
+
+### 055 · Escape Rope in the Fan Club
+
+**Base** · [T196], [W17]
+
+**Before** An Escape Rope can take the player out of the Vermilion Fan Club as if it were a cave.
+
+**In Yellow** Yellow prevents the indoor escape.
+
+#### Developer mistake
+
+The earlier map was eligible for a dungeon exit.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T196] | [Yes][W17] | No | No | No | No |
+
+### 056 · Invisible computer and bench
+
+**Base** · [T200], [H34], [W19]
+
+**Before** A wall or empty tile can respond as a PC or bench.
+
+**In Yellow** Yellow omits the stray interactions in the reported interiors.
+
+#### Developer mistake
+
+Interaction entries remained after the visible furnishings changed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H34] | [Yes][T200] | [Yes][W19] | No | No | No | No |
+
+### 057 · Poison escapes the Cable Club
+
+**Base** · [T228], [W02]
+
+**Before** A poison blackout can remove a player from an active link room.
+
+**In Yellow** Yellow suppresses overworld poison processing there.
+
+#### Developer mistake
+
+The poison step handler allowed a map transition during a link session.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T228] | [Yes][W02] | No | No | No | No |
+
+### 058 · Vending machine sells an unaffordable drink
+
+**Protected** · [CWE-682] · [T235], [W14]
+
+**Before** The player can buy a more expensive drink than the balance allows.
+
+**After** Every drink requires its own price, including the exact-price boundary.
+
+#### Developer mistake
+
+The affordability check used a different price from the selected product.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T235] | [Yes][W14] | No | No | No | No |
+
+### 059 · Gym statues behave as water
+
+**Base** · [T239], [H67], [W22]
+
+**Before** Fishing or Surf can work at a statue.
+
+**In Yellow** Yellow excludes the affected Gym and Dojo tiles.
+
+#### Developer mistake
+
+A tile ID was interpreted as water without sufficient tileset context.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H67] | [Yes][T239] | [Yes][W22] | No | No | No | No |
+
+### 060 · New Game inherits Cycling Road
+
+**Protected** · [CWE-459] · [T248], [H61], [W06]
+
+**Before** Starting over from a cycling save can disable Bicycle or Surf use.
+
+**After** New Game clears the previous ride restriction while retaining the debug setting.
+
+#### Developer mistake
+
+Persistent status bits survived the transition to a new game.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H61] | [Yes][T248] | [Yes][W06] | No | No | No | No |
+
+### 061 · Lift Key lands out of reach
+
+**Base** · [T251], [H88], [W44]
+
+**Before** The key can appear in an unsuitable spot after approaching the Grunt from a different direction.
+
+**In Yellow** Yellow places it where the player can collect it.
+
+#### Developer mistake
+
+The original drop did not account for the parties’ relative positions.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H88] | [Yes][T251] | [Yes][W44] | No | No | No | No |
+
+### 062 · Silph Scope drops under the player
+
+**Protected** · [CWE-664] · [T251]
+
+**Before** Giovanni can leave the Scope on a tile that makes collecting it awkward.
+
+**After** The item appears on Giovanni’s vacated square.
+
+#### Developer mistake
+
+The script used a fixed drop square independent of the approach.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T251] | No | No | No | No | No |
+
+### 063 · Silph elevator misses a door tile
+
+**Base** · [T258], [H89]
+
+**Before** An exit from floor 11 can fail to trigger correctly.
+
+**In Yellow** Yellow handles both doorway tiles.
+
+#### Developer mistake
+
+The interior warp list omitted part of the entrance.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H89] | [Yes][T258] | No | No | No | No | No |
+
+### 064 · Surf moves in the wrong direction after loading
+
+**Protected** · [CWE-697] · [T267], [W13]
+
+**Before** The player can enter land or overlap an object after checking water in a different direction.
+
+**After** The first Surf step uses the same facing as the water test.
+
+#### Developer mistake
+
+The check and the movement read different direction fields.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T267] | [Yes][W13] | No | No | No | No |
+
+### 065 · Mansion Burglar seals an exit
+
+**Protected** · [CWE-684] · [T272]
+
+**Before** A trainer can obstruct a narrow escape route.
+
+**After** The Burglar stays clear of the exit.
+
+#### Developer mistake
+
+A roaming or approach path intersected the only usable passage.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T272] | No | No | No | No | No |
+
+### 066 · Cerulean officer blocks progress with a full bag
+
+**Protected** · [CWE-670] · [T272]
+
+**Before** Failing to receive TM28 can keep the officer in the way.
+
+**After** The officer moves and the Rocket remains available for a retry.
+
+#### Developer mistake
+
+Progress depended on a successful inventory insertion.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T272] | No | No | No | No | No |
+
+### 067 · Walking indefinitely with a fainted party
+
+**Base** · [T279], [H51]
+
+**Before** Repeated reloads can postpone a blackout with no conscious Pokémon.
+
+**In Yellow** Yellow also checks the party between poison ticks.
+
+#### Developer mistake
+
+The older check ran only during periodic poison damage.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H51] | [Yes][T279] | No | No | No | No | No |
+
+### 068 · Lorelei’s Dewgong cannot finish the battle
+
+**Base** · [T294]
+
+**Before** Dewgong can keep selecting an ineffective action against a particular opponent.
+
+**In Yellow** Yellow gives this opponent an AI exception that breaks the loop.
+
+#### Developer mistake
+
+Move scoring repeatedly preferred an action that could not advance the battle.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T294] | No | No | No | No | No |
+
+### 069 · A species substitutes for an evolution stone
+
+**Base** · [T308], [H46], [B38]
+
+**Before** Finishing a battle with certain species can trigger an item evolution.
+
+**In Yellow** Yellow’s battle evolution pass skips stone requirements.
+
+#### Developer mistake
+
+An identifier from the battle was interpreted as an item ID.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H46] | [Yes][T308] | [Yes][B38] | No | No | No | No |
+
+### 070 · Unrelated items trigger evolution
+
+**Base** · [H45]
+
+**Before** Using an unrelated item can be mistaken for a stone evolution request.
+
+**In Yellow** Yellow checks the evolution context before applying the item requirement.
+
+#### Developer mistake
+
+A shared item field was consulted outside its intended action.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H45] | No | No | No | No | No | No |
+
+## Battle mechanics and presentation
+
+### 071 · Perfect accuracy still misses
+
+**Protected** · [CWE-193] · [T287], [H1], [B02], [M]
+
+**Before** A roll of 255 can defeat a move whose final accuracy is at the maximum.
+
+**After** Maximum accuracy passes every roll on either side. Ordinary immunity and invulnerability checks remain.
+
+#### Developer mistake
+
+A strict comparison lost the highest of 256 possible outcomes.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H1] | [Yes][T287] | [Yes][B02] | No | [Yes][M] | No | No |
+
+### 072 · Capped critical rate still fails
+
+**Protected** · [CWE-193] · [T287], [H2], [M], [D55]
+
+**Before** Even a capped critical threshold can miss its critical hit.
+
+**After** The maximum threshold always succeeds.
+
+#### Developer mistake
+
+The top roll was excluded from the success range.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H2] | [Yes][T287] | No | No | [Yes][M] | No | [Yes][D55] |
+
+### 073 · Focus Energy and Dire Hit backfire
+
+**Protected** · [CWE-682] · [T343], [H3], [B06], [M], [D55]
+
+**Before** Both boosts can reduce critical hits instead of increasing them.
+
+**After** Both use the same flag to raise the threshold. This branch separately chooses a fourfold unboosted high-critical multiplier.
+
+#### Developer mistake
+
+The boosted calculation shifted the threshold in the wrong direction.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H3] | [Yes][T343] | [Yes][B06] | No | [Yes][M] | No | [Yes][D55] |
+
+### 074 · Ghost attacks fail against Psychic
+
+**Protected** · [CWE-682] · [T319], [M]
+
+**Before** The matchup contradicts the intended Ghost advantage.
+
+**After** The branch treats Ghost as super effective against Psychic. This changes the type chart.
+
+#### Developer mistake
+
+The matchup table assigned immunity to the defending type.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T319] | No | No | [Yes][M] | No | No |
+
+### 075 · Pokédex reveals an unidentified ghost
+
+**Protected** · [CWE-203] · [T324], [H20]
+
+**Before** A battle can record the underlying species before the player has the Silph Scope.
+
+**After** The disguised encounter does not mark that species seen.
+
+#### Developer mistake
+
+Registration ran before the identity was meant to be known.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H20] | [Yes][T324] | No | No | No | No | No |
+
+### 076 · Party screen reveals a ghost
+
+**Protected** · [CWE-203] · [T324], [H21], [B50]
+
+**Before** Returning from party stats can expose the hidden opponent.
+
+**After** The ghost disguise survives the redraw.
+
+#### Developer mistake
+
+The menu return used the underlying species rather than the encounter’s display state.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H21] | [Yes][T324] | [Yes][B50] | No | No | No | No |
+
+### 077 · Poké Doll clears the Tower encounter
+
+**Protected** · [CWE-841] · [T324], [H47], [B11]
+
+**Before** Escaping the story fight can count as defeating Marowak.
+
+**After** The escape ends the battle without opening the story path.
+
+#### Developer mistake
+
+The progression script accepted the escape result as a win.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H47] | [Yes][T324] | [Yes][B11] | No | No | No | No |
+
+### 078 · Psywave splits a link battle
+
+**Protected** · [CWE-682] · [T334], [H12], [B23], [M]
+
+**Before** Peers can disagree about damage and the next random draw.
+
+**After** Both sides discard zero and consume matching draws.
+
+#### Developer mistake
+
+One side accepted a roll the other side rejected.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H12] | [Yes][T334] | [Yes][B23] | No | [Yes][M] | No | No |
+
+### 079 · Low-level Psywave hangs
+
+**Protected** · [CWE-835] · [T334], [B24]
+
+**Before** At level one the old rejection loop can find no legal damage roll.
+
+**After** The low-level case terminates with valid damage.
+
+#### Developer mistake
+
+The random range contained no accepted nonzero result.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T334] | [Yes][B24] | No | No | No | No |
+
+### 080 · Interrupted Fly or Dig leaves immunity
+
+**Protected** · [CWE-459] · [T337], [H13], [B17], [M]
+
+**Before** A fully paralyzed combatant can remain unreachable after its attack stops.
+
+**After** Interrupting the move clears the temporary invulnerability on either side.
+
+#### Developer mistake
+
+The interrupted branch skipped part of the move cleanup.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H13] | [Yes][T337] | [Yes][B17] | No | [Yes][M] | No | No |
+
+### 081 · Recovery fails at 255 or 511 missing HP
+
+**Protected** · [CWE-697] · [T340], [H14], [B13], [B27], [M], [D23]
+
+**Before** Recover, Softboiled or Rest can fail despite a large HP deficit.
+
+**After** They compare full HP values and fail only at full HP. A failed Rest preserves status.
+
+#### Developer mistake
+
+The comparison confused certain low-byte differences with equality.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H14] | [Yes][T340] | [Yes][B13] | No | [Yes][M] | No | [Yes][D23] |
+
+### 082 · Freeze during Hyper Beam locks turns
+
+**Protected** · [CWE-459] · [T350], [H16], [B14]
+
+**Before** After freezing and thawing the user can remain unable to select an action.
+
+**After** Freezing clears the forced move state before thawing.
+
+#### Developer mistake
+
+Recharge survived interruption while its normal completion path was lost.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H16] | [Yes][T350] | [Yes][B14] | No | No | No | No |
+
+### 083 · Sleep bypasses checks during recharge
+
+**Protected** · [CWE-670] · [T350], [B15], [M]
+
+**Before** A sleep-inducing move can bypass accuracy or a conflicting status while the target recharges.
+
+**After** Sleep uses its ordinary accuracy, status and protection tests.
+
+#### Developer mistake
+
+The recharge shortcut jumped directly to setting the sleep timer.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T350] | [Yes][B15] | No | [Yes][M] | No | No |
+
+### 084 · Skipped Hyper Beam recharge
+
+**Protected** · [CWE-670], [CWE-696] · [T350], [M]
+
+**Before** A knockout, flinch or attempted binding move can cancel the required rest turn.
+
+**After** Recharge is registered before the knockout check and retained through interruptions that do not clear it.
+
+#### Developer mistake
+
+Several exits skipped or reset the recharge state.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T350] | No | No | [Yes][M] | No | No |
+
+### 085 · Mirror Move trapping desynchronization
+
+**Protected** · [CWE-670] · [T358], [B22], [M]
+
+**Before** After a trapped switch the two games can execute different moves.
+
+**After** Both peers restart the original move slot for Mirror Move and Metronome.
+
+#### Developer mistake
+
+One side retained the copied move while the other retained the selecting move.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T358] | [Yes][B22] | No | [Yes][M] | No | No |
+
+### 086 · Transform move rearrangement leaks into party data
+
+**Base** · [T361], [H26], [B34]
+
+**Before** Swapping a copied move can change the permanent moveset in earlier releases.
+
+**In Yellow** Yellow blocks rearrangement while transformed.
+
+#### Developer mistake
+
+Temporary battle slots were treated as permanent move slots.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H26] | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 087 · Every transformed capture becomes Ditto
+
+**Protected** · [CWE-684] · [T361], [H19], [B34], [S]
+
+**Before** Catching a transformed wild Pokémon can change its original species to Ditto.
+
+**After** The captured Pokémon keeps its starting species.
+
+#### Developer mistake
+
+The capture path treated the transformed flag as proof of species.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H19] | [Yes][T361] | [Yes][B34] | [Yes][S] | No | No | No |
+
+### 088 · Learning erases Transform
+
+**Protected** · [CWE-668] · [T361], [B34]
+
+**Before** A move learned in battle can replace the whole copied moveset.
+
+**After** Learning updates permanent data without overwriting the transformed moves.
+
+#### Developer mistake
+
+The learner copied the party moves back over temporary battle data.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 089 · Transform refunds PP to the wrong slot
+
+**Protected** · [CWE-668], [CWE-129] · [T361], [B34]
+
+**Before** Calling another move can raise PP in the original Pokémon’s moveset.
+
+**After** PP adjustments stay in the active copied data.
+
+#### Developer mistake
+
+A temporary move index was reused in permanent storage.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 090 · Transform redraw uses Ditto colors
+
+**Protected** · [CWE-684] · [T361], [B34]
+
+**Before** A different species using Transform can acquire Ditto’s palette.
+
+**After** Redraws use the current species. Color hardware still needs a visual check.
+
+#### Developer mistake
+
+The drawing code assumed the user was Ditto.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 091 · Transformed criticals use original stats
+
+**Protected** · [CWE-682] · [T361], [B34]
+
+**Before** Critical damage can reflect the original Pokémon’s stats instead of its copied form.
+
+**After** Critical calculations use the copied unmodified battle stats.
+
+#### Developer mistake
+
+The critical path bypassed the transformed stat source.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 092 · Repeated Transform changes permanent DVs
+
+**Protected** · [CWE-835] · [T361], [B34]
+
+**Before** Capturing a repeat Transform user can preserve the copied individual values.
+
+**After** The game rejects repeat transformations and already transformed targets before copying values.
+
+#### Developer mistake
+
+A second copy replaced the backup of the opponent’s original values.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T361] | [Yes][B34] | No | No | No | No |
+
+### 093 · Endless Transform battle
+
+**Protected** · [CWE-835] · [T500], [B34], [M]
+
+**Before** Two users can refill copied PP indefinitely by transforming into each other.
+
+**After** A transformed user or target cannot repeat the cycle.
+
+#### Developer mistake
+
+Each transformation reset PP without checking either transformation flag.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T500] | [Yes][B34] | No | [Yes][M] | No | No |
+
+### 094 · Struggle cannot finish a Ghost battle
+
+**Protected** · [CWE-682] · [T500], [M]
+
+**Before** After both sides exhaust PP, a Normal-type fallback can never hit Ghost.
+
+**After** Struggle ignores type matchups and can end the battle.
+
+#### Developer mistake
+
+The last-resort attack inherited Normal immunity.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T500] | No | No | [Yes][M] | No | No |
+
+### 095 · PP Up bits hide exhaustion
+
+**Base** · [H10]
+
+**Before** A move with zero PP but remaining boost bits can delay Struggle.
+
+**In Yellow** Yellow counts usable PP separately from boost bits.
+
+#### Developer mistake
+
+Testing the entire packed byte mistakes metadata for remaining PP.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H10] | No | No | No | No | No | No |
+
+### 096 · Substitute faints its user
+
+**Protected** · [CWE-193] · [H4], [T373], [M], [D27]
+
+**Before** Paying exactly the remaining HP can reduce the user to zero.
+
+**After** Creating a substitute requires HP strictly above its cost.
+
+#### Developer mistake
+
+The affordability check accepted equality.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H4] | [Yes][T373] | No | No | [Yes][M] | No | [Yes][D27] |
+
+### 097 · Draining through a substitute
+
+**Protected** · [CWE-1025] · [T373], [H6], [B30], [D28]
+
+**Before** Drain attacks can hit a decoy and give inconsistent healing.
+
+**After** This branch makes drains and Dream Eater fail against the decoy.
+
+#### Developer mistake
+
+The substitute check overwrote the move effect being compared.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H6] | [Yes][T373] | [Yes][B30] | No | No | No | [Yes][D28] |
+
+### 098 · Confusion hurts the opposite substitute
+
+**Protected** · [CWE-670] · [T373], [B31], [M]
+
+**Before** Self-damage can hit a decoy on the wrong side or disappear.
+
+**After** Confusion and crash damage reach the user directly.
+
+#### Developer mistake
+
+The damage routine entered the normal opponent-targeting path.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | [Yes][B31] | No | [Yes][M] | No | No |
+
+### 099 · Status moves pass through a substitute
+
+**Protected** · [CWE-670] · [T373], [M]
+
+**Before** Sleep, direct paralysis or secondary confusion can reach a protected target.
+
+**After** An intact substitute blocks the affected effects.
+
+#### Developer mistake
+
+Individual effect handlers omitted the protection check.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+
+### 100 · Explosion survives a broken decoy
+
+**Protected** · [CWE-670] · [T373], [B58], [M]
+
+**Before** The attacker can disappear but stay alive when its blast breaks a substitute.
+
+**After** Explosion and Self-Destruct still faint the user.
+
+#### Developer mistake
+
+Breaking the decoy returned before self-KO.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | [Yes][B58] | No | [Yes][M] | No | No |
+
+### 101 · Recoil disappears on a decoy break
+
+**Protected** · [CWE-670] · [T373]
+
+**Before** A user can avoid recoil by destroying the substitute.
+
+**After** Recoil still applies to the attacker.
+
+#### Developer mistake
+
+The early break path skipped recoil processing.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No |
+
+### 102 · Hyper Beam skips recovery on a decoy
+
+**Protected** · [CWE-670] · [T373], [M]
+
+**Before** Breaking a substitute can waive the next recharge turn.
+
+**After** The user still owes a recharge turn.
+
+#### Developer mistake
+
+The break handler skipped the recharge effect.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+
+### 103 · Pay Day loses its payout
+
+**Protected** · [CWE-670] · [T373]
+
+**Before** Destroying a substitute can prevent Pay Day from scattering money.
+
+**After** The payout is still recorded.
+
+#### Developer mistake
+
+Coin processing was bypassed with the target’s other effects.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No |
+
+### 104 · Secondary confusion disappears on a break
+
+**Protected** · [CWE-670] · [T373]
+
+**Before** A hit that destroys the decoy cannot roll its confusion effect.
+
+**After** Once the decoy breaks, eligible hits can apply confusion.
+
+#### Developer mistake
+
+Protection was treated as still active after the break.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | No | No | No |
+
+### 105 · Multi-hit sequence stops at a decoy
+
+**Protected** · [CWE-670] · [T373], [M]
+
+**Before** A substitute can absorb the rest of a multi-hit attack by breaking.
+
+**After** Remaining hits continue against the exposed target.
+
+#### Developer mistake
+
+The break path terminated the entire move.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T373] | No | No | [Yes][M] | No | No |
+
+### 106 · Leech Seed amplifies Toxic
+
+**Protected** · [CWE-682] · [T389], [B33], [M]
+
+**Before** The two effects can accelerate each other’s damage.
+
+**After** Seed damage uses a separate base tick and leaves Toxic’s escalation alone.
+
+#### Developer mistake
+
+Both effects advanced the same counter.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No |
+
+### 107 · Toxic survives a cure
+
+**Protected** · [CWE-459] · [T389], [B33], [M]
+
+**Before** Rest or a cure can leave escalating damage for a later status.
+
+**After** Curing the condition clears its flag and counter.
+
+#### Developer mistake
+
+The visible condition was reset separately from its escalation state.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T389] | [Yes][B33] | No | [Yes][M] | No | No |
+
+### 108 · Blaine wastes healing items
+
+**Base** · [T394], [H18]
+
+**Before** The trainer can try to heal without sufficient damage.
+
+**In Yellow** Yellow checks HP before deciding to heal.
+
+#### Developer mistake
+
+The earlier comparison used an incorrect injury threshold.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H18] | [Yes][T394] | No | No | No | No | No |
+
+### 109 · Cooltrainer switches too often
+
+**Protected** · [CWE-670] · [T399], [H17]
+
+**Before** A failed switch roll can still produce a switch.
+
+**After** The trainer returns when the 25 percent roll fails.
+
+#### Developer mistake
+
+Execution fell through into the switch handler.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H17] | [Yes][T399] | No | No | No | No | No |
+
+### 110 · Counter reuses old damage
+
+**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M]
+
+**Before** Counter can return damage from another turn or respond to a changed menu cursor.
+
+**After** Only eligible Normal or Fighting damage from this turn is returned.
+
+#### Developer mistake
+
+The engine consulted shared damage and selected moves after the relevant hit had passed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | [Yes][Y66] | [Yes][H8] | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No |
+
+### 111 · Counter overcounts decoy damage
+
+**Protected** · [CWE-682] · [T402], [B05], [M]
+
+**Before** Counter can return more damage than the substitute actually lost.
+
+**After** The record is capped at the decoy’s remaining HP.
+
+#### Developer mistake
+
+The move recorded potential damage instead of actual HP loss.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | [Yes][B05] | No | [Yes][M] | No | No |
+
+### 112 · Metronome’s Counter always fails
+
+**Protected** · [CWE-682] · [T402]
+
+**Before** Calling Counter indirectly can ignore an eligible hit.
+
+**After** Indirect Counter uses the same eligible damage record.
+
+#### Developer mistake
+
+The old check relied on how the move was selected.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | No | No | No | No | No |
+
+### 113 · Counter announces a meaningless critical
+
+**Protected** · [CWE-682] · [T402]
+
+**Before** A critical message can accompany unchanged fixed damage.
+
+**After** Counter cannot claim a critical hit.
+
+#### Developer mistake
+
+A fixed-damage move passed through the ordinary critical test.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T402] | No | No | No | No | No |
+
+### 114 · Incorrect dual-type effectiveness message
+
+**Protected** · [CWE-682] · [T410], [H5], [B49]
+
+**Before** A neutral combination can display a weakness or resistance message.
+
+**After** The message reflects the combined matchup.
+
+#### Developer mistake
+
+The last type comparison replaced the first result.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H5] | [Yes][T410] | [Yes][B49] | No | No | No | No |
+
+### 115 · Bide inherits damage after a faint
+
+**Protected** · [CWE-459] · [T413], [H9]
+
+**Before** A replacement can inherit part of its predecessor’s stored damage.
+
+**After** Both bytes are cleared when a combatant faints.
+
+#### Developer mistake
+
+A two-byte accumulator was only partly cleared.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H9] | [Yes][T413] | No | No | No | No | No |
+
+### 116 · Bide hits hidden targets
+
+**Protected** · [CWE-670] · [T413], [B03], [M]
+
+**Before** Bide can hit or reveal a combatant during Fly or Dig.
+
+**After** Bide bypasses accuracy but respects temporary invulnerability.
+
+#### Developer mistake
+
+The guaranteed-hit path skipped the separate visibility check.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T413] | [Yes][B03] | No | [Yes][M] | No | No |
+
+### 117 · Victory music plays on a blackout
+
+**Protected** · [CWE-696] · [T418], [H77], [B46]
+
+**Before** A double knockout can trigger the victory theme even when the player loses the whole team.
+
+**After** Wild victory music waits for the surviving-party check.
+
+#### Developer mistake
+
+The music cue was played before determining the result.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H77] | [Yes][T418] | [Yes][B46] | No | No | No | No |
+
+### 118 · Jump Kick always costs one HP on a miss
+
+**Protected** · [CWE-682] · [T421], [B18], [M]
+
+**Before** Crash damage can be only one HP regardless of attack strength.
+
+**After** The branch uses one eighth of the potential damage for both jumping kicks.
+
+#### Developer mistake
+
+Failure discarded the damage needed to calculate the penalty.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T421] | [Yes][B18] | No | [Yes][M] | No | No |
+
+### 119 · Reflect or Light Screen wraps defense
+
+**Protected** · [CWE-190] · [T424], [D21]
+
+**Before** An extreme defense boost can reduce effective defense or produce zero.
+
+**After** Both sides clamp the boosted defense to 999 before scaling.
+
+#### Developer mistake
+
+The doubled stat was narrowed before enforcing a maximum.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D21] |
+
+### 120 · Opposing Reflect changes confusion damage
+
+**Protected** · [CWE-682] · [T424], [D32]
+
+**Before** The opponent’s screen can change how hard a Pokémon hits itself.
+
+**After** Confusion ignores the opponent’s screen.
+
+#### Developer mistake
+
+The self-hit reused an opponent defense adjustment.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T424] | No | No | No | No | [Yes][D32] |
+
+### 121 · Damage calculation freezes
+
+**Protected** · [CWE-369] · [T429], [B08], [D22]
+
+**Before** A very low defending stat can produce a battle lock when the attacker’s stat is high.
+
+**After** The scaled divisor has a minimum of one.
+
+#### Developer mistake
+
+Dividing a defense from one to three by four rounded it to zero.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T429] | [Yes][B08] | No | No | No | [Yes][D22] |
+
+### 122 · Exp. All divides the reward twice
+
+**Protected** · [CWE-682] · [T438], [H23], [B09]
+
+**Before** Using several participants can reduce experience and stat experience across the team.
+
+**After** Each distribution starts from the original reward and excludes fainted recipients where appropriate.
+
+#### Developer mistake
+
+The second pass reused values already divided on the first.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H23] | [Yes][T438] | [Yes][B09] | No | No | No | No |
+
+### 123 · Badge boosts stack repeatedly
+
+**Protected** · [CWE-682] · [T441], [B28]
+
+**Before** Changing a stat can multiply unrelated badge bonuses again.
+
+**After** Each affected stat is rebuilt with its badge bonus applied once.
+
+#### Developer mistake
+
+The recalculation started from an already boosted value.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | [Yes][B28] | No | No | No | No |
+
+### 124 · Stat changes erase or repeat status penalties
+
+**Protected** · [CWE-682] · [T441], [B28], [M]
+
+**Before** Burn or paralysis can disappear from a stat calculation or compound after another change.
+
+**After** Recalculation applies the status penalty once to the proper side.
+
+#### Developer mistake
+
+The updater mixed modified and base stats across unrelated stages.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | [Yes][B28] | No | [Yes][M] | No | No |
+
+### 125 · Cures erase stage changes
+
+**Protected** · [CWE-459] · [T441], [H24]
+
+**Before** Healing a status can erase boosts or leave a penalty behind.
+
+**After** Cures rebuild the active combatant while retaining stages and badges.
+
+#### Developer mistake
+
+The cure path restored raw stats without reconstructing battle modifiers.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H24] | [Yes][T441] | No | No | No | No | No |
+
+### 126 · Stat cap and stage diverge
+
+**Protected** · [CWE-682] · [T441], [M]
+
+**Before** A move can change a stage while the stat is pinned at a limit.
+
+**After** The cap and floor are checked before committing the stage.
+
+#### Developer mistake
+
+The code updated the stage first and inconsistently undid the change.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No |
+
+### 127 · A stat drop raises a capped stat
+
+**Protected** · [CWE-682] · [T441], [M]
+
+**Before** Lowering a boosted stat can expose a value over 999 or make it wrap.
+
+**After** Rebuilding a lowered stat applies the same upper limit as a boost.
+
+#### Developer mistake
+
+The old cap applied in the increasing direction only.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T441] | No | No | [Yes][M] | No | No |
+
+### 128 · Multiple levels skip moves
+
+**Protected** · [CWE-193] · [T461], [B19]
+
+**Before** A large experience award can bypass an intermediate move.
+
+**After** The learner checks every level gained in order.
+
+#### Developer mistake
+
+Only the final level was checked.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T461] | [Yes][B19] | No | No | No | No |
+
+### 129 · Mimic displays impossible PP
+
+**Protected** · [CWE-682] · [T464], [B53]
+
+**Before** The display can show more PP than the copied move’s maximum.
+
+**After** The denominator uses the relevant permanent PP slot outside Transform.
+
+#### Developer mistake
+
+The display used the copied move ID to find a limit that belonged to the original slot.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T464] | [Yes][B53] | No | No | No | No |
+
+### 130 · Learning cancels Mimic
+
+**Protected** · [CWE-668] · [B21]
+
+**Before** A level-up move can erase an unrelated copied move.
+
+**After** Only the learned slot changes in battle.
+
+#### Developer mistake
+
+The level-up code replaced the entire active moveset.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B21] | No | No | No | No |
+
+### 131 · Binding spends PP below zero
+
+**Protected** · [CWE-191] · [T469], [B29], [M], [D20]
+
+**Before** Automatic reuse can turn zero PP into 63 and alter PP Up bits.
+
+**After** A zero PP slot remains zero and the boost bits are preserved.
+
+#### Developer mistake
+
+An unchecked decrement borrowed through a packed byte.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T469] | [Yes][B29] | No | [Yes][M] | No | [Yes][D20] |
+
+### 132 · Mid-turn thaw desynchronizes peers
+
+**Protected** · [CWE-665] · [T472], [B07], [M], [D32]
+
+**Before** A thawed Pokémon can execute a stale command on one console.
+
+**After** Both consoles treat the frozen selection as no action for that turn.
+
+#### Developer mistake
+
+The frozen side retained an old move index when it could not select a move.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T472] | [Yes][B07] | No | [Yes][M] | No | [Yes][D32] |
+
+### 133 · Minimized substitute redraw
+
+**Base** · [T479], [H71], [B56]
+
+**Before** Opening stats can restore the wrong sprite when a minimized user has a decoy.
+
+**In Yellow** Yellow redraws the proper state after leaving the menu.
+
+#### Developer mistake
+
+The older redraw path did not preserve the distinction between the two display states.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H71] | [Yes][T479] | [Yes][B56] | No | No | No | No |
+
+### 134 · Dungeon gets the wrong transition
+
+**Protected** · [CWE-697] · [T484], [H53]
+
+**Before** Some dungeons use the wrong entry animation.
+
+**After** The lookup checks every listed dungeon range.
+
+#### Developer mistake
+
+The scan assumed the ranges were sorted and stopped early.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H53] | [Yes][T484] | No | No | No | No | No |
+
+### 135 · Repeated attacks lose accuracy each turn
+
+**Protected** · [CWE-682] · [T505], [M]
+
+**Before** Rage, Thrash or a similar sequence can get progressively less accurate without a new stat change.
+
+**After** The effective chance is recalculated from the same base each turn.
+
+#### Developer mistake
+
+The modified chance overwrote the base value used on the next turn.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | [Yes][T505] | No | No | [Yes][M] | No | No |
+
+## Menus, map events and audiovisual effects
+
+### 136 · Max Ether and Max Elixir at full PP
+
+**Protected** · [CWE-697] · [H7]
+
+**Before** A fully restored move with PP Ups can appear to need another refill.
+
+**After** The item reports no effect when all targeted PP counts are full.
+
+#### Developer mistake
+
+The comparison included the two bits that encode PP Ups.
+
+[item_effects.asm L2453](../engine/items/item_effects.asm#L2453)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H7] | No | No | No | No | No | No |
+
+### 137 · Psychic wave leaves the screen shifted
+
+**Protected** · [CWE-665], [CWE-459] · [H11]
+
+**Before** The top of the wave can be misaligned and scrolling can outlast the animation.
+
+**After** The effect starts and ends with the correct horizontal offset.
+
+#### Developer mistake
+
+Scroll initialization missed the first scanlines and cleanup omitted the final reset.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H11] | No | No | No | No | No | No |
+
+### 138 · Recall praise after healing
+
+**Protected** · [CWE-191] · [H15]
+
+**Before** A Pokémon recalled with more HP than it started with can receive an inappropriate message.
+
+**After** The default recall message appears after a net gain.
+
+#### Developer mistake
+
+Unsigned subtraction treated a gain as a large loss.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H15] | No | No | No | No | No | No |
+
+### 139 · Wrong move replacement sound
+
+**Base** · [H22]
+
+**Before** Forgetting an old move can play a sound from the wrong bank.
+
+**In Yellow** Yellow selects the intended sound bank and restores the previous one.
+
+#### Developer mistake
+
+The original sound call assumed the needed audio bank was already active.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H22] | No | No | No | No | No | No |
+
+### 140 · Trainer healing leaves an obsolete HUD
+
+**Protected** · [CWE-684] · [H25]
+
+**Before** An opponent can recover HP or lose a status while its display still shows the old condition.
+
+**After** The HUD refreshes after either kind of treatment.
+
+#### Developer mistake
+
+The item changed the record without redrawing the affected fields.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H25] | No | No | No | No | No | No |
+
+### 141 · Cinnabar shore inherits encounters
+
+**Base** · [H27], [W23], [B42], [B43]
+
+**Before** Coastal water can produce Pokémon from another area, including Safari encounters or data left by the catching tutorial.
+
+**In Yellow** Yellow samples the lower-left tile and uses the appropriate encounter terrain.
+
+#### Developer mistake
+
+An inconsistent tile test allowed a shore encounter to use stale land encounter data.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H27] | No | [Yes][W23] | No | No | No | No |
+
+### 142 · Decorative forest grass
+
+**Base** · [H28]
+
+**Before** Some forest grass can appear to have a different encounter rule from the adjoining patch.
+
+**In Yellow** Yellow tests the grass tile beside the decoration.
+
+#### Developer mistake
+
+The earlier sampling point could select the decorative part of a grass block.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H28] | No | No | No | No | No | No |
+
+### 143 · Adding to a full item stack
+
+**Base** · [H30]
+
+**Before** An attempt to add to a stack of 99 can scan beyond the last entry.
+
+**In Yellow** Yellow checks the list terminator and the patch also validates quantities.
+
+#### Developer mistake
+
+The earlier search could continue past the end when a matching stack was full.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H30] | No | No | No | No | No | No |
+
+### 144 · Instant text after the Bike Shop
+
+**Base** · [H31], [G25]
+
+**Before** Leaving the bicycle offer can make unrelated dialogue print instantly.
+
+**In Yellow** Yellow clears fast text on either exit.
+
+#### Developer mistake
+
+A temporary text-speed override survived a menu exit.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H31] | No | [Yes][G25] | No | No | No | No |
+
+### 145 · Sign on the Route 16 boundary
+
+**Protected** · [CWE-684] · [H32]
+
+**Before** Reading the sign from Route 17 can display unrelated text.
+
+**After** Both approaches show the Route 16 sign.
+
+#### Developer mistake
+
+The neighboring map had a sign event without the corresponding text pointer.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H32] | No | No | No | No | No | No |
+
+### 146 · Jump lands on a person
+
+**Protected** · [CWE-754], [CWE-362] · [H35], [W35]
+
+**Before** A ledge jump can put the player on the same square as an NPC.
+
+**After** An occupied destination prevents the jump and walkers wait during the two steps.
+
+#### Developer mistake
+
+Scripted jumps skipped ordinary collision checks and left time for another sprite to enter.
+
+[ledges.asm L42](../engine/overworld/ledges.asm#L42) · [movement.asm L184](../engine/overworld/movement.asm#L184)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H35] | No | [Yes][W35] | No | No | No | No |
+
+### 147 · Bicycle music after a fall
+
+**Protected** · [CWE-459] · [H36], [W29]
+
+**Before** Walking after a fall can sound like riding the bicycle.
+
+**After** The patch ends bicycle music when the ride ends. Yellow also restores map music on dungeon warps.
+
+#### Developer mistake
+
+The falling path could clear the riding state before updating the soundtrack.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H36] | No | [Yes][W29] | No | No | No | No |
+
+### 148 · Escape Rope faces the wrong way
+
+**Protected** · [CWE-688] · [H37]
+
+**Before** The departure spin can turn through unintended directions.
+
+**After** Both spins read the intended sequence.
+
+#### Developer mistake
+
+The caller omitted the direction table address in HL.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H37] | No | No | No | No | No | No |
+
+### 149 · Itemfinder misses coordinate zero
+
+**Latent** · [CWE-193] · [H38]
+
+**Before** A hidden item on the top or left boundary would fall outside the search.
+
+**Exposure and remedy** Include zero when clamping the search. Current hidden items avoid that coordinate and coins use another table.
+
+#### Developer mistake
+
+The lower limit clips a valid zero coordinate.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H38] | No | No | No | No | No | No |
+
+### 150 · Asymmetric NPC roaming
+
+**Latent** · CWE pending verification · [H39]
+
+**Before** A walker can have a different range on opposite sides of its origin.
+
+**Exposure and remedy** Yellow removes the upward lock. A symmetric range would need a specified radius.
+
+#### Developer mistake
+
+The positive and negative displacement tests use different limits.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H39] | No | No | No | No | No | No |
+
+### 151 · NPC vanishes on the screen edge
+
+**Protected** · [CWE-193] · [H40]
+
+**Before** A sprite disappears a tile early on the bottom or right.
+
+**After** The final visible row and column still render.
+
+#### Developer mistake
+
+An inclusive screen edge was treated as the first invisible position.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H40] | No | No | No | No | No | No |
+
+### 152 · NPC pauses for 256 ticks
+
+**Protected** · [CWE-191] · [H41]
+
+**Before** A walker with no delay left can wait a full timer cycle.
+
+**After** A zero timer expires immediately.
+
+#### Developer mistake
+
+Decrementing zero wrapped the timer to 255.
+
+[movement.asm L352](../engine/overworld/movement.asm#L352)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H41] | No | No | No | No | No | No |
+
+### 153 · Wrong side of the binoculars
+
+**Protected** · [CWE-684] · [H43]
+
+**Before** Inspecting gatehouse binoculars from the back can print unrelated text.
+
+**After** All five gates show the intended TV message.
+
+#### Developer mistake
+
+The text routine interpreted a remote address in the local ROM bank.
+
+[Route12Gate2F.asm L72](../scripts/Route12Gate2F.asm#L72)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H43] | No | No | No | No | No | No |
+
+### 154 · Trainer result strings alias
+
+**Protected** · [CWE-688] · [H44]
+
+**Before** A battle can use the same line for two different outcomes.
+
+**After** Each result retains its own dialogue address.
+
+#### Developer mistake
+
+The second text lookup overwrote the register holding the first result.
+
+[trainers.asm L109](../home/trainers.asm#L109)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H44] | No | No | No | No | No | No |
+
+### 155 · Oversized sprites damage the Hall of Fame
+
+**Protected** · [CWE-787] · [H48], [G02]
+
+**Before** Decoding oversized graphics can overwrite the championship record in adjacent save memory.
+
+**After** Each dimension is restricted to one through seven tiles for the shared decoder.
+
+#### Developer mistake
+
+The decoder trusted image dimensions without checking its SRAM allocation.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H48] | No | [Yes][G02] | No | No | No | No |
+
+### 156 · Strength smoke changes another sprite
+
+**Protected** · [CWE-193] · [H50]
+
+**Before** Moving a boulder can change a neighboring sprite’s appearance.
+
+**After** Smoke writes stay inside their own sprite entry.
+
+#### Developer mistake
+
+A backward step reached the preceding sprite’s attributes.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H50] | No | No | No | No | No | No |
+
+### 157 · Surf through a blocking sprite
+
+**Base** · [H52]
+
+**Before** A water move can overlap a person or object.
+
+**In Yellow** Yellow takes the collision path when a sprite blocks the tile.
+
+#### Developer mistake
+
+The water path could ignore an occupied destination.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H52] | No | No | No | No | No | No |
+
+### 158 · Slot graphics read past their end
+
+**Protected** · [CWE-126] · [H54]
+
+**Before** Opening the slots can copy unrelated graphics data.
+
+**After** Both video memory destinations receive exactly 24 tiles.
+
+#### Developer mistake
+
+The transfer count exceeded the available tile data.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H54] | No | No | No | No | No | No |
+
+### 159 · Lucky machine misses the first seven
+
+**Protected** · [CWE-570] · [T243], [H55]
+
+**Before** The first reel ignores a seven during its special stop check.
+
+**After** The reel recognizes the seven.
+
+#### Developer mistake
+
+The branch tested carry where only an equality test could succeed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H55] | [Yes][T243] | No | No | No | No | No |
+
+### 160 · Lucky machine stops on the wrong pair
+
+**Protected** · [CWE-670], [CWE-697] · [T243], [H56]
+
+**Before** The second reel can miss the bonus pair or accept an ordinary match.
+
+**After** Bonus mode seeks matching sevens or bars.
+
+#### Developer mistake
+
+The stop path failed to require both a match and a qualifying symbol.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H56] | [Yes][T243] | No | No | No | No | No |
+
+### 161 · Forty hidden coins pay twenty
+
+**Protected** · [CWE-670] · [H57], [W05]
+
+**Before** The bag gains half the announced number of coins.
+
+**After** The pickup awards 40 and the other denominations retain their values.
+
+#### Developer mistake
+
+The 40-coin event took the 20-coin award path.
+
+[hidden_items.asm L85](../engine/events/hidden_items.asm#L85)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H57] | No | [Yes][W05] | No | No | No | No |
+
+### 162 · Intro star count
+
+**Protected** · [CWE-682] · [H58]
+
+**Before** The opening animation counts stars that are outside the display.
+
+**After** It processes the four visible stars.
+
+#### Developer mistake
+
+The loop included two off-screen entries in the active count.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H58] | No | No | No | No | No | No |
+
+### 163 · Healing monitor copies an extra tile
+
+**Protected** · [CWE-126] · [H59]
+
+**Before** The healing display can pick up data past the monitor graphic.
+
+**After** It copies the two supplied tiles.
+
+#### Developer mistake
+
+The transfer requested three tiles from a two-tile source.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H59] | No | No | No | No | No | No |
+
+### 164 · TM and HM names change on selection
+
+**Protected** · [CWE-665], [CWE-843] · [H60]
+
+**Before** A machine can display the right name in a list and the wrong name when selected.
+
+**After** Selection and display use the same item naming rules.
+
+#### Developer mistake
+
+Selection reused a stale list type and the lookup interpreted IDs from other lists as machines.
+
+[list_menu.asm L149](../home/list_menu.asm#L149) · [names2.asm L43](../home/names2.asm#L43)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H60] | No | No | No | No | No | No |
+
+### 165 · Naming screen ED graphic
+
+**Base** · [H62]
+
+**Before** The ED graphic can be damaged while the screen is drawing.
+
+**In Yellow** Yellow copies the graphic during HBlank.
+
+#### Developer mistake
+
+The original copy could access video memory during a restricted display phase.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H62] | No | No | No | No | No | No |
+
+### 166 · NPC movement pointer carry
+
+**Latent** · [CWE-190] · [H64]
+
+**Before** A different memory layout could send a sprite update to the wrong page.
+
+**Exposure and remedy** A full-width addition would preserve carry. The highest address here is $D4FF in all three builds.
+
+#### Developer mistake
+
+Only the low byte of the address is updated.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H64] | No | No | No | No | No | No |
+
+### 167 · Misaligned collision pair scan
+
+**Protected** · [CWE-193] · [H65]
+
+**Before** The engine can treat portions of adjacent tile pairs as a match.
+
+**After** Each failed comparison advances to the next complete pair.
+
+#### Developer mistake
+
+A failed first comparison left the scanner on the second byte of the same pair.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H65] | No | No | No | No | No | No |
+
+### 168 · Oak walks into a wall
+
+**Unverified** · CWE pending verification · [H68]
+
+**Before** An escort can reportedly continue after missing the lab entrance.
+
+**Expected behavior** The player should enter the lab before the next scene starts. Yellow uses a different opening.
+
+#### Developer mistake
+
+The script checks movement completion without confirming the warp. A missed warp in Yellow remains unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H68] | No | No | No | No | No | No |
+
+### 169 · Faint and trainer sprites tear
+
+**Protected** · [CWE-662] · [H69]
+
+**Before** A sprite can appear split while moving off screen.
+
+**After** Both slides suspend background transfers while shifting the rows.
+
+#### Developer mistake
+
+The display transfer could observe a partially updated picture.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H69] | No | No | No | No | No | No |
+
+### 170 · Final slide tile disappears
+
+**Protected** · [CWE-193] · [H70]
+
+**Before** Part of the opponent vanishes early during the slide.
+
+**After** The last enemy tile stays visible for its full interval. Yellow already handles the player edge.
+
+#### Developer mistake
+
+The boundary comparison excluded tile $30.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H70] | No | No | No | No | No | No |
+
+### 171 · Incomplete sprites during VBlank
+
+**Base** · [H72]
+
+**Before** A display interrupt can copy incomplete sprite data.
+
+**In Yellow** Yellow defers the copy while the updater marks work in progress.
+
+#### Developer mistake
+
+The earlier transfer did not distinguish a complete frame from one under construction.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H72] | No | No | No | No | No | No |
+
+### 172 · Trainer Card transition on a replacement LCD
+
+**Unverified** · CWE pending verification · [H73]
+
+**Before** A modified monochrome display reportedly shows a bad transition.
+
+**Expected behavior** The card should settle cleanly. This hardware combination remains untested.
+
+#### Developer mistake
+
+A display delay has been suggested. The timing requirement has not been established.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H73] | No | No | No | No | No | No |
+
+### 173 · Opponent Double-Edge points the wrong way
+
+**Protected** · [CWE-684] · [H74]
+
+**Before** The opponent’s attack effect travels in the wrong orientation.
+
+**After** The opponent animation flips both axes.
+
+#### Developer mistake
+
+The transformation applied only part of the required reflection.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H74] | No | No | No | No | No | No |
+
+### 174 · Sprite 15 turns after dialogue
+
+**Base** · [H75]
+
+**Before** Speaking to someone can also change a different sprite’s facing.
+
+**In Yellow** Yellow omits the affected helper.
+
+#### Developer mistake
+
+The earlier facing update touched an unrelated sprite slot.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H75] | No | No | No | No | No | No |
+
+### 175 · Pewter guide exits from the wrong square
+
+**Protected** · [CWE-682] · [H76]
+
+**Before** The guide appears offset during his departure.
+
+**After** His exit starts one square to the right of the player.
+
+#### Developer mistake
+
+The initial horizontal coordinate did not match the scripted positions.
+
+[PewterCity.asm L135](../scripts/PewterCity.asm#L135)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H76] | No | No | No | No | No | No |
+
+### 176 · Oak’s Lab music timing
+
+**Unverified** · CWE pending verification · [H78]
+
+**Before** Music can reportedly start incorrectly during the lab sequence.
+
+**Expected behavior** Playback should start reliably across frame boundaries. A timing replay is still needed.
+
+#### Developer mistake
+
+The flag clear immediately precedes playback. An interrupt-related cause remains unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H78] | No | No | No | No | No | No |
+
+### 177 · Hidden item jingle during a fade
+
+**Unverified** · CWE pending verification · [H79]
+
+**Before** A pickup sound may be lost during a music transition.
+
+**Expected behavior** The pickup should remain audible if these events can coincide.
+
+#### Developer mistake
+
+The sound call lacks a fade check. Reachable overlap has not been demonstrated.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H79] | No | No | No | No | No | No |
+
+### 178 · Upward pitch slide jumps
+
+**Protected** · [CWE-682] · [H80]
+
+**Before** A rising note can miss the intended pitch when crossing a byte boundary.
+
+**After** Pitch changes follow the full difference between the two notes.
+
+#### Developer mistake
+
+The calculation discarded a borrow before subtracting the high bytes.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H80] | No | No | No | No | No | No |
+
+### 179 · Articuno and museum cries
+
+**Unverified** · CWE pending verification · [H81], [W30]
+
+**Before** A binocular or museum popup reportedly omits or interrupts a cry.
+
+**Expected behavior** The intended sound should complete. The binocular report is version-specific and local playback needs checking.
+
+#### Developer mistake
+
+The cry precedes one popup and the shared display does not explicitly play a fossil cry. The cause is unresolved.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H81] | No | [Yes][W30] | No | No | No | No |
+
+### 180 · Incorrect cry in Oak’s introduction
+
+**Base** · [H82], [G20]
+
+**Before** The introductory Nidorino in the older games sounds like another species.
+
+**In Yellow** Yellow introduces Pikachu and avoids that sequence.
+
+#### Developer mistake
+
+The earlier script paired a sprite with another species’ sound.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H82] | No | [Yes][G20] | No | No | No | No |
+
+### 181 · Oak’s overlapping instructions
+
+**Base** · [H83], [W45]
+
+**Before** Part of the Poké Ball tutorial can overwrite text already on screen.
+
+**In Yellow** Yellow advances both lines correctly.
+
+#### Developer mistake
+
+The original text did not advance before printing the next instruction.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H83] | No | [Yes][W45] | No | No | No | No |
+
+### 182 · Misleading trade evolution text
+
+**Base** · [H84]
+
+**Before** Dialogue can promise an evolution the trade does not produce.
+
+**In Yellow** Yellow avoids the inaccurate promise.
+
+#### Developer mistake
+
+The wording assumed the traded Pokémon would evolve.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H84] | No | No | No | No | No | No |
+
+### 183 · Route 8 chemistry abbreviation
+
+**Choice** · [H85]
+
+**Before** A trainer uses abbreviated chemistry wording.
+
+**Decision** The existing wording stays as requested.
+
+#### Developer mistake
+
+The concern is editorial. No control-flow or data error was identified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H85] | No | No | No | No | No | No |
+
+### 184 · No lucky machine
+
+**Protected** · [CWE-129] · [T243], [H86]
+
+**Before** Entering the Game Corner can award the bonus to an unusable seat.
+
+**After** Every possible byte selects one of 25 playable machines.
+
+#### Developer mistake
+
+The roll and the one-based machine identifiers used different ranges.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H86] | [Yes][T243] | No | No | No | No | No |
+
+### 185 · Route 8 guard faces the wrong way
+
+**Base** · [H87]
+
+**Before** The player can face away while talking to the guard.
+
+**In Yellow** Yellow turns the player toward the guard.
+
+#### Developer mistake
+
+The scene selected an inconsistent facing direction.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H87] | No | No | No | No | No | No |
+
+### 186 · Trapped in Mr. Fuji’s house
+
+**Protected** · [CWE-665] · [H90]
+
+**Before** The rescue warp can leave the exit unusable.
+
+**After** The player can leave after the rescue.
+
+#### Developer mistake
+
+The special entry path omitted the flag set by normal arrival.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H90] | No | No | No | No | No | No |
+
+### 187 · Tower rival reads extra coordinates
+
+**Protected** · [CWE-125] · [H91]
+
+**Before** The second-floor rival script can interpret following instructions as player positions.
+
+**After** Only the two listed positions qualify.
+
+#### Developer mistake
+
+The coordinate list lacked its required $FF terminator.
+
+[PokemonTower2F.asm L62](../scripts/PokemonTower2F.asm#L62)
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H91] | No | No | No | No | No | No |
+
+### 188 · Mt. Moon battles stay disabled
+
+**Base** · [H92]
+
+**Before** Leaving during the fossil sequence can suppress later encounters.
+
+**In Yellow** Yellow clears the suppression on Fly and dungeon arrivals, including Dig and Escape Rope.
+
+#### Developer mistake
+
+An interrupted event could bypass its usual cleanup.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H92] | No | No | No | No | No | No |
+
+### 189 · Holding A keeps the save dialog open
+
+**Choice** · [H94], [G21]
+
+**Before** The confirmation remains visible until the button is released.
+
+**Decision** Release-to-close remains as requested.
+
+#### Developer mistake
+
+The dialog waits for button release by design. No defect was established.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | [Yes][H94] | No | [Yes][G21] | No | No | No | No |
+
+## Data integrity and exceptional states
+
+### 190 · Empty stack wraps the inventory count
+
+**Protected** · [CWE-20], [CWE-191] · [D43], [G04]
+
+**Before** Removing too many items can leave an empty stack or wrap a count and confuse later menus.
+
+**After** The bag and PC require quantities of 1–99 and reject a debit larger than the stack before moving anything.
+
+#### Developer mistake
+
+Removal trusted the requested quantity and could subtract past zero.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G04] | No | No | No | [Yes][D43] |
+
+### 191 · List cursor leaves the inventory
+
+**Protected** · [CWE-125], [CWE-129] · [D43]
+
+**Before** A damaged count, terminator or swap position can make a list read unrelated memory.
+
+**After** The routines validate the count, terminator and both selected positions before use.
+
+#### Developer mistake
+
+A cursor position or sentinel alone was treated as proof of a valid entry.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D43] |
+
+### 192 · Party list and stored Pokémon disagree
+
+**Protected** · [CWE-20], [CWE-129] · [D44], [G06]
+
+**Before** Menus can name one species while the underlying record describes another.
+
+**After** Save and transfer validation require each occupied record to match the species list. The game rejects existing mismatches.
+
+#### Developer mistake
+
+Checking only the outer count missed contradictions between the two representations.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G06] | No | No | No | [Yes][D44] |
+
+### 193 · Name runs into the next field
+
+**Protected** · [CWE-170] · [D44]
+
+**Before** A damaged trainer or Pokémon name can display unrelated bytes.
+
+**After** Each checked name must end inside its fixed field.
+
+#### Developer mistake
+
+Readers relied on a terminator that had never been verified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] |
+
+### 194 · Damaged PC box becomes trusted
+
+**Protected** · [CWE-354] · [D44]
+
+**Before** A box exchange can overwrite a good box or renew a checksum for unrelated damaged data.
+
+**After** The incoming box is verified first and only the updated box receives a new checksum.
+
+#### Developer mistake
+
+The update trusted data outside the write and recomputed more checksums than it owned.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] |
+
+### 195 · Rejected save looks successful
+
+**Protected** · [CWE-20], [CWE-393] · [D44]
+
+**Before** The player can believe progress was saved even when validation prevented the write.
+
+**After** The game reports rejection and preserves the earlier snapshot when validation fails before writing.
+
+#### Developer mistake
+
+The success message did not depend on the save result.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] |
+
+### 196 · Reordered save bytes escape detection
+
+**Protected** · [CWE-354], [CWE-682] · [D44]
+
+**Before** Swapping bytes can leave an ordinary additive checksum unchanged.
+
+**After** The patched checksum rotates between additions so order affects the result. Collisions remain possible.
+
+#### Developer mistake
+
+A plain sum ignores byte positions.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D44] |
+
+### 197 · Missing item action
+
+**Protected** · [CWE-129], [CWE-476] · [D45]
+
+**Before** An unknown item can select a missing handler or an unrelated action.
+
+**After** Item use checks the ID and the handler before dispatch. Elevator floor labels remain available.
+
+#### Developer mistake
+
+The code assumed every menu value identified a callable item effect.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] |
+
+### 198 · Invalid move disrupts the menu
+
+**Protected** · [CWE-129] · [D45], [B32]
+
+**Before** An unrecognized move can select data beyond the names or move table.
+
+**After** Move lookup falls back to Struggle and the party validator rejects invalid move lists.
+
+#### Developer mistake
+
+Name and effect lookups trusted the move byte independently.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B32] | No | No | No | [Yes][D45] |
+
+### 199 · Invalid map script or movement
+
+**Protected** · [CWE-129], [CWE-822] · [D45]
+
+**Before** A stale saved pointer or invalid script index can run an unrelated event or freeze movement.
+
+**After** Map entry reloads ROM pointers and checks map, script and movement indices.
+
+#### Developer mistake
+
+Saved addresses and indices were accepted without checking the current table.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] |
+
+### 200 · Dialogue runs an unintended command
+
+**Protected** · [CWE-94], [CWE-129] · [D45]
+
+**Before** A malformed dialogue stream can select an unintended handler.
+
+**After** Text indices are bounded and inline code requires a ROM stream.
+
+#### Developer mistake
+
+The interpreter trusted both the command number and the origin of the text.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D45] |
+
+### 201 · Cable transfer escapes its buffer
+
+**Protected** · [CWE-125], [CWE-787] · [D46]
+
+**Before** Malformed incoming link data can read or alter bytes beyond the transfer.
+
+**After** The receiver bounds framing, decoded lengths and offsets and validates the party.
+
+#### Developer mistake
+
+The transfer assumed a correctly framed message and in-range offsets.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D46] |
+
+### 202 · Empty link selection
+
+**Protected** · [CWE-129] · [D46]
+
+**Before** A remote switch or trade can reference a nonexistent party member.
+
+**After** Only occupied slots can participate in either action.
+
+#### Developer mistake
+
+The selection was used before checking it against the received party count.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | No | No | No | No | [Yes][D46] |
+
+### 203 · Encounter changes a bag quantity
+
+**Unverified** · CWE pending verification · [G03]
+
+**Before** An abnormal encounter can change a stack without an item transaction.
+
+**Expected behavior** An encounter should leave inventory intact. Inventory validation alone cannot establish this for malformed encounters.
+
+#### Developer mistake
+
+The report suggests an out-of-range species flag. An independent path in this build remains unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G03] | No | No | No | No |
+
+### 204 · Unexpected Rhydon
+
+**Unverified** · CWE pending verification · [G09]
+
+**Before** An invalid species can become Rhydon during a state change.
+
+**Expected behavior** Invalid saved species are rejected. In-memory conversions have not all been traced.
+
+#### Developer mistake
+
+The report describes fallback behavior for an unknown species. No ordinary encounter has been established.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G09] | No | No | No | No |
+
+### 205 · Time Capsule eligibility mismatch
+
+**Unverified** · CWE pending verification · [G17]
+
+**Before** A later-generation party can reportedly pass a transfer restriction.
+
+**Expected behavior** Both peers should agree on eligibility. A Generation II peer is needed to verify this case.
+
+#### Developer mistake
+
+The local party checks do not establish what the other game accepts.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G17] | No | No | No | No |
+
+### 206 · Trade evolution introduces a later move
+
+**Unverified** · CWE pending verification · [G18]
+
+**Before** An evolution on the other cartridge can introduce a move unavailable in Yellow.
+
+**Expected behavior** Yellow rejects unknown received moves. Evolution order across versions remains untested.
+
+#### Developer mistake
+
+The report depends on when the peer checks moves relative to evolution.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G18] | No | No | No | No |
+
+### 207 · Route 6 enters the wrong event
+
+**Unverified** · CWE pending verification · [W01]
+
+**Before** An interrupted trainer sequence can lead to an unrelated Route 6 event.
+
+**Expected behavior** A normal map entry should start with no pending encounter. The general cancellation guard exists but this variation needs a replay.
+
+#### Developer mistake
+
+An inherited trainer script is a candidate. The exact event transition is unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W01] | No | No | No | No |
+
+### 208 · Walking through solid tiles
+
+**Unverified** · CWE pending verification · [W15]
+
+**Before** Several unrelated interruptions can reportedly leave collision checks disabled.
+
+**Expected behavior** Ordinary walking should resume with normal collision checks after each interruption.
+
+#### Developer mistake
+
+The source groups multiple entry states. No single missing check explains every case.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W15] | No | No | No | No |
+
+### 209 · Shop inventory changes after a malformed name
+
+**Unverified** · CWE pending verification · [W16]
+
+**Before** A damaged item name can appear to change which goods are offered.
+
+**Expected behavior** The bag rejects invalid item IDs. Shop stock should remain independent of damaged names.
+
+#### Developer mistake
+
+A text overrun is suspected. The specific shop path has not been reproduced.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W16] | No | No | No | No |
+
+### 210 · NPCs copy the player’s image
+
+**Unverified** · CWE pending verification · [W31]
+
+**Before** A gate entered outside its normal path can display the player graphic on other characters.
+
+**Expected behavior** Each NPC should retain its own image. Normal gate entry has no confirmed failure.
+
+#### Developer mistake
+
+The report depends on bypassing the gate wall. The exact sprite initialization error is unknown.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W31] | No | No | No | No |
+
+### 211 · Saving on a cut tree
+
+**Unverified** · CWE pending verification · [W32]
+
+**Before** Reloading on a cleared square can put the player on a restored tree.
+
+**Expected behavior** A reload should leave a usable path. The connected-map redraw fix addresses a separate transition.
+
+#### Developer mistake
+
+Map reconstruction can restore vegetation independently of saved player coordinates. The reload case still needs a replay.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W32] | No | No | No | No |
+
+### 212 · Zoo Chansey looks away
+
+**Unverified** · CWE pending verification · [W52]
+
+**Before** Inside the enclosure, Chansey can face away from normal visitors.
+
+**Expected behavior** The public viewing side should keep its intended presentation.
+
+#### Developer mistake
+
+The reported approach requires crossing a wall. No reachable dialogue fault was found.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W52] | No | No | No | No |
+
+### 213 · Battle continues after a capture
+
+**Unverified** · CWE pending verification · [B16]
+
+**Before** An invalid species-zero encounter can stay active after capture.
+
+**Expected behavior** A legitimate capture should end the encounter. This invalid state has not been reproduced.
+
+#### Developer mistake
+
+The report depends on a reserved species value. The termination path remains unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B16] | No | No | No | No |
+
+### 214 · Invalid trainer damages party data
+
+**Unverified** · CWE pending verification · [B36]
+
+**Before** A battle with an invalid opponent can alter unrelated party records.
+
+**Expected behavior** An invalid opponent should be rejected without changing the party. The trainer cancellation fix blocks one precursor.
+
+#### Developer mistake
+
+The report starts outside the valid trainer set. Full coverage of abnormal initialization remains unverified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B36] | No | No | No | No |
+
+### 215 · Battle sprites appear reversed
+
+**Unverified** · CWE pending verification · [B51]
+
+**Before** An unusual species graphic can leave later images facing the wrong way.
+
+**Expected behavior** Each image should get its own orientation. The dimension guard alone does not establish that.
+
+#### Developer mistake
+
+A persistent flip setting is a possible cause. No valid-species trigger was identified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B51] | No | No | No | No |
+
+## Gameplay and presentation choices
+
+### 216 · A second Repel replaces the first
+
+**Choice** · [W10]
+
+**Before** Using another Repel replaces the steps still available.
+
+**Decision** Replacement remains in effect. Extending protection or refusing a second use would change the item rule.
+
+#### Developer mistake
+
+The item writes its duration directly. No stacking rule is specified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W10] | No | No | No | No |
+
+### 217 · Elevator moves on the same floor
+
+**Choice** · [W36]
+
+**Before** Selecting the current floor still plays the ride sequence.
+
+**Decision** The sequence remains available. Skipping it would shorten the interaction.
+
+#### Developer mistake
+
+The menu shares a path for all destinations and the resulting floor is correct.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W36] | No | No | No | No |
+
+### 218 · Stationary characters lack turning art
+
+**Choice** · [W41]
+
+**Before** Some stationary characters never show unused facing directions.
+
+**Decision** Stationary characters retain the existing art and facing rules.
+
+#### Developer mistake
+
+Unused graphics alone establish no missing movement.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W41] | No | No | No | No |
+
+### 219 · Marowak changes between attempts
+
+**Choice** · [B12]
+
+**Before** Retrying the story encounter can produce different individual values.
+
+**Decision** Each attempt still generates its own values.
+
+#### Developer mistake
+
+The encounter shares the normal generation path. A fixed individual would require a new rule.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B12] | No | No | No | No |
+
+### 220 · Low-health alarm interrupts sound
+
+**Choice** · [B25]
+
+**Before** The warning can cut short an audio cue or alter waiting time.
+
+**Decision** Existing audio priority stays in effect.
+
+#### Developer mistake
+
+Competing sounds share a limited set of channels. No replacement priority was specified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B25] | No | No | No | No |
+
+### 221 · Different switch sequences
+
+**Choice** · [B57]
+
+**Before** A switch can look different from the two players’ perspectives.
+
+**Decision** Both views keep their existing recall and send-out sequences.
+
+#### Developer mistake
+
+The two presentation paths differ. A battle-state disagreement has not been demonstrated.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B57] | No | No | No | No |
+
+## Reports specific to other versions
+
+### 222 · Empty party menu
+
+**Other** · [G13]
+
+**Before** Early Japanese games can open a Pokémon list without any members.
+
+**Expected behavior** An empty party should offer no selectable slot.
+
+#### Developer mistake
+
+The report concerns a menu that assumes at least one entry.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G13] | No | No | No | No |
+
+### 223 · Catch into a full box
+
+**Other** · [G14]
+
+**Before** Early Japanese games can process a capture without space in the destination box.
+
+**Expected behavior** A capture should require room in the party or storage.
+
+#### Developer mistake
+
+The reported path lacks an effective capacity check.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G14] | No | No | No | No |
+
+### 224 · Select carries between lists
+
+**Other** · [G15]
+
+**Before** A selection from one list can affect a different menu in early Japanese games.
+
+**Expected behavior** Each menu should start with its own selection state.
+
+#### Developer mistake
+
+The earlier interface reused a pending position across contexts.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G15] | No | No | No | No |
+
+### 225 · Transfer changes species 255
+
+**Other** · [G19]
+
+**Before** A Bank or Transporter conversion can turn an unsupported species into a different one.
+
+**Expected behavior** The transfer service should reject an unsupported identity.
+
+#### Developer mistake
+
+The conversion belongs to an external service. Its implementation was not inspected.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G19] | No | No | No | No |
+
+### 226 · Title screen shows through the player
+
+**Other** · [G22]
+
+**Before** Parts of the Red or Blue title background show through the protagonist.
+
+**Expected behavior** The figure should cover the background where intended.
+
+#### Developer mistake
+
+The report concerns title art or layering in another release. The exact cause was not established.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G22] | No | No | No | No |
+
+### 227 · Trade palette persists
+
+**Base** · [G24]
+
+**Before** Inspecting a Pokémon can leave trade colors on a later screen.
+
+**In Yellow** The source records a correction in Yellow.
+
+#### Developer mistake
+
+The earlier screen transition failed to restore the intended palette.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G24] | No | No | No | No |
+
+### 228 · Jigglypuff has the wrong colors
+
+**Other** · [G26]
+
+**Before** Blue displays Jigglypuff in an unexpected palette.
+
+**Expected behavior** Its colors should match the intended sprite.
+
+#### Developer mistake
+
+The reported palette choice belongs to Blue.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][G26] | No | No | No | No |
+
+### 229 · Fishing produces Dragonite
+
+**Other** · [W18]
+
+**Before** An earlier game can return Dragonite in place of the expected fishing result.
+
+**Expected behavior** Fishing should draw from the local species list.
+
+#### Developer mistake
+
+The incorrect selection is version-specific. The exact instruction was not verified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W18] | No | No | No | No |
+
+### 230 · Pewter escort bypass
+
+**Other** · [W20]
+
+**Before** Earlier games can let the player leave without completing the intended escort.
+
+**Expected behavior** The guide should enforce the same exit condition on every approach.
+
+#### Developer mistake
+
+The old event can be interrupted before movement finishes.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W20] | No | No | No | No |
+
+### 231 · Two rivals on screen
+
+**Other** · [W21]
+
+**Before** Two versions of the rival can appear simultaneously in earlier games.
+
+**Expected behavior** Only the active rival should be visible.
+
+#### Developer mistake
+
+The earlier scene fails to keep the two appearances mutually exclusive.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W21] | No | No | No | No |
+
+### 232 · Unintended eastward jump
+
+**Other** · [W24]
+
+**Before** A Japanese release can permit an eastward jump over a boundary.
+
+**Expected behavior** Only a matching ledge should start a jump.
+
+#### Developer mistake
+
+The report concerns a version-specific jump check. The precise cause is unverified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W24] | No | No | No | No |
+
+### 233 · Silph elevator destinations exchange places
+
+**Other** · [W25]
+
+**Before** Early Japanese games allow a selection to alter the destination list.
+
+**Expected behavior** The floor order should remain fixed.
+
+#### Developer mistake
+
+The earlier list permits a rearrangement operation on fixed data.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W25] | No | No | No | No |
+
+### 234 · One hidden pickup removes several
+
+**Other** · [W26]
+
+**Before** Taking one item in Japanese Red or Green can make other pickups disappear.
+
+**Expected behavior** Each pickup should change only its own flag.
+
+#### Developer mistake
+
+Collection state was shared between unrelated locations.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W26] | No | No | No | No |
+
+### 235 · Starter sequence freezes
+
+**Other** · [W43]
+
+**Before** The earlier lab sequence can stall during starter selection.
+
+**Expected behavior** The script should finish selection and return control.
+
+#### Developer mistake
+
+Yellow uses a different starter script. The earlier stall was not traced here.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W43] | No | No | No | No |
+
+### 236 · Pewter tips sign typo
+
+**Other** · [W46]
+
+**Before** The sign contains a spelling error in earlier releases.
+
+**Expected behavior** The intended word should be spelled correctly.
+
+#### Developer mistake
+
+The error is in the older text asset.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W46] | No | No | No | No |
+
+### 237 · Overworld sprites appear at the wrong coordinates
+
+**Other** · [W47]
+
+**Before** Earlier games can place people away from their map positions.
+
+**Expected behavior** Sprites should appear at their assigned coordinates.
+
+#### Developer mistake
+
+The source describes an earlier placement issue. Its relationship to interrupted initialization remains unconfirmed.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W47] | No | No | No | No |
+
+### 238 · Walking on a water square
+
+**Other** · [W48]
+
+**Before** An earlier release allows a walking character to occupy water.
+
+**Expected behavior** Water entry should require the appropriate travel mode.
+
+#### Developer mistake
+
+The report concerns terrain handling in other versions. The precise check was not verified.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][W48] | No | No | No | No |
+
+### 239 · Swift performs an accuracy check
+
+**Other** · [B37]
+
+**Before** Swift can miss under certain conditions in Japanese releases.
+
+**Expected behavior** International Yellow skips the ordinary accuracy check for Swift.
+
+#### Developer mistake
+
+The older move path conditionally used normal accuracy logic.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B37] | No | No | No | No |
+
+### 240 · Wrong side faints during binding
+
+**Other** · [B39]
+
+**Before** Partial trapping can resolve a knockout against the wrong side in Japanese Red or Green.
+
+**Expected behavior** Only the combatant at zero HP should faint.
+
+#### Developer mistake
+
+The reported sequence loses track of the affected side.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B39] | No | No | No | No |
+
+### 241 · A fainted lead gains experience
+
+**Other** · [B40]
+
+**Before** A knocked-out lead can share the reward in Japanese Red or Green.
+
+**Expected behavior** Only eligible conscious participants should receive that share.
+
+#### Developer mistake
+
+The old eligibility check admitted a fainted participant.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B40] | No | No | No | No |
+
+### 242 · Saffron Gym battle anomalies
+
+**Other** · [B41]
+
+**Before** Japanese Red and Green can enter inconsistent battle states in the Gym.
+
+**Expected behavior** Each encounter should use the appropriate trainer and finish normally.
+
+#### Developer mistake
+
+The report groups older battle scripts. A shared root cause was not established.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B41] | No | No | No | No |
+
+### 243 · Stadium seed and poison interaction
+
+**Other** · [B44]
+
+**Before** Stadium has its own Leech Seed and Toxic interaction.
+
+**Expected behavior** The two effects should calculate their damage independently.
+
+#### Developer mistake
+
+The console battle implementation is separate. The handheld correction only applies to Yellow.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B44] | No | No | No | No |
+
+### 244 · Stadium sleep and recharge
+
+**Other** · [B45]
+
+**Before** Sleep can disrupt recharge in Stadium.
+
+**Expected behavior** Recharge and sleep should both resolve consistently.
+
+#### Developer mistake
+
+This is a console battle-state report. Its code was not inspected.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B45] | No | No | No | No |
+
+### 245 · Status effect recolors the attacker
+
+**Base** · [B55]
+
+**Before** The wrong side can briefly change color when a condition is inflicted.
+
+**In Yellow** The source exempts international Yellow.
+
+#### Developer mistake
+
+The earlier animation applies a palette to the wrong combatant.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B55] | No | No | No | No |
+
+### 246 · Whirlwind text leaves the box
+
+**Other** · [B59]
+
+**Before** The Japanese message can extend beyond its dialogue border.
+
+**Expected behavior** The line should fit the text window.
+
+#### Developer mistake
+
+The affected message layout is specific to the earlier Japanese releases.
+
+| Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Hardening |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No | No | No | No | [Yes][B59] | No | No | No | No |
+
+[B01]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#0_damage_glitch
+[B02]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#1%2F256_miss_glitch
+[B03]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Bide_errors
+[B04]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Catch_rate_RNG_oversight
+[B05]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Counter_glitches
+[B06]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Critical_hit_ratio_error
+[B07]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Defrost_move_forcing
+[B08]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Division_by_0
+[B09]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Exp._All_oversight
+[B10]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Experience_underflow
+[B11]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Ghost_Marowak_bypassing
+[B12]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Ghost_Marowak_stats
+[B13]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#HP_recovery_move_failure
+[B14]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Hyper_Beam_%2B_Freeze_permanent_helplessness
+[B15]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Hyper_Beam_%2B_Sleep_move_glitch
+[B16]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Index_%23000_post-capture
+[B17]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Invulnerability_glitch
+[B18]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Jump_Kick_and_Hi_Jump_Kick%27s_crash_damage
+[B19]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Level-up_learnset_skipping
+[B20]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Mew_glitch
+[B21]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Mimic_level_up_glitch
+[B22]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Mirror_Move_glitch
+[B23]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Psywave_desynchronization
+[B24]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Psywave_infinite_loop
+[B25]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Red_bar_glitch
+[B26]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Rematching_Trainers
+[B27]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Rest_remainder_oversight
+[B28]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Stat_modification_errors
+[B29]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Struggle_bypassing
+[B30]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Substitute_HP_drain_bug
+[B31]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Substitute_%2B_Confusion_glitch
+[B32]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Super_Glitch
+[B33]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Toxic_counter_glitches
+[B34]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Transform_glitches
+[B35]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Trapping_sleep_glitch
+[B36]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#ZZAZZ
+[B37]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Swift_effect_glitch
+[B38]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Evolution_stone_bypassing
+[B39]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Binding_move_wrong_side_fainting_glitch
+[B40]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Fainted_lead_experience_oversight
+[B41]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Saffron_Gym_glitches
+[B42]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Fight_Safari_Zone_Pok%C3%A9mon_trick
+[B43]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Old_man_glitch
+[B44]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Leech_Seed_%2B_Toxic
+[B45]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Sleep_and_Hyper_Beam_recharge_glitch
+[B46]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Battle_draw_theme_oversight
+[B47]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Silent_Indigo_Plateau
+[B48]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Pikachu_cry_in_link_battles
+[B49]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Dual-type_damage_misinformation
+[B50]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Ghost_identity_unveiling
+[B51]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Inverted_sprites
+[B52]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Link_battle_animation_oversight
+[B53]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Mimic_PP_glitch
+[B54]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Poison%2FBurn_animation_with_0_HP
+[B55]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Status_condition_color_oversight
+[B56]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Substitute_and_Minimize_glitch
+[B57]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Switching_animation_oversight
+[B58]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Substitute_sprite_vanishing
+[B59]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Whirlwind_text_box_overflow
+[B60]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Entering_the_first_battle_against_the_rival
+[B61]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#Pikachu_entering_link_battles
+[D18]: bugfix-hardening.md#L18
+[D19]: bugfix-hardening.md#L19
+[D20]: bugfix-hardening.md#L20
+[D21]: bugfix-hardening.md#L21
+[D22]: bugfix-hardening.md#L22
+[D23]: bugfix-hardening.md#L23
+[D24]: bugfix-hardening.md#L24
+[D25]: bugfix-hardening.md#L25
+[D27]: bugfix-hardening.md#L27
+[D28]: bugfix-hardening.md#L28
+[D32]: bugfix-hardening.md#L32
+[D43]: bugfix-hardening.md#L43
+[D44]: bugfix-hardening.md#L44
+[D45]: bugfix-hardening.md#L45
+[D46]: bugfix-hardening.md#L46
+[D55]: bugfix-hardening.md#L55
+[F]: https://forums.serebii.net/threads/the-1st-2nd-generation-games-rules-faq-and-help-thread.645294/
+[G01]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Experience_PC_withdrawing_glitch
+[G02]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Hall_of_Fame_corruption
+[G03]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Item_duplication_glitch
+[G04]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Item_underflow_glitch
+[G05]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Leveling_past_100
+[G06]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Pok%C3%A9mon_merging
+[G07]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Pok%C3%A9mon_Storage_System_cloning
+[G08]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Pok%C3%A9mon_Storage_System_healthy_party_deposit
+[G09]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Rhydon_glitch
+[G10]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Save_corruption
+[G11]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Save_data_carryover
+[G12]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Trade_cloning
+[G13]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Empty_Pok%C3%A9mon_List
+[G14]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Full_Box_glitch
+[G15]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Select_glitches
+[G16]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Friendship_item_effect
+[G17]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Time_Capsule_exploit
+[G18]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Trade_Evolution_learnset_oversight
+[G19]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Pok%C3%A9mon_Bank_hex%3AFF_glitch_Pok%C3%A9mon_glitch
+[G20]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#New-game_Nidorino_cry_oversight
+[G21]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Menu_glitch
+[G22]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Red%27s_transparent_white_pixels
+[G23]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Town_Map_selection_oversight
+[G24]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Trade_menu_palette_glitch
+[G25]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Instant_Text_trick
+[G26]: https://bulbapedia.bulbagarden.net/wiki/List_of_glitches_in_Generation_I#Purple_Jigglypuff_oversight
+[H1]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#moves-that-have-100-accuracy-will-miss-in-1256-uses
+[H10]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#struggle-may-not-function-correctly-if-any-move-has-at-least-one-pp-up
+[H11]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#psychicpsywavenight-shades-animation-doesnt-wiggle-the-top-3-screen-lines
+[H12]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#psywave-can-desync-a-link-battle
+[H13]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#fly-and-dig-do-not-remove-the-invulnerable-status-when-prevented-from-reaching-their-second-stage-by-paralysis-or-confusion-damage
+[H14]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#healing-moves-will-fail-if-max-hp-is-255-or-511-points-higher-than-current-hp
+[H15]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#switch-out-messages-do-not-account-for-underflow
+[H16]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#haze-can-prevent-a-pok%C3%A9mon-from-attacking-after-curing-freeze
+[H17]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#cooltrainerfai-switches-all-the-time-at-10-20%-health-instead-of-25
+[H18]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#blaine-uses-super-potion-even-when-his-pok%C3%A9mon-arent-below-10-health
+[H19]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#transformed-pok%C3%A9mon-are-assumed-to-be-ditto
+[H2]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#moves-that-have-a-100-chance-to-critical-hit-will-not-crit-in-1256-uses
+[H20]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-pok%C3%A9mon-behind-the-ghost-is-identified-as-seen-in-the-pok%C3%A9dex-even-if-you-didnt-use-the-silph-scope-on-it
+[H21]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#ghost-pok%C3%A9mon-can-be-identified-without-the-silph-scope
+[H22]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#move-swap-sound-is-played-in-the-wrong-bank
+[H23]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#exp-all-gives-half-of-the-exp-of-one-participant-instead-of-all-participants
+[H24]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#status-curing-items-remove-stat-modifiers
+[H25]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#ai-trainer-hud-does-not-update-when-it-uses-healing-items
+[H26]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Move-swaps-disallowed-while-transformed
+[H27]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#cinnabar-islands-left-facing-shore-tiles-point-to-invalid-pok%C3%A9mon
+[H28]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#star-grass-tiles-dont-yield-any-pok%C3%A9mon-encounters
+[H29]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#lt-surges-gym-trash-cans-do-not-use-the-proper-trash-cans-for-the-locks
+[H3]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#focus-energy-quarters-the-critical-hit-chance-instead-of-quadrupling-it-when-used
+[H30]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#having-a-stack-of-99-items-and-adding-more-can-cause-memory-corruption
+[H31]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#bicycle-clerk-causes-text-to-appear-instantly
+[H32]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#a-sign-in-route-16-isnt-readable-at-its-front
+[H33]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#a-cuttable-tree-can-return-and-block-the-player-like-it-was-never-cut
+[H34]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#invisible-pcs-and-bench-dudes-exist-at-the-celadon-hotel-and-most-of-the-safari-zone-rest-houses
+[H35]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-player-can-jump-a-ledge-to-land-on-top-of-an-npc
+[H36]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#falling-through-a-hole-on-the-bicycle-doesnt-reset-the-music
+[H37]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#using-the-escape-rope-shows-letters-or-jp-characters-instead-of-the-proper-sprite-on-dmg-and-doesnt-spin-correctly-on-sgb
+[H38]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-item-finder-wont-detect-items-at-x-or-y-coordinate-0
+[H39]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#npcs-on-the-overworld-arent-restricted-correctly
+[H4]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#substitute-may-leave-the-user-with-0-hp-after-its-used
+[H40]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#npcs-can-treat-the-bottom-row-or-the-rightmost-column-of-a-map-as-offscreen
+[H41]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#npc-movement-delay-can-be-higher-than-it-should-be
+[H42]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#npcs-can-randomly-load-at-the-corner-of-the-screen-when-you-first-enter-an-area
+[H43]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#npcs-can-be-stopped-by-holding-down-a-at-the-left-side-of-the-route-12-gate-binoculars
+[H44]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#trainers-end-battle-text-2-isnt-read-correctly
+[H45]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#random-items-can-cause-pok%C3%A9mon-to-evolve
+[H46]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#erroneous-stone-evolutions-can-cause-pok%C3%A9mon-to-evolve
+[H47]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#using-the-pok%C3%A9doll-on-the-ghost-marowak-can-allow-you-to-sequence-break
+[H48]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#glitch-pok%C3%A9mon-can-corrupt-sram
+[H49]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#glitch-moves-can-have-variable-pp
+[H5]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#dual-type-move-effectiveness-may-be-misreported
+[H50]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#smoke-puffs-from-strength-boulders-dont-show-up-correctly
+[H51]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#fainted-parties-can-be-walked-around-with-through-resets-if-poisoned
+[H52]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#collisioncheckonwater-doesnt-properly-check-for-whether-to-surf-or-not
+[H53]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#getbattletransitionid_isdungeonmap-fails-to-recognize-some-maps-as-dungeon-maps
+[H54]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-slot-machines-tile-loading-routine-loads-too-many-tiles
+[H55]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-lucky-slot-machine-in-the-game-corner-doesnt-stop-when-it-should-if-you-get-a-7
+[H56]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-lucky-slot-machine-in-the-game-corner-doesnt-stop-when-it-should-if-there-are-two-7s-or-bars-on-the-middle-or-bottom-of-the-wheel
+[H57]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-hidden-40-coin-stash-in-the-game-corner-only-gives-half
+[H58]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-splash-screen-adds-2-more-stars-than-it-should
+[H59]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-pc-screen-in-the-healing-machine-doesnt-flash-correctly
+[H6]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#hp-draining-moves-and-dream-eater-may-hit-when-they-shouldnt
+[H60]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#getname-applies-to-all-names-rather-than-only-item-names
+[H61]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#wd732-isnt-cleared-when-starting-a-new-game-at-the-cycling-road
+[H62]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#bad-emulators-cause-the-ed-tile-to-not-display-correctly
+[H63]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-player-can-escape-from-the-safari-zone-by-resetting-the-game-or-via-poison-damage
+[H64]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#NPCs-can-receive-the-wrong-movement-byte-and-behave-incorrectly
+[H65]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Tile-collision-detection-while-on-certain-tiles-causes-bad-performance-and-strange-behaviour-if-more-tiles-are-added-to-collision-arrays
+[H66]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Fix-Trainer-Fly-Glitch
+[H67]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Disable-fishing-and-surfing-in-statues
+[H68]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Stuck-in-the-wall-when-following-Oak-to-his-Lab
+[H69]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#sliding-of-trainer-and-pok%C3%A9mon-graphics-can-cause-tearing
+[H7]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#pp-restoring-items-do-not-account-for-pp-ups-when-used
+[H70]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-lower---right-tile-of-pok%C3%A9mon-backsprites-are-deleted-when-sliding-offscreen
+[H71]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#minimize-and-substitute-can-cause-sprite-glitches-with-enemy-pok%C3%A9mon
+[H72]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#oam-updates-can-be-interrupted-by-v-blank
+[H73]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#trainer-card-transition-screens-can-show-brief-garbage-on-dmg
+[H74]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#Double-Edge-looks-weird-when-the-opponent-uses-it
+[H75]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-15th-sprite-on-a-map-can-be-rendered-in-the-wrong-position-when-it-first-shows-onscreen
+[H76]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#pewter-gym-youngster-sprite-glitch
+[H77]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-battle-victory-music-can-sometimes-play-at-the-wrong-time
+[H78]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#prof-oaks-lab-music-can-sometimes-play-with-a-channel-cut-off
+[H79]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-acquired-an-item-jingle-can-sometimes-be-cut-off
+[H8]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#unexpected-counter-damage
+[H80]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-audio-engine-may-borrow-from-the-high-byte-of-the-wrong-frequency
+[H81]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#articunos-cry-may-get-distorted-when-you-see-it-in-the-binoculars-on-route-15fossils-play-their-pok%C3%A9mons-cry-when-they-shouldnt-in-pewter-museum
+[H82]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-prof-oak-introduction-uses-nidorinas-cry-instead-of-nidorinos
+[H83]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-text-used-by-prof-oak-when-he-gives-you-5-pok%C3%A9balls-overwrites-the-second-line-with-the-last-line
+[H84]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#an-in-game-trade-npc-talks-about-an-evolving-raichu
+[H85]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-text-used-by-one-of-the-route-8-battles-has-text-cut-off
+[H86]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-lucky-slot-machine-in-the-game-corner-can-be-the-nonexistent-slot-machine-255--1
+[H87]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#The-player-doesnt-face-the-guard-in-the-route-8-gate-when-stopped-by-him
+[H88]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-lift-key-can-be-immediately-grabbed-after-the-rocket-grunt-drops-it
+[H89]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#the-silph-co-elevator-can-exhibit-strange-behavior-on-the-11th-floor
+[H9]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#bide-damage-doesnt-get-cleared-properly-in-link-battles-if-you-are-the-host
+[H90]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#saving-mr-fuji-and-warping-to-his-house-doesnt-let-you-immediately-leave
+[H91]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#PokemonTower2FRivalEncounterEventCoords-doesnt-have-a-proper-ending-terminator
+[H92]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#battles-can-get-stuck-in-a-disabled-state-causing-softlocks
+[H93]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#saves-corrupted-by-mid-save-shutoff-are-not-handled
+[H94]: https://github.com/pret/pokered/wiki/%5BARCHIVED%5D-Bugs-and-Glitches#multiple-dialogs-are-able-to-be-held-on-screen-with-the-A-button
+[L]: https://archives.glitchcity.info/forums/board-107/thread-7130/page-0.html
+[M]: https://www.smogon.com/resources/competitive/rb/rby_mechanics_guide
+[P23]: bugs_and_glitches.md#L23
+[P38]: bugs_and_glitches.md#L38
+[P56]: bugs_and_glitches.md#L56
+[S]: https://forums.serebii.net/threads/missingno-and-glitches-talk-about-them-here.76413/page-109
+[T1]: tcrf-bugs.md#L1
+[T109]: tcrf-bugs.md#L109
+[T112]: tcrf-bugs.md#L112
+[T116]: tcrf-bugs.md#L116
+[T119]: tcrf-bugs.md#L119
+[T124]: tcrf-bugs.md#L124
+[T154]: tcrf-bugs.md#L154
+[T176]: tcrf-bugs.md#L176
+[T186]: tcrf-bugs.md#L186
+[T196]: tcrf-bugs.md#L196
+[T200]: tcrf-bugs.md#L200
+[T206]: tcrf-bugs.md#L206
+[T228]: tcrf-bugs.md#L228
+[T235]: tcrf-bugs.md#L235
+[T239]: tcrf-bugs.md#L239
+[T243]: tcrf-bugs.md#L243
+[T248]: tcrf-bugs.md#L248
+[T251]: tcrf-bugs.md#L251
+[T258]: tcrf-bugs.md#L258
+[T267]: tcrf-bugs.md#L267
+[T27]: tcrf-bugs.md#L27
+[T272]: tcrf-bugs.md#L272
+[T279]: tcrf-bugs.md#L279
+[T287]: tcrf-bugs.md#L287
+[T294]: tcrf-bugs.md#L294
+[T308]: tcrf-bugs.md#L308
+[T319]: tcrf-bugs.md#L319
+[T324]: tcrf-bugs.md#L324
+[T33]: tcrf-bugs.md#L33
+[T334]: tcrf-bugs.md#L334
+[T337]: tcrf-bugs.md#L337
+[T340]: tcrf-bugs.md#L340
+[T343]: tcrf-bugs.md#L343
+[T350]: tcrf-bugs.md#L350
+[T358]: tcrf-bugs.md#L358
+[T361]: tcrf-bugs.md#L361
+[T373]: tcrf-bugs.md#L373
+[T389]: tcrf-bugs.md#L389
+[T39]: tcrf-bugs.md#L39
+[T394]: tcrf-bugs.md#L394
+[T399]: tcrf-bugs.md#L399
+[T402]: tcrf-bugs.md#L402
+[T410]: tcrf-bugs.md#L410
+[T413]: tcrf-bugs.md#L413
+[T418]: tcrf-bugs.md#L418
+[T421]: tcrf-bugs.md#L421
+[T424]: tcrf-bugs.md#L424
+[T429]: tcrf-bugs.md#L429
+[T438]: tcrf-bugs.md#L438
+[T441]: tcrf-bugs.md#L441
+[T461]: tcrf-bugs.md#L461
+[T464]: tcrf-bugs.md#L464
+[T469]: tcrf-bugs.md#L469
+[T472]: tcrf-bugs.md#L472
+[T479]: tcrf-bugs.md#L479
+[T484]: tcrf-bugs.md#L484
+[T500]: tcrf-bugs.md#L500
+[T505]: tcrf-bugs.md#L505
+[T51]: tcrf-bugs.md#L51
+[T59]: tcrf-bugs.md#L59
+[T6]: tcrf-bugs.md#L6
+[T65]: tcrf-bugs.md#L65
+[T68]: tcrf-bugs.md#L68
+[T72]: tcrf-bugs.md#L72
+[T76]: tcrf-bugs.md#L76
+[T92]: tcrf-bugs.md#L92
+[W01]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#0_ERROR_glitch
+[W02]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Cable_Club_escape
+[W03]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Cycling_Road_access_requirement_bypassing
+[W04]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Game_Corner_10-coin_tile_oversight
+[W05]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Game_Corner_40-coin_tile_oversight
+[W06]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Ghost_Bicycle_glitch
+[W07]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Glitch_City
+[W08]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Invisible_grass_oversight
+[W09]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Professor_Oak%27s_Pok%C3%A9_Balls_glitch
+[W10]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Repel_effect_override
+[W11]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Repel_saving_oversight
+[W12]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Repel_step_counting_oversight
+[W13]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Save_Surf_exploit
+[W14]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Vending_machine_glitch
+[W15]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Walking_through_walls
+[W16]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Yami_shop
+[W17]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Escaping_from_Sea_Cottage_and_Pok%C3%A9mon_Fan_Club
+[W18]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Hooked_Dragonite_glitch
+[W19]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Invisible_PC_access
+[W20]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pewter_Gym_skipping
+[W21]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Rival_twins_glitch
+[W22]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Statue_water_tile_oversight
+[W23]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Shore_surfing_glitch
+[W24]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#East_ledge_oversight
+[W25]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Silph_Co._elevator_entry_swapping
+[W26]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Broken_hidden_items
+[W27]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pikachu_off-screen_glitches
+[W28]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pok%C3%A9dex_assumption_glitch
+[W29]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Victory_Road_Bicycle_music_quirk
+[W30]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Articuno_binoculars_cry_glitch
+[W31]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Changing_NPC_sprites
+[W32]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Cut_glitch
+[W33]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Disabling_NPCs_animation
+[W34]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Invisible_Prof._Oak
+[W35]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Landing_on_an_NPC
+[W36]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Lift_goes_to_the_same_floor
+[W37]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pallet_Town_NPC_misplacement
+[W38]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Perpetual_spinning_animation
+[W39]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pewter_City_NPC_disappearance
+[W40]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Unobtainable_Nugget_in_Safari_Zone_entrance
+[W41]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Unused_overworld_sprites
+[W42]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Walking_through_an_NPC
+[W43]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Freezing_the_game_in_Oak%27s_Laboratory
+[W44]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Lift_Key_overworld_misplacement
+[W45]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Oak_Pok%C3%A9_Ball_delivery_text_overlapping
+[W46]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pewter_City_Trainer_Tips_sign_typo
+[W47]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Overworld_sprite_misplacement
+[W48]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Standing_on_water
+[W49]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Delayed_Pikachu_follow
+[W50]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Freezing_Pikachu
+[W51]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#NPC_over_the_grass
+[W52]: https://bulbapedia.bulbagarden.net/wiki/List_of_overworld_glitches_in_Generation_I#Pok%C3%A9mon_Zoo%27s_Chansey_facing_south
+[Y22]: https://github.com/TiKevin83/pokeyellow/blob/5f683cfcc79cc0aa8bb7fc53c6970568c2f05414/docs/bugs_and_glitches.md#L22
+[Y37]: https://github.com/TiKevin83/pokeyellow/blob/5f683cfcc79cc0aa8bb7fc53c6970568c2f05414/docs/bugs_and_glitches.md#L37
+[Y55]: https://github.com/TiKevin83/pokeyellow/blob/5f683cfcc79cc0aa8bb7fc53c6970568c2f05414/docs/bugs_and_glitches.md#L55
+[Y66]: https://github.com/TiKevin83/pokeyellow/blob/5f683cfcc79cc0aa8bb7fc53c6970568c2f05414/docs/bugs_and_glitches.md#L66
+[CWE-20]: https://cwe.mitre.org/data/definitions/20.html
+[CWE-94]: https://cwe.mitre.org/data/definitions/94.html
+[CWE-125]: https://cwe.mitre.org/data/definitions/125.html
+[CWE-126]: https://cwe.mitre.org/data/definitions/126.html
+[CWE-129]: https://cwe.mitre.org/data/definitions/129.html
+[CWE-170]: https://cwe.mitre.org/data/definitions/170.html
+[CWE-190]: https://cwe.mitre.org/data/definitions/190.html
+[CWE-191]: https://cwe.mitre.org/data/definitions/191.html
+[CWE-193]: https://cwe.mitre.org/data/definitions/193.html
+[CWE-203]: https://cwe.mitre.org/data/definitions/203.html
+[CWE-252]: https://cwe.mitre.org/data/definitions/252.html
+[CWE-287]: https://cwe.mitre.org/data/definitions/287.html
+[CWE-330]: https://cwe.mitre.org/data/definitions/330.html
+[CWE-354]: https://cwe.mitre.org/data/definitions/354.html
+[CWE-362]: https://cwe.mitre.org/data/definitions/362.html
+[CWE-369]: https://cwe.mitre.org/data/definitions/369.html
+[CWE-393]: https://cwe.mitre.org/data/definitions/393.html
+[CWE-457]: https://cwe.mitre.org/data/definitions/457.html
+[CWE-459]: https://cwe.mitre.org/data/definitions/459.html
+[CWE-476]: https://cwe.mitre.org/data/definitions/476.html
+[CWE-570]: https://cwe.mitre.org/data/definitions/570.html
+[CWE-571]: https://cwe.mitre.org/data/definitions/571.html
+[CWE-662]: https://cwe.mitre.org/data/definitions/662.html
+[CWE-664]: https://cwe.mitre.org/data/definitions/664.html
+[CWE-665]: https://cwe.mitre.org/data/definitions/665.html
+[CWE-668]: https://cwe.mitre.org/data/definitions/668.html
+[CWE-670]: https://cwe.mitre.org/data/definitions/670.html
+[CWE-672]: https://cwe.mitre.org/data/definitions/672.html
+[CWE-682]: https://cwe.mitre.org/data/definitions/682.html
+[CWE-684]: https://cwe.mitre.org/data/definitions/684.html
+[CWE-688]: https://cwe.mitre.org/data/definitions/688.html
+[CWE-696]: https://cwe.mitre.org/data/definitions/696.html
+[CWE-697]: https://cwe.mitre.org/data/definitions/697.html
+[CWE-754]: https://cwe.mitre.org/data/definitions/754.html
+[CWE-787]: https://cwe.mitre.org/data/definitions/787.html
+[CWE-822]: https://cwe.mitre.org/data/definitions/822.html
+[CWE-835]: https://cwe.mitre.org/data/definitions/835.html
+[CWE-841]: https://cwe.mitre.org/data/definitions/841.html
+[CWE-843]: https://cwe.mitre.org/data/definitions/843.html
+[CWE-1025]: https://cwe.mitre.org/data/definitions/1025.html

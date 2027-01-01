@@ -16,6 +16,12 @@ TryDoWildEncounter:
 .notStandingOnDoorOrWarpTile
 	callfar IsPlayerJustOutsideMap
 	jr z, .CantEncounter
+; CWE-682 A turn can roll an encounter without taking a step.
+IF DEF(_BUGFIX)
+	ld a, [wMiscFlags]
+	bit BIT_TURNING, a
+	jr nz, .next
+ENDC
 	ld a, [wRepelRemainingSteps]
 	and a
 	jr z, .next

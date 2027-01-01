@@ -250,6 +250,11 @@ ReplaceTreeTileBlock:
 	dec de
 	ld a, [de] ; replacement tile block from matching array entry
 	ld [hl], a
+; CWE-459 The next connected map reloads uncut blocks behind the visible tiles.
+IF DEF(_BUGFIX)
+	ld a, 1
+	ld [wMapHasCutBlock], a
+ENDC
 	ret
 
 INCLUDE "data/tilesets/cut_tree_blocks.asm"

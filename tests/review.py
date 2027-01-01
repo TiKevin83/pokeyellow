@@ -1,4 +1,4 @@
-"""Run the second audit regressions with python tests/review.py pokeyellow.gbc."""
+"""Run the bug audit regressions with python tests/review.py pokeyellow.gbc."""
 
 import argparse
 from pathlib import Path
@@ -438,6 +438,409 @@ class ReviewTests(unittest.TestCase):
                                     ('wBattleMonMoves', [1, 0, 0] if transformed else [1, 0x72, 0x36])]:
                 start = b.address(label)
                 self.assertEqual(list(b.game.memory[start:start + 3]), expected)
+
+
+class ExternalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        b = cls.b = BattleRoutines(ROM)
+        for label in ('PrintText', 'TextScriptEnd', 'DisplayTextID', 'PlayMoveAnimation',
+                      'PlayCurrentMoveAnimation', 'PrintStatText', 'DrawHUDsAndHPBars',
+                      'PrintItemUseTextAndRemoveItem', 'LoadScreenTilesFromBuffer1',
+                      'GBFadeOutToWhite', 'GBFadeInFromWhite', 'UpdateSprites',
+                      'LoadTownMap', 'DrawPlayerOrBirdSprite', 'PlaceString', 'CopyVideoDataDouble',
+                      'EndOfBattle.musicDone'):
+            b.patch(label, [0xc9])
+        b.patch('DisplayTownMap.enterLoop', [0xe1, 0xf1, 0xc9])  # pop hl, pop af, ret
+        b.patch('IsPlayerJustOutsideMap', [0x3e, 1, 0xa7, 0xc9])  # NZ, inside map
+        b.patch('PlayBattleVictoryMusic', [0x3e, 1, 0xea, 0x00, 0xc8, 0xc9])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.b.game.stop(save=False)
+
+    def setUp(self):
+        self.b.reset(0)
+
+    def test_deposit_requires_another_conscious_mon(self):
+        b = self.b
+        for slot in range(6):
+            b.set('wPartyCount', 6)
+            b.set('wWhichPokemon', slot)
+            for conscious in range(6):
+                hp = f'wPartyMon{conscious+1}HP'
+                b.set_hp(hp, 256 if conscious % 2 else 1)
+                b.run('CanDepositMon')
+                self.assertEqual(bool(b.game.register_file.F & 128), slot == conscious)
+                b.set_hp(hp, 0)
+
+    def test_oak_gift_retries_once(self):
+        b = self.b
+        bag = b.address('wNumBagItems')
+        b.game.memory[bag:bag+42] = [20] + [v for i in range(5, 25) for v in (i, 1)] + [255]
+        b.run('OaksLabOak1Text.give_poke_balls', 5)
+        self.assertEqual(b.get('wNumBagItems'), 20)
+        b.game.memory[bag:bag+2] = [0, 255]
+        for _ in range(2):
+            b.run('OaksLabOak1Text.give_poke_balls', 5)
+            self.assertEqual(list(b.game.memory[bag:bag+4]), [1, 4, 5, 255])
+
+    def test_species_count_cannot_skip_parcel(self):
+        b = self.b
+        b.patch('OaksLabOak1Text.check_got_parcel', [0x3e, 1, 0xc9])
+        b.patch('OaksLabOak1Text.already_got_poke_balls', [0xaf, 0xc9])
+        b.set('wPokedexOwned', 3)
+        b.run('OaksLabOak1Text.checkProgress')
+        self.assertEqual(b.game.register_file.A, 1)
+
+    def test_town_map_starts_at_current_entry(self):
+        b = self.b
+        for location, index in ((12, 1), (0x53, 46), (255, 0)):
+            b.set('wCurMap', location)
+            b.run('DisplayTownMap', 3)
+            self.assertEqual(b.get('wWhichTownMapLocation'), index)
+
+    def test_turn_does_not_spend_repel(self):
+        b = self.b
+        b.set('wRepelRemainingSteps', 10)
+        for flags, steps in ((4, 10), (0, 9)):
+            b.set('wMiscFlags', flags)
+            b.run('TryDoWildEncounter.notStandingOnDoorOrWarpTile')
+            self.assertEqual(b.get('wRepelRemainingSteps'), steps)
+
+    def test_gate_locks_the_adjacent_lane(self):
+        b = self.b
+        b.set('wXCoord', 4)
+        b.set('wYCoord', 7)
+        b.set('wBagItems', 255)
+        b.run('Route16Gate1FDefaultScript')
+        self.assertEqual(b.get('wJoyIgnore'), 0xf0)
+        b.run('Route16Gate1FGuardScript')
+        self.assertEqual(b.get('wSimulatedJoypadStatesEnd'), 0x10)
+
+    def test_pickups_and_flag_coordinates(self):
+        b = self.b
+        for area, table, map_id, x, y, fn in (
+                ('GAME_CORNER', 'HiddenCoinCoords', 0x87, 12, 16, 'HiddenCoins'),
+                ('SAFARI_ZONE_GATE', 'HiddenItemCoords', 0x9c, 4, 1, 'HiddenItems')):
+            bank, pos = b.game.symbol_lookup('HiddenEventsFor_' + area)
+            entries = []
+            while b.game.memory[bank, pos] != 255:
+                entry = b.game.memory[bank, pos:pos+6]
+                if entry[:2] == [y, x]:
+                    entries.append(entry[4] + 256 * entry[5])
+                pos += 6
+            self.assertEqual(entries, [b.address(fn)])
+            bank, pos = b.game.symbol_lookup(table)
+            while b.game.memory[bank, pos] != 255:
+                if b.game.memory[bank, pos:pos+3] == [map_id, y, x]:
+                    break
+                pos += 3
+            else:
+                self.fail(table)
+
+    def test_pewter_guide_walks_out_of_view(self):
+        b = self.b
+        bank, pos = b.game.symbol_lookup('MovementData_PewterGymGuyExit')
+        self.assertEqual(list(b.game.memory[bank, pos:pos+10]), [192]*4 + [0]*5 + [255])
+
+    def test_star_grass_and_walking_frame(self):
+        b = self.b
+        b.set('hCurrentSpriteOffset', 16)
+        b.set('wGrassTile', 0x20)
+        start = b.address('wTileMap')
+        b.game.memory[start+1] = 0x34
+        b.game.memory[start+20] = 0x20
+        for walking in (0, 1):
+            b.set('wWalkCounter', walking)
+            b.set('wSprite01StateData1AnimFrameCounter', walking)
+            b.game.register_file.HL = start + 1
+            b.run('CheckSpriteAvailability.spriteVisible')
+            self.assertEqual(b.get('wSprite01StateData2GrassPriority'), 128)
+            self.assertEqual(b.get('wSprite01StateData1ImageIndex'), walking)
+
+    def test_refresh_only_after_cut(self):
+        b = self.b
+        b.patch('OverworldLoopLessDelay', [0xc9])
+        b.patch('RedrawMapView', [0x21, 0x00, 0xc8, 0x34, 0xc9])  # count redraws
+        b.set('wMapHasCutBlock', 1)
+        for _ in range(2):
+            b.run('CheckMapConnections.refreshCutBlocks')
+            self.assertEqual(b.game.memory[0xc800], 1)
+            self.assertEqual(b.get('wMapHasCutBlock'), 0)
+
+    def test_blackout_cancels_pending_trainer(self):
+        b = self.b
+        b.set('wCurMapScript', 1)
+        b.set('wMiscFlags', 1)
+        b.run('ClearVariablesOnEnterMap')
+        b.run('DisplayEnemyTrainerTextAndStartBattle')
+        for label in ('wCurMapScript', 'wCurOpponent', 'wJoyIgnore'):
+            self.assertEqual(b.get(label), 0)
+        self.assertEqual(b.get('wMiscFlags') & 1, 0)
+
+    def test_repeated_lab_exit_requests(self):
+        b = self.b
+        b.set('wYCoord', 6)
+        for _ in range(256):
+            b.run('OaksLabPlayerDontGoAwayScript')
+            self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 1)
+            self.assertEqual(b.get('wSimulatedJoypadStatesEnd'), 64)
+            b.run('GetSimulatedInput')
+            b.run('OaksLabPlayerForcedToWalkBackScript')
+            self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 0)
+
+    def test_heal_skips_bad_move_and_restores_next(self):
+        b = self.b
+        b.set('wPartyCount', 1)
+        b.set('wPartySpecies', 0x54)
+        b.game.memory[b.address('wPartySpecies') + 1] = 255
+        b.set('wPartyMon1Species', 0x54)
+        b.set_hp('wPartyMon1Moves', 0xa601)  # First invalid ID, then Pound.
+        b.set_hp('wPartyMon1PP', 0x4740)  # One PP Up on both slots.
+        b.run('HealParty', 10)
+        self.assertEqual(b.hp('wNormalMaxPPList'), 35)  # Invalid move, then Pound.
+        self.assertEqual(b.hp('wPartyMon1PP'), 0x4740 + 35 + 7)
+
+    def test_tower_revives_follower_before_step(self):
+        b = self.b
+        b.set('wPartyCount', 1)
+        b.set('wPartySpecies', 0x54)
+        b.game.memory[b.address('wPartySpecies') + 1] = 255
+        b.set('wPartyMon1Species', 0x54)
+        b.set_hp('wPartyMon1MaxHP', 25)
+        b.set('wXCoord', 10)
+        b.set('wYCoord', 8)
+        b.run('PokemonTower5FDefaultScript.in_purified_zone', 10)
+        self.assertTrue(b.get('wPikachuSpawnStateFlags') & 128)
+        self.assertEqual(b.get('wSpritePikachuStateData2MapY'), 11)
+        self.assertEqual(b.get('wSpritePikachuStateData2MapX'), 14)
+
+    def test_capped_x_attack(self):
+        b = self.b
+        b.set('wPartyCount', 1)
+        b.set('wPartySpecies', 0x54)
+        b.set('wPartyMon1Species', 0x54)
+        b.set('wIsInBattle', 1)
+        b.set('wCurItem', 0x41)
+        b.set_hp('wBattleMonAttack', 12)
+        b.set_hp('wPlayerMonUnmodifiedAttack', 12)
+        for stage in (13, 7):
+            b.set('wPlayerMonAttackMod', stage)
+            b.run('ItemUseXStat', 10)
+            self.assertEqual(b.get('wPikachuHappiness') > 0, stage == 7)
+
+    def test_sleep_counts_down_after_trapping(self):
+        b = self.b
+        for side, mon in (('Player', 'wBattleMon'), ('Enemy', 'wEnemyMon')):
+            b.set('w' + side + 'SelectedMove', 255)
+            b.set(mon + 'Status', 2)
+            for turns in (1, 0):
+                b.run('Execute' + side + 'Move', 3)
+                self.assertEqual(b.get(mon + 'Status'), turns)
+
+    def test_resistance_and_immunity(self):
+        b = self.b
+        for attack, first, second, damage in ((20, 20, 21, 1), (0, 5, 8, 0), (0, 8, 5, 0)):
+            b.set('wPlayerMoveType', attack)
+            b.set_hp('wEnemyMonType', 256 * first + second)
+            b.set('wDamageMultipliers', 10)
+            b.set_hp('wDamage', 3)
+            b.run('AdjustDamageForMoveType')
+            self.assertEqual(b.hp('wDamage'), damage)
+            self.assertEqual(b.get('wMoveMissed'), int(damage == 0))
+
+    def test_fainted_attacker_skips_residual_damage(self):
+        b = self.b
+        for side, mon in enumerate(('wBattleMon', 'wEnemyMon')):
+            b.set('hWhoseTurn', side)
+            b.set(mon + 'Status', 8)
+            b.set('wAnimationType', 9)
+            b.run('HandlePoisonBurnLeechSeed')
+            self.assertTrue(b.game.register_file.F & 128)
+            self.assertEqual(b.get('wAnimationType'), 9)
+
+    def test_level_boundaries(self):
+        b = self.b
+        b.set('wMonHGrowthRate', 3)  # Medium Slow
+        for level, expected in ((1, 0), (2, 9)):
+            b.game.register_file.D = level
+            b.run('CalcExperience')
+            start = b.address('hExperience')
+            self.assertEqual(list(b.game.memory[start:start+3]), [0, 0, expected])
+        b.set('wLoadedMonSpecies', 0x54)
+        start = b.address('wLoadedMonExp')
+        b.game.memory[start:start+3] = [255]*3
+        b.run('CalcLevelFromExperience', 100)
+        self.assertEqual(b.game.register_file.D, 100)
+        b.game.register_file.HL = b.address('wPartyMon1')
+        b.set('wPartyMon1Level', 255)
+        b.patch('GBPalWhiteOut', [0xc9])
+        b.run('ItemUseMedicine.useRareCandy')
+        self.assertEqual(b.get('wPartyMon1Level'), 255)
+
+    def test_no_damage_no_rage_boost(self):
+        b = self.b
+        b.set('wEnemyBattleStatus2', 64)
+        b.set('wEnemyMonAttackMod', 7)
+        b.set('wPlayerMoveEffect', 0x56)  # Disable
+        b.run('HandleBuildingRage')
+        self.assertEqual(b.get('wEnemyMonAttackMod'), 7)
+        b.set_hp('wDamage', 5)
+        b.set('wPlayerMoveEffect', 0)
+        b.run('HandleBuildingRage', 5)
+        self.assertEqual(b.get('wEnemyMonAttackMod'), 8)
+
+    def test_champion_theme_only_after_evolution(self):
+        b = self.b
+        for trainer, evolved in ((43, 0), (42, 1), (43, 1)):
+            b.set('wTrainerClass', trainer)
+            b.set('wEvolutionOccurred', evolved)
+            b.run('EndOfBattle.resumeVictory')
+            self.assertEqual(b.game.memory[0xc800], int(trainer == 43 and evolved))
+
+
+class ArchiveTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        b = cls.b = BattleRoutines(ROM)
+        for label in ('PrintText', 'TextScriptEnd', 'EnableAutoTextBoxDrawing',
+                      'PrintPredefTextID', 'UpdateSpriteImage', 'PlaySound',
+                      'LoadHoppingShadowOAM', 'DisplayListMenuIDLoop.storeChosenEntry',
+                      'SetSpriteImageIndex', 'PlayDefaultMusic', 'DisplayTextID', 'MoveSprite'):
+            b.patch(label, [0xc9])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.b.game.stop(save=False)
+
+    def setUp(self):
+        self.b.reset(0)
+
+    def test_tower_rival_coordinates(self):
+        b = self.b
+        bank, start = b.game.symbol_lookup('PokemonTower2FRivalEncounterEventCoords')
+        self.assertEqual(list(b.game.memory[bank, start:start + 5]), [5, 15, 6, 14, 255])
+
+    def test_binocular_text_bank(self):
+        b = self.b
+        reg = b.game.register_file
+        bank, addr = b.game.symbol_lookup('RedsHouse1FPrintTVText.WrongSideText')
+        expected = b.game.memory[bank, addr:addr + 5]
+        for facing in (0, 4, 8, 12):
+            b.set('wSpritePlayerStateData1FacingDirection', facing)
+            reg.HL = b.address('Route12Gate2FLeftBinocularsText.Text')
+            normal = reg.HL
+            b.run('GateUpstairsScript_PrintIfFacingUp')
+            if facing == 4:
+                self.assertEqual(reg.HL, normal)
+            else:
+                self.assertEqual(b.game.memory[b.get('hLoadedROMBank'), reg.HL:reg.HL + 5], expected)
+
+    def test_machine_selection_after_move_lookup(self):
+        b = self.b
+        start = b.address('wNameBuffer')
+        for item, prefix in ((196, [0x87, 0x8c]), (201, [0x93, 0x8c])):  # HM01, TM01
+            b.set('wNamedObjectIndex', 1)
+            b.run('GetMoveName')
+            b.set('wListMenuID', 3)
+            b.set('wCurItem', item)
+            b.run('DisplayListMenuIDLoop.skipGettingQuantity', 5)
+            self.assertEqual(b.get('wNameListIndex'), item)
+            self.assertEqual(b.get('wNameListType'), 4)
+            self.assertEqual(list(b.game.memory[start:start + 5]), prefix + [0xf6, 0xf7, 0x50])
+
+    def test_hidden_coin_awards(self):
+        b = self.b
+        for coins, x, y in ((10, 0, 8), (20, 3, 11), (40, 11, 7), (100, 15, 8)):
+            b.reset(0)
+            bag = b.address('wNumBagItems')
+            b.game.memory[bag:bag + 4] = [1, 0x45, 1, 255]  # Coin Case
+            b.set('wCurMap', 0x87)
+            b.set('wHiddenEventFunctionArgument', 0x3b + coins)
+            b.set('wHiddenEventX', x)
+            b.set('wHiddenEventY', y)
+            b.run('HiddenCoins', 3)
+            self.assertEqual(b.hp('wPlayerCoins'), int(str(coins), 16))  # packed BCD
+
+    def test_max_pp_restore(self):
+        b = self.b
+        b.set('wPPRestoreItem', 0x51)  # Max Ether, also used by Max Elixir
+        for move in (0, 166, 255):
+            b.set('wPartyMon1Moves', move)
+            b.set('wPartyMon1PP', 7)
+            b.run('ItemUsePPRestore.restorePP')
+            self.assertTrue(b.game.register_file.F & 128)
+            self.assertEqual(b.get('wMaxPP'), 0)
+            self.assertEqual(b.get('wPartyMon1PP'), 7)
+        b.set('wPartyMon1Moves', 1)  # Pound
+        for boosts, maximum in enumerate((35, 42, 49, 56)):
+            full = (boosts << 6) | maximum
+            for deficit in (0, 1):
+                b.set('wPartyMon1PP', full - deficit)
+                b.run('ItemUsePPRestore.restorePP')
+                self.assertEqual(bool(b.game.register_file.F & 128), deficit == 0)
+                self.assertEqual(b.get('wPartyMon1PP'), full)
+
+    def test_npc_delay(self):
+        b = self.b
+        b.set('hCurrentSpriteOffset', 16)
+        b.set('wSprite01StateData2MovementByte1', 254)  # WALK
+        for delay in (0, 1, 2, 127):
+            b.set('wSprite01StateData1MovementStatus', 2)
+            b.set('wSprite01StateData2MovementDelay', delay)
+            b.run('UpdateSpriteMovementDelay')
+            self.assertEqual(b.get('wSprite01StateData2MovementDelay'), max(0, delay - 1))
+            self.assertEqual(b.get('wSprite01StateData1MovementStatus'), 1 if delay <= 1 else 2)
+
+    def test_trainer_result_pointers(self):
+        b = self.b
+        b.set('wMiscFlags', 1)  # already seen by the trainer
+        b.set_hp('wTrainerHeaderPtr', 0xc800)
+        b.game.memory[0xc808:0xc80c] = [0x34, 0x12, 0x78, 0x56]
+        b.game.register_file.D, b.game.register_file.E = 0x11, 0x22
+        b.run('TalkToTrainer.trainerNotYetFought')
+        self.assertEqual(b.hp('wEndBattleWinTextPointer'), 0x1234)
+        self.assertEqual(b.hp('wEndBattleLoseTextPointer'), 0x5678)
+
+    def test_pewter_guide_exit(self):
+        b = self.b
+        b.run('PewterCityYoungsterShowsPlayerGymScript')
+        self.assertEqual(b.get('wSprite05StateData1XPixels'), 0x50)
+        self.assertEqual(b.get('wSprite05StateData2MapX'), 16)
+
+    def test_ledge_landing(self):
+        b = self.b
+        for facing, button, tile, dx, dy in ((0, 128, 0x37, 0, 1), (8, 32, 0x27, -1, 0),
+                                             (12, 16, 0x0d, 1, 0)):
+            for hidden, offset, allowed in ((False, 0, False), (True, 0, True), (False, 1, True)):
+                b.reset(0)
+                b.set('wXCoord', 6)
+                b.set('wYCoord', 5)
+                b.set('wSpritePlayerStateData1FacingDirection', facing)
+                b.set('hJoyHeld', button)
+                b.set('wNumSprites', 1)
+                b.set('wSprite01StateData1PictureID', 1)
+                b.set('wSprite01StateData1ImageIndex', 255 if hidden else 0)
+                b.set('wSprite01StateData2MapX', 10 + 2 * dx + offset)
+                b.set('wSprite01StateData2MapY', 9 + 2 * dy)
+                at = b.address('wTileMap') + 20 * 9 + 8
+                b.game.memory[at] = 0x2c
+                b.game.memory[at + 2 * (20 * dy + dx)] = tile
+                b.run('HandleLedges')
+                self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 2 if allowed else 0)
+                self.assertEqual(b.get('wSimulatedJoypadStatesEnd'), button if allowed else 0)
+                self.assertEqual(bool(b.get('wMovementFlags') & 64), allowed)
+
+        # A walker can start a step again once the jump ends.
+        b.patch('CanWalkOntoTile', [0xa7, 0xc9])  # and a, ret (passable)
+        b.set('hCurrentSpriteOffset', 16)
+        b.set('wCurSpriteMovement2', 0xd3)  # RIGHT
+        b.set('wSprite01StateData2MapX', 11)
+        for jump_frame, x in ((8, 11), (0, 12)):
+            b.set('wPlayerJumpingYScreenCoordsIndex', jump_frame)
+            b.run('UpdateNPCSprite.randomMovement')
+            self.assertEqual(b.get('wSprite01StateData2MapX'), x)
 
 
 if __name__ == '__main__':

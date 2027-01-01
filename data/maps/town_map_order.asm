@@ -47,3 +47,6 @@ TownMapOrder:
 	db INDIGO_PLATEAU
 	db POWER_PLANT
 TownMapOrderEnd:
+IF DEF(_BUGFIX)
+	db -1 ; CWE-125 Terminate the location search outside the cursor range.
+ENDC

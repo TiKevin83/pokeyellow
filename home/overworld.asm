@@ -657,6 +657,17 @@ CheckMapConnections::
 ; x#SPRITESTATEDATA2_IMAGEBASEOFFSET without loading any tile patterns.
 	call InitMapSprites
 	call LoadTileBlockMap
+; CWE-459 Synchronize both the visible and collision tiles after Cut.
+IF DEF(_BUGFIX)
+.refreshCutBlocks
+	ld a, [wMapHasCutBlock]
+	and a
+	jr z, .viewReady
+	xor a
+	ld [wMapHasCutBlock], a
+	farcall RedrawMapView
+.viewReady
+ENDC
 	jp OverworldLoopLessDelay
 
 .didNotEnterConnectedMap

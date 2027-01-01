@@ -25,6 +25,11 @@ HealParty:
 	ld a, [hl]
 	and a
 	jr z, .nextmove
+; CWE-129 An invalid move from a damaged record has no PP table entry.
+IF DEF(_BUGFIX)
+	cp NUM_ATTACKS + 1
+	jr nc, .nextmove
+ENDC
 
 	dec a
 	ld hl, MON_PP - MON_HP
@@ -46,7 +51,9 @@ HealParty:
 	pop de
 	pop hl
 
+IF !DEF(_BUGFIX)
 	inc de
+ENDC
 	push bc
 	ld b, a
 	ld a, [hl]
@@ -56,6 +63,10 @@ HealParty:
 	pop bc
 
 .nextmove
+; CWE-670 Skipping a slot must still advance to the next move.
+IF DEF(_BUGFIX)
+	inc de
+ENDC
 	dec b
 	jr nz, .pp
 	pop de

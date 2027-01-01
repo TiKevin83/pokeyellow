@@ -132,7 +132,12 @@ PewterCityYoungsterShowsPlayerGymScript:
 	call DisplayTextID
 	ld a, $3c
 	ldh [hSpriteScreenYCoord], a
+; CWE-682 The guide starts his exit one tile to the player's right.
+IF DEF(_BUGFIX)
+	ld a, $50
+ELSE
 	ld a, $40 ; BUG: should load $50, using $40 causes sprite misalignment
+ENDC
 	ldh [hSpriteScreenXCoord], a
 	ld a, 22
 	ldh [hSpriteMapYCoord], a
@@ -154,7 +159,14 @@ MovementData_PewterGymGuyExit:
 	db NPC_MOVEMENT_RIGHT
 	db NPC_MOVEMENT_RIGHT
 	db NPC_MOVEMENT_RIGHT
+; CWE-684 Turn south at the gym path and leave the screen before hiding.
+IF DEF(_BUGFIX)
+REPT 5
+	db NPC_MOVEMENT_DOWN
+ENDR
+ELSE
 	db NPC_MOVEMENT_RIGHT
+ENDC
 	db -1 ; end
 
 PewterCityHideYoungsterScript:

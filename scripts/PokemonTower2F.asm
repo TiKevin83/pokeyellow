@@ -59,7 +59,12 @@ ENDC
 PokemonTower2FRivalEncounterEventCoords:
 	dbmapcoord 15,  5
 	dbmapcoord 14,  6
+; CWE-125 CheckCoords stops on $ff, otherwise it reads the following script.
+IF DEF(_BUGFIX)
+	db -1 ; end
+ELSE
 	db $0F ; end? (should be $ff?)
+ENDC
 
 PokemonTower2FDefeatedRivalScript:
 	ld a, [wIsInBattle]

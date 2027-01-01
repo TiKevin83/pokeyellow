@@ -26,7 +26,17 @@ DisplayTownMap:
 	ld de, TownMapCursor
 	lb bc, BANK(TownMapCursor), (TownMapCursorEnd - TownMapCursor) / TILE_1BPP_SIZE
 	call CopyVideoDataDouble
+; CWE-665 Start scrolling from the location shown, defaulting to Pallet for unlisted maps.
+IF DEF(_BUGFIX)
+	ld a, [wCurMap]
+	ld hl, TownMapOrder
+	ld de, 1
+	call IsInArray
+	ld a, b
+	jr c, .setCursor
+ENDC
 	xor a
+.setCursor
 	ld [wWhichTownMapLocation], a
 	pop af
 	jr .enterLoop

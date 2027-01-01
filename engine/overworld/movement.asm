@@ -181,6 +181,12 @@ UpdateNPCSprite:
 	jr nc, .determineDirection
 	ret
 .randomMovement
+; CWE-362 Don't start a walk into the landing tile between the two jump steps.
+IF DEF(_BUGFIX)
+	ld a, [wPlayerJumpingYScreenCoordsIndex]
+	and a
+	ret nz
+ENDC
 	call GetTileSpriteStandsOn
 	call Random
 .determineDirection
@@ -314,7 +320,6 @@ UpdateSpriteInWalkingAnimation:
 	and $7f
 	ld [hl], a                       ; x#SPRITESTATEDATA2_MOVEMENTDELAY:
 	                                 ; set next movement delay to a random value in [0,$7f]
-	                                 ; note that value 0 actually makes the delay $100 (bug?)
 	dec h ; HIGH(wSpriteStateData1)
 	ldh a, [hCurrentSpriteOffset]
 	inc a
@@ -344,6 +349,12 @@ UpdateSpriteMovementDelay:
 	ld [hl], $0
 	jr .moving
 .tickMoveCounter
+; CWE-191 A zero delay has already expired. Decrementing it would wait 256 ticks.
+IF DEF(_BUGFIX)
+	ld a, [hl]
+	and a
+	jr z, .moving
+ENDC
 	dec [hl]                ; x#SPRITESTATEDATA2_MOVEMENTDELAY
 	jr nz, NotYetMoving
 .moving
@@ -506,11 +517,23 @@ CheckSpriteAvailability:
 	scf
 	jr .done
 .spriteVisible
+IF DEF(_BUGFIX)
+; CWE-682 Use the same bottom-left grass sample as encounters, even under a star tile.
+	ld bc, SCREEN_WIDTH - 1
+	add hl, bc
+	ld c, [hl]
+; CWE-670 Refresh the NPC frame while scrolling. Only defer the grass check.
+	call UpdateSpriteImage
+	ld a, [wWalkCounter]
+	and a
+	ret nz
+ELSE
 	ld c, a
 	ld a, [wWalkCounter]
 	and a
 	jr nz, .done           ; if player is currently walking, we're done
 	call UpdateSpriteImage
+ENDC
 	inc h
 	ldh a, [hCurrentSpriteOffset]
 	add SPRITESTATEDATA2_GRASSPRIORITY
@@ -669,7 +692,7 @@ ENDC
 	call Random
 	ldh a, [hRandomAdd]
 	and $7f
-	ld [hl], a         ; x#SPRITESTATEDATA2_MOVEMENTDELAY: set to a random value in [0,$7f] (again with delay $100 if value is 0)
+	ld [hl], a         ; x#SPRITESTATEDATA2_MOVEMENTDELAY: set to a random value in [0,$7f]
 	scf                ; set carry (marking failure to walk)
 	ret
 

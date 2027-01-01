@@ -82,7 +82,12 @@ HiddenCoins:
 	cp 20
 	jr z, .bcd20
 	cp 40
+; CWE-670 Credit the 40-coin stash at its listed value.
+IF DEF(_BUGFIX)
+	jr z, .bcd40
+ELSE
 	jr z, .bcd20 ; should be bcd40
+ENDC
 	jr .bcd100
 
 .doNotPickUpCoins
@@ -98,7 +103,7 @@ HiddenCoins:
 	ld a, $20
 	ldh [hCoins + 1], a
 	jr .bcdDone
-.bcd40 ; due to a typo, this is never used
+.bcd40
 	ld a, $40
 	ldh [hCoins + 1], a
 	jr .bcdDone
