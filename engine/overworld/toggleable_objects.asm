@@ -94,6 +94,7 @@ InitializeToggleableObjectsFlags:
 ; tests if current object is toggled off/has been hidden
 IsObjectHidden:
 	ldh a, [hCurrentSpriteOffset]
+IsObjectHiddenAtOffset:
 	swap a
 	ld b, a
 	ld hl, wToggleableObjectList

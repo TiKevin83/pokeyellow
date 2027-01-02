@@ -1262,6 +1262,97 @@ class GlitchCityTests(unittest.TestCase):
         self.addCleanup(b.game.stop, save=False)
         b.reset(0)
 
+    def test_surf_landing_checks_map_objects_in_each_direction(self):
+        b = self.b
+        b.patch('PrintText', [0xc9])
+        b.patch('PlayDefaultMusic', [0xc9])
+        b.patch('GBPalWhiteOutWithDelay3', [0xc9])
+        b.patch('LoadWalkingPlayerSpriteGraphics', [0xc9])
+        for facing, (dx, dy) in enumerate(((0, 1), (0, -1), (-1, 0), (1, 0))):
+            b.reset(0)
+            b.set('wXCoord', 10)
+            b.set('wYCoord', 10)
+            b.set('wSpritePlayerStateData1FacingDirection', facing * 4)
+            b.set('wWalkBikeSurfState', 2)
+            b.set('wToggleableObjectList', 255)
+            b.set('wSprite14StateData1PictureID', 1)
+            b.set('wSprite14StateData1ImageIndex', 255)
+            b.set('wSprite14StateData2MapX', 14 + dx)
+            b.set('wSprite14StateData2MapY', 14 + dy)
+            ptr = b.address('wTilesetCollisionPtr')
+            tiles = b.address('Overworld_Coll')
+            b.game.memory[ptr:ptr + 2] = [tiles & 255, tiles >> 8]
+            b.run('ItemUseSurfboard', 3)
+            self.assertEqual(b.get('wWalkBikeSurfState'), 2)
+            self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 0)
+            b.set('wSprite14StateData2MapX', 16)
+            b.run('ItemUseSurfboard', 3)
+            self.assertEqual(b.get('wWalkBikeSurfState'), 0)
+            self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), 1)
+
+    def test_surf_menu_landing_on_route_12(self):
+        # The Start menu covers the TM Pay Day pickup at (14, 35). Choose Surf
+        # from (13, 35), then let the normal sprite and movement checks run.
+        b = self.b
+        mem = b.game.memory
+        for label in ('PlayDefaultMusic', 'PrintText', 'LoadWalkingPlayerSpriteGraphics',
+                      'GBPalWhiteOutWithDelay3', 'PlaySound', 'ReloadMapSpriteTilePatterns',
+                      'LoadTextBoxTilePatterns', 'RunDefaultPaletteCommand', 'DelayFrame',
+                      'LoadGBPal', 'LoadFontTilePatterns', 'CopyScreenTileBufferToVRAM',
+                      'InitMapSprites', 'DisplayTextBoxID', 'GetPartyMonName', 'OverworldLoop',
+                      'OverworldLoopLessDelay.moveAhead2', 'QueuePikachuFollowCommand'):
+            b.patch(label, [0xc9])
+        b.patch('HandleMenuInput', [0x3e, 1, 0xc9])  # press A
+        b.patch('DisplayPartyMenu', [0xaf, 0xc9])  # select first mon
+
+        def pointer(label, address):
+            start = b.address(label)
+            mem[start:start + 2] = [address & 255, address >> 8]
+
+        bank, blocks = b.game.symbol_lookup('Route12_Blocks')
+        for collected in (False, True):
+            b.reset(0)
+            for key, value in dict(
+                wCurMap=0x17, wXCoord=13, wYCoord=35, wCurMapWidth=10,
+                wYBlockCoord=1, wXBlockCoord=1, wPartyCount=1, wFieldMoves=3,
+                wPlayerName=0x50, wWalkBikeSurfState=2, wUpdateSpritesEnabled=1,
+                wSpritePlayerStateData1FacingDirection=12, wObtainedBadges=0x10,
+                wSpritePlayerStateData1PictureID=1, wSpritePlayerStateData2ImageBaseOffset=1,
+                wSpritePlayerStateData1YPixels=60, wSpritePlayerStateData1XPixels=64,
+                wSprite09StateData1PictureID=0x47, wSprite09StateData2ImageBaseOffset=2,
+                wSprite09StateData1YPixels=60, wSprite09StateData1XPixels=80,
+                wSprite09StateData2MapY=39, wSprite09StateData2MapX=18,
+                wSprite09StateData2MovementByte1=255, wSprite09StateData1MovementStatus=2,
+                wSprite09StateData2MovementDelay=50, hTileAnimations=1,
+            ).items():
+                b.set(key, value)
+            obj = b.address('wToggleableObjectList')
+            mem[obj:obj + 3] = [9, 0, 255]
+            b.set('wToggleableObjectFlags', int(collected))
+            tileset, tiles = b.game.symbol_lookup('Overworld_Block')
+            b.set('wTilesetBank', tileset)
+            pointer('wTilesetBlocksPtr', tiles)
+            pointer('wTilesetCollisionPtr', b.address('Overworld_Coll'))
+            dest = b.address('wOverworldMap')
+            pointer('wCurrentTileBlockMapViewPointer', dest + 4)
+            for row in range(6):
+                src = blocks + (15 + row) * 10
+                mem[dest:dest + 10] = mem[bank, src:src + 10]
+                dest += 16
+            b.run('LoadCurrentMapView', 5)
+            b.run('UpdateSprites', 3)
+            self.assertEqual(b.get('wSprite09StateData1ImageIndex') == 255, collected)
+            b.run('OverworldLoopLessDelay.displayDialogue', 20)
+            self.assertEqual(b.get('wTilePlayerStandingOn'), 0x14)
+            self.assertEqual(b.get('wTileInFrontOfPlayer'), 0x3c)
+            self.assertEqual(b.get('wWalkBikeSurfState'), 0 if collected else 2)
+            self.assertEqual(b.get('wSimulatedJoypadStatesIndex'), int(collected))
+            b.run('AreInputsSimulated')
+            if collected:
+                self.assertEqual(b.get('hJoyHeld'), 16)
+                b.run('OverworldLoopLessDelay.checkIfDownButtonIsPressed', 5)
+            self.assertEqual(b.get('wWalkCounter'), 8 if collected else 0)
+
     def test_turn_finishes_before_pc_or_sprite_lookup(self):
         b = self.b
         for label in ('OverworldLoop', 'PrintPredefTextID', 'UpdateSprites'):

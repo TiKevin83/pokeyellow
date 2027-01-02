@@ -744,10 +744,20 @@ ItemUseSurfboard:
 	ldh [hSpriteIndex], a
 	ld d, 16 ; talking range in pixels (normal range)
 	call IsSpriteInFrontOfPlayer2
+IF DEF(_BUGFIX)
+	jr nc, .checkLanding
+	res BIT_FACE_PLAYER, [hl]
+	jr .cannotStopSurfing
+.checkLanding
+; CWE-697 The Start menu can hide the sprite on the landing tile.
+	call .landingOccupied
+	jr nz, .cannotStopSurfing
+ELSE
 	res BIT_FACE_PLAYER, [hl]
 	ldh a, [hSpriteIndex]
 	and a ; is there a sprite in the way?
 	jr nz, .cannotStopSurfing
+ENDC
 	ld hl, TilePairCollisionsWater
 	call CheckForTilePairCollisions
 	jr c, .cannotStopSurfing
@@ -810,6 +820,51 @@ ENDC
 	inc a
 	ld [wSimulatedJoypadStatesIndex], a
 	ret
+
+IF DEF(_BUGFIX)
+; Check map positions even when the menu covers the sprite. Ignore collected
+; items and other toggled-off objects. Pikachu has a separate follower slot.
+.landingOccupied
+	farcall GetCoordsInFrontOfPlayer
+	ld a, d
+	add 4 ; sprite coordinates include the map margin
+	ld d, a
+	ld a, e
+	add 4
+	ld e, a
+	ld hl, wSprite01StateData2MapY
+.loop
+	ld a, [hli]
+	cp d
+	jr nz, .next
+	ld a, [hl]
+	cp e
+	jr nz, .next
+	push hl
+	ld a, l
+	and $f0
+	ld l, a
+	ld h, HIGH(wSpriteStateData1)
+	ld a, [hl] ; picture ID
+	and a
+	jr z, .unused
+	ld a, l
+	call IsObjectHiddenAtOffset
+	pop hl
+	jr nz, .next
+	inc a ; occupied
+	ret
+.unused
+	pop hl
+.next
+	ld a, l
+	add SPRITESTATEDATA2_LENGTH - 1
+	ld l, a
+	cp LOW(wSpritePikachuStateData2MapY)
+	jr c, .loop
+	xor a
+	ret
+ENDC
 
 SurfingGotOnText:
 	text_far _SurfingGotOnText
