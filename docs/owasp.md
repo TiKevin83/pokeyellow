@@ -11,8 +11,8 @@ Rate the reported behavior before the fix. The [catalog status](bugfix-compilati
 | Reports | Critical | High | Medium | Low | Note | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Original Yellow | 3 | 39 | 77 | 60 | 3 | 182 |
-| Provisional | 0 | 2 | 8 | 13 | 0 | 23 |
-| Other releases | 3 | 9 | 30 | 16 | 0 | 58 |
+| Provisional | 0 | 2 | 8 | 12 | 0 | 22 |
+| Other releases | 3 | 9 | 30 | 17 | 0 | 59 |
 | Design choices | 0 | 0 | 2 | 2 | 3 | 7 |
 | All reports | 6 | 50 | 117 | 91 | 6 | 270 |
 
@@ -90,7 +90,7 @@ One project exception keeps cases with zero impact at **Note**, even if they hap
 
 ## Individual ratings
 
-Each title links to the symptom, patch status and evidence. Reports follow the compilation’s topics and retain their original IDs. Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
+Each title links to the symptom, patch status and evidence. The 270 reports retain their original IDs and ratings. Reports that describe different outcomes of the same bug link to a shared entry in the [259-entry compilation](bugfix-compilation.md). Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
 
 - [Storage, rewards and travel](#storage-rewards-and-travel)
 - [Pikachu and the adventure](#pikachu-and-the-adventure)
@@ -107,7 +107,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | --- | --- | --- | --- | --- | --- | ---: |
 | <a name="issue-001"></a>[001 · Box change cloning](bugfix-compilation.md#001--box-change-cloning) · Protected | `6 3 10` | `6 4 9` | Medium | Medium | **Medium** | 6.00 |
 | <a name="issue-002"></a>[002 · Continue accepts an interrupted save](bugfix-compilation.md#002--continue-accepts-an-interrupted-save) · Protected | `8 7 10` | `8 4 10` | High | High | **Critical** | 7.70 |
-| <a name="issue-003"></a>[003 · New game inherits an old party](bugfix-compilation.md#003--new-game-inherits-an-old-party) · Protected | `8 6 10` | `5 3 8` | High | Medium | **High** | 6.70 |
+| <a name="issue-003"></a>[003 · New game inherits an old party](bugfix-compilation.md#002--continue-accepts-an-interrupted-save) · Protected | `8 6 10` | `5 3 8` | High | Medium | **High** | 6.70 |
 | <a name="issue-004"></a>[004 · Reset during a trade](bugfix-compilation.md#004--reset-during-a-trade) · Mitigated | `7 3 10` | `6 4 8` | Medium | Medium | **Medium** | 6.15 |
 | <a name="issue-005"></a>[005 · Depositing the last conscious Pokémon](bugfix-compilation.md#005--depositing-the-last-conscious-pokémon) · Changed | `4 2 3` | `10 8 7` | Low | High | **Medium** | 5.25 |
 | <a name="issue-006"></a>[006 · PC withdrawal never returns](bugfix-compilation.md#006--pc-withdrawal-never-returns) · Changed | `7 5 6` | `10 1 4` | Medium | Medium | **Medium** | 5.70 |
@@ -130,7 +130,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-023"></a>[023 · Delayed Pikachu after the Tower heal](bugfix-compilation.md#023--delayed-pikachu-after-the-tower-heal) · Changed | `1 0 1` | `8 5 4` | Low | Medium | **Low** | 2.75 |
 | <a name="issue-024"></a>[024 · Forest Lass floats above grass](bugfix-compilation.md#024--forest-lass-floats-above-grass) · Changed | `1 0 1` | `10 10 4` | Low | High | **Medium** | 3.80 |
 | <a name="issue-025"></a>[025 · Sprites disappear during repeated lab exits](bugfix-compilation.md#025--sprites-disappear-during-repeated-lab-exits) · Not reproduced | `2 1 2` | `3 6 4` | Low | Medium | **Low** | 2.75 |
-| <a name="issue-026"></a>[026 · A cave trainer can be challenged repeatedly](bugfix-compilation.md#026--a-cave-trainer-can-be-challenged-repeatedly) · Protected | `6 4 6` | `7 3 6` | Medium | Medium | **Medium** | 5.30 |
+| <a name="issue-026"></a>[026 · A cave trainer can be challenged repeatedly](bugfix-compilation.md#052--trainer-fly-and-unexpected-encounters) · Protected | `6 4 6` | `7 3 6` | Medium | Medium | **Medium** | 5.30 |
 | <a name="issue-027"></a>[027 · Double resistance becomes a miss](bugfix-compilation.md#027--double-resistance-becomes-a-miss) · Changed | `3 0 1` | `9 4 5` | Low | Medium | **Low** | 3.35 |
 | <a name="issue-028"></a>[028 · Sleep never counts down after trapping](bugfix-compilation.md#028--sleep-never-counts-down-after-trapping) · Changed | `7 2 4` | `8 3 6` | Medium | Medium | **Medium** | 5.00 |
 | <a name="issue-029"></a>[029 · Silence after beating the Champion](bugfix-compilation.md#029--silence-after-beating-the-champion) · Changed | `1 0 1` | `9 3 5` | Low | Medium | **Low** | 2.70 |
@@ -154,8 +154,8 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-040"></a>[040 · Sleeping Pikachu left in Pewter](bugfix-compilation.md#040--sleeping-pikachu-left-in-pewter) · Protected | `3 1 4` | `9 5 5` | Low | Medium | **Low** | 4.15 |
 | <a name="issue-041"></a>[041 · A dancing Pikachu freezes after a jump](bugfix-compilation.md#041--a-dancing-pikachu-freezes-after-a-jump) · Protected | `2 0 1` | `7 4 5` | Low | Medium | **Low** | 2.80 |
 | <a name="issue-042"></a>[042 · First rival battle shows the wrong entry](bugfix-compilation.md#042--first-rival-battle-shows-the-wrong-entry) · Protected | `1 0 1` | `10 10 4` | Low | High | **Medium** | 3.80 |
-| <a name="issue-043"></a>[043 · Link partners see different Pikachu entrances](bugfix-compilation.md#043--link-partners-see-different-pikachu-entrances) · Protected | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
-| <a name="issue-044"></a>[044 · Link partners hear different Pikachu cries](bugfix-compilation.md#044--link-partners-hear-different-pikachu-cries) · Protected | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
+| <a name="issue-043"></a>[043 · Link partners see different Pikachu entrances](bugfix-compilation.md#043--link-partners-see-and-hear-different-pikachu-entrances) · Protected | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
+| <a name="issue-044"></a>[044 · Link partners hear different Pikachu cries](bugfix-compilation.md#043--link-partners-see-and-hear-different-pikachu-entrances) · Protected | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
 | <a name="issue-045"></a>[045 · Pikachu lights up Rock Tunnel](bugfix-compilation.md#045--pikachu-lights-up-rock-tunnel) · Protected | `3 3 2` | `9 6 6` | Low | High | **Medium** | 4.50 |
 | <a name="issue-046"></a>[046 · Orange portrait box in darkness](bugfix-compilation.md#046--orange-portrait-box-in-darkness) · Protected | `1 0 1` | `9 6 4` | Low | Medium | **Low** | 3.05 |
 | <a name="issue-047"></a>[047 · Water graphics damage Pikachu’s image](bugfix-compilation.md#047--water-graphics-damage-pikachus-image) · Base | `1 0 1` | `9 5 4` | Low | Medium | **Low** | 2.90 |
@@ -205,9 +205,9 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-085"></a>[085 · Mirror Move trapping desynchronization](bugfix-compilation.md#085--mirror-move-trapping-desynchronization) · Protected | `7 1 4` | `8 3 6` | Medium | Medium | **Medium** | 4.80 |
 | <a name="issue-086"></a>[086 · Transform move rearrangement leaks into party data](bugfix-compilation.md#086--transform-move-rearrangement-leaks-into-party-data) · Base | `7 3 10` | `10 5 7` | Medium | High | **High** | 6.80 |
 | <a name="issue-087"></a>[087 · Every transformed capture becomes Ditto](bugfix-compilation.md#087--every-transformed-capture-becomes-ditto) · Protected | `6 3 9` | `10 3 7` | Medium | Medium | **Medium** | 6.10 |
-| <a name="issue-088"></a>[088 · Learning erases Transform](bugfix-compilation.md#088--learning-erases-transform) · Protected | `4 1 3` | `9 2 5` | Low | Medium | **Low** | 3.80 |
+| <a name="issue-088"></a>[088 · Learning erases Transform](bugfix-compilation.md#088--learning-a-move-erases-copied-moves) · Protected | `4 1 3` | `9 2 5` | Low | Medium | **Low** | 3.80 |
 | <a name="issue-089"></a>[089 · Transform refunds PP to the wrong slot](bugfix-compilation.md#089--transform-refunds-pp-to-the-wrong-slot) · Protected | `4 1 5` | `8 2 4` | Low | Medium | **Low** | 3.85 |
-| <a name="issue-090"></a>[090 · Transform redraw uses Ditto colors](bugfix-compilation.md#090--transform-redraw-uses-ditto-colors) · Protected | `1 0 1` | `10 3 4` | Low | Medium | **Low** | 2.75 |
+| <a name="issue-090"></a>[090 · Transform redraw uses Ditto colors](bugfix-compilation.md#090--transform-redraw-uses-ditto-colors) · Base | `1 0 1` | `10 3 4` | Low | Medium | **Low** | 2.75 |
 | <a name="issue-091"></a>[091 · Transformed criticals use original stats](bugfix-compilation.md#091--transformed-criticals-use-original-stats) · Protected | `5 1 2` | `4 4 4` | Low | Medium | **Low** | 3.35 |
 | <a name="issue-092"></a>[092 · Repeated Transform changes permanent DVs](bugfix-compilation.md#092--repeated-transform-changes-permanent-dvs) · Protected | `8 4 10` | `9 3 8` | High | Medium | **High** | 6.90 |
 | <a name="issue-093"></a>[093 · Endless Transform battle](bugfix-compilation.md#093--endless-transform-battle) · Protected | `6 3 4` | `9 3 6` | Medium | Medium | **Medium** | 5.10 |
@@ -217,12 +217,12 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-097"></a>[097 · Draining through a substitute](bugfix-compilation.md#097--draining-through-a-substitute) · Protected | `5 1 2` | `9 5 6` | Low | High | **Medium** | 4.45 |
 | <a name="issue-098"></a>[098 · Confusion hurts the opposite substitute](bugfix-compilation.md#098--confusion-hurts-the-opposite-substitute) · Protected | `5 1 2` | `6 3 6` | Low | Medium | **Low** | 3.70 |
 | <a name="issue-099"></a>[099 · Status moves pass through a substitute](bugfix-compilation.md#099--status-moves-pass-through-a-substitute) · Protected | `6 2 3` | `9 6 8` | Medium | High | **High** | 5.40 |
-| <a name="issue-100"></a>[100 · Explosion survives a broken decoy](bugfix-compilation.md#100--explosion-survives-a-broken-decoy) · Protected | `7 2 3` | `10 5 8` | Medium | High | **High** | 5.65 |
-| <a name="issue-101"></a>[101 · Recoil disappears on a decoy break](bugfix-compilation.md#101--recoil-disappears-on-a-decoy-break) · Protected | `5 1 2` | `10 5 7` | Low | High | **Medium** | 4.70 |
-| <a name="issue-102"></a>[102 · Hyper Beam skips recovery on a decoy](bugfix-compilation.md#102--hyper-beam-skips-recovery-on-a-decoy) · Protected | `5 1 2` | `10 5 7` | Low | High | **Medium** | 4.70 |
-| <a name="issue-103"></a>[103 · Pay Day loses its payout](bugfix-compilation.md#103--pay-day-loses-its-payout) · Protected | `3 1 4` | `10 4 4` | Low | Medium | **Low** | 4.05 |
-| <a name="issue-104"></a>[104 · Secondary confusion disappears on a break](bugfix-compilation.md#104--secondary-confusion-disappears-on-a-break) · Protected | `3 1 1` | `10 4 3` | Low | Medium | **Low** | 3.50 |
-| <a name="issue-105"></a>[105 · Multi-hit sequence stops at a decoy](bugfix-compilation.md#105--multi-hit-sequence-stops-at-a-decoy) · Protected | `4 1 1` | `10 5 6` | Low | High | **Medium** | 4.20 |
+| <a name="issue-100"></a>[100 · Explosion survives a broken decoy](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `7 2 3` | `10 5 8` | Medium | High | **High** | 5.65 |
+| <a name="issue-101"></a>[101 · Recoil disappears on a decoy break](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `5 1 2` | `10 5 7` | Low | High | **Medium** | 4.70 |
+| <a name="issue-102"></a>[102 · Hyper Beam skips recovery on a decoy](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `5 1 2` | `10 5 7` | Low | High | **Medium** | 4.70 |
+| <a name="issue-103"></a>[103 · Pay Day loses its payout](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `3 1 4` | `10 4 4` | Low | Medium | **Low** | 4.05 |
+| <a name="issue-104"></a>[104 · Secondary confusion disappears on a break](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `3 1 1` | `10 4 3` | Low | Medium | **Low** | 3.50 |
+| <a name="issue-105"></a>[105 · Multi-hit sequence stops at a decoy](bugfix-compilation.md#100--breaking-a-substitute-cancels-move-effects) · Protected | `4 1 1` | `10 5 6` | Low | High | **Medium** | 4.20 |
 | <a name="issue-106"></a>[106 · Leech Seed amplifies Toxic](bugfix-compilation.md#106--leech-seed-amplifies-toxic) · Protected | `7 3 4` | `10 6 9` | Medium | High | **High** | 6.25 |
 | <a name="issue-107"></a>[107 · Toxic survives a cure](bugfix-compilation.md#107--toxic-survives-a-cure) · Protected | `6 2 3` | `9 4 7` | Medium | Medium | **Medium** | 5.00 |
 | <a name="issue-108"></a>[108 · Blaine wastes healing items](bugfix-compilation.md#108--blaine-wastes-healing-items) · Base | `4 2 2` | `9 6 5` | Low | High | **Medium** | 4.45 |
@@ -247,7 +247,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-127"></a>[127 · A stat drop raises a capped stat](bugfix-compilation.md#127--a-stat-drop-raises-a-capped-stat) · Protected | `6 1 3` | `10 2 5` | Medium | Medium | **Medium** | 4.45 |
 | <a name="issue-128"></a>[128 · Multiple levels skip moves](bugfix-compilation.md#128--multiple-levels-skip-moves) · Protected | `6 3 9` | `10 6 8` | Medium | High | **High** | 6.65 |
 | <a name="issue-129"></a>[129 · Mimic displays impossible PP](bugfix-compilation.md#129--mimic-displays-impossible-pp) · Protected | `2 0 1` | `10 6 5` | Low | High | **Medium** | 3.55 |
-| <a name="issue-130"></a>[130 · Learning cancels Mimic](bugfix-compilation.md#130--learning-cancels-mimic) · Protected | `4 1 3` | `9 3 4` | Low | Medium | **Low** | 3.85 |
+| <a name="issue-130"></a>[130 · Learning cancels Mimic](bugfix-compilation.md#088--learning-a-move-erases-copied-moves) · Protected | `4 1 3` | `9 3 4` | Low | Medium | **Low** | 3.85 |
 | <a name="issue-131"></a>[131 · Binding spends PP below zero](bugfix-compilation.md#131--binding-spends-pp-below-zero) · Protected | `6 2 7` | `10 4 7` | Medium | High | **High** | 5.75 |
 | <a name="issue-132"></a>[132 · Mid-turn thaw desynchronizes peers](bugfix-compilation.md#132--mid-turn-thaw-desynchronizes-peers) · Protected | `7 1 4` | `4 2 5` | Medium | Medium | **Medium** | 3.95 |
 | <a name="issue-133"></a>[133 · Minimized substitute redraw](bugfix-compilation.md#133--minimized-substitute-redraw) · Base | `1 0 1` | `10 4 4` | Low | Medium | **Low** | 2.90 |
@@ -271,7 +271,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-145"></a>[145 · Sign on the Route 16 boundary](bugfix-compilation.md#145--sign-on-the-route-16-boundary) · Protected | `1 0 1` | `10 5 4` | Low | Medium | **Low** | 3.05 |
 | <a name="issue-146"></a>[146 · Jump lands on a person](bugfix-compilation.md#146--jump-lands-on-a-person) · Protected | `3 1 2` | `6 4 6` | Low | Medium | **Low** | 3.35 |
 | <a name="issue-147"></a>[147 · Bicycle music after a fall](bugfix-compilation.md#147--bicycle-music-after-a-fall) · Protected | `1 0 2` | `10 6 5` | Low | High | **Medium** | 3.45 |
-| <a name="issue-148"></a>[148 · Escape Rope faces the wrong way](bugfix-compilation.md#148--escape-rope-faces-the-wrong-way) · Protected | `1 0 1` | `10 6 3` | Low | High | **Medium** | 3.10 |
+| <a name="issue-148"></a>[148 · Escape Rope faces the wrong way](bugfix-compilation.md#148--escape-spins-show-wrong-directions-or-letters) · Protected | `1 0 1` | `10 6 3` | Low | High | **Medium** | 3.10 |
 | <a name="issue-149"></a>[149 · Itemfinder misses coordinate zero](bugfix-compilation.md#149--itemfinder-misses-coordinate-zero) · Latent | `2 1 1` | `10 0 2` | Low | Medium | **Low** | 2.55 |
 | <a name="issue-150"></a>[150 · Asymmetric NPC roaming](bugfix-compilation.md#150--asymmetric-npc-roaming) · Latent | `2 0 2` | `6 4 2` | Low | Medium | **Low** | 2.50 |
 | <a name="issue-151"></a>[151 · NPC vanishes on the screen edge](bugfix-compilation.md#151--npc-vanishes-on-the-screen-edge) · Protected | `1 0 1` | `10 7 4` | Low | High | **Medium** | 3.35 |
@@ -281,6 +281,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-155"></a>[155 · Oversized sprites damage the Hall of Fame](bugfix-compilation.md#155--oversized-sprites-damage-the-hall-of-fame) · Protected | `5 2 10` | `10 1 8` | Medium | Medium | **Medium** | 5.60 |
 | <a name="issue-156"></a>[156 · Strength smoke changes another sprite](bugfix-compilation.md#156--strength-smoke-changes-another-sprite) · Protected | `1 0 1` | `8 4 4` | Low | Medium | **Low** | 2.60 |
 | <a name="issue-157"></a>[157 · Surf through a blocking sprite](bugfix-compilation.md#157--surf-through-a-blocking-sprite) · Base | `4 3 2` | `9 5 6` | Low | High | **Medium** | 4.60 |
+| <a name="issue-238"></a>[238 · Walking on a water square](bugfix-compilation.md#238--walking-on-a-water-square) · Protected | `3 2 2` | `9 4 6` | Low | Medium | **Low** | 4.00 |
 | <a name="issue-158"></a>[158 · Slot graphics read past their end](bugfix-compilation.md#158--slot-graphics-read-past-their-end) · Protected | `1 0 1` | `10 7 2` | Low | High | **Medium** | 3.15 |
 | <a name="issue-159"></a>[159 · Lucky machine misses the first seven](bugfix-compilation.md#159--lucky-machine-misses-the-first-seven) · Protected | `3 1 2` | `6 4 3` | Low | Medium | **Low** | 3.05 |
 | <a name="issue-160"></a>[160 · Lucky machine stops on the wrong pair](bugfix-compilation.md#160--lucky-machine-stops-on-the-wrong-pair) · Protected | `3 1 2` | `6 4 3` | Low | Medium | **Low** | 3.05 |
@@ -317,7 +318,7 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-262"></a>[262 · Copyright screen copies an extra tile](bugfix-compilation.md#262--copyright-screen-copies-an-extra-tile) · Protected | `0 0 0` | `10 10 1` | Low | High | **Note** | 3.10 |
 | <a name="issue-263"></a>[263 · Perfect pitch loses the high byte increment](bugfix-compilation.md#263--perfect-pitch-loses-the-high-byte-increment) · Protected | `1 0 1` | `10 2 2` | Low | Medium | **Low** | 2.40 |
 | <a name="issue-265"></a>[265 · Scrambled tiles on entering the Trade Center](bugfix-compilation.md#265--scrambled-tiles-on-entering-the-trade-center) · Changed | `1 0 1` | `4 4 3` | Low | Medium | **Low** | 1.90 |
-| <a name="issue-266"></a>[266 · Letters replace the player during an escape](bugfix-compilation.md#266--letters-replace-the-player-during-an-escape) · Protected | `1 0 1` | `7 7 4` | Low | Medium | **Low** | 2.90 |
+| <a name="issue-266"></a>[266 · Letters replace the player during an escape](bugfix-compilation.md#148--escape-spins-show-wrong-directions-or-letters) · Protected | `1 0 1` | `7 7 4` | Low | Medium | **Low** | 2.90 |
 | <a name="issue-267"></a>[267 · Game Freak logo flickers during the star animation](bugfix-compilation.md#267--game-freak-logo-flickers-during-the-star-animation) · Changed | `1 0 1` | `8 8 3` | Low | High | **Medium** | 3.10 |
 
 ### Data integrity and exceptional states
@@ -384,7 +385,6 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-235"></a>[235 · Starter sequence freezes](bugfix-compilation.md#235--starter-sequence-freezes) · Other | `7 5 4` | `8 4 6` | Medium | Medium | **Medium** | 5.75 |
 | <a name="issue-236"></a>[236 · Pewter tips sign typo](bugfix-compilation.md#236--pewter-tips-sign-typo) · Other | `1 0 1` | `10 8 6` | Low | High | **Medium** | 3.70 |
 | <a name="issue-237"></a>[237 · Overworld sprites appear at the wrong coordinates](bugfix-compilation.md#237--overworld-sprites-appear-at-the-wrong-coordinates) · Other | `3 1 2` | `7 4 5` | Low | Medium | **Low** | 3.40 |
-| <a name="issue-238"></a>[238 · Walking on a water square](bugfix-compilation.md#238--walking-on-a-water-square) · Unverified | `3 2 2` | `9 4 6` | Low | Medium | **Low** | 4.00 |
 | <a name="issue-239"></a>[239 · Swift performs an accuracy check](bugfix-compilation.md#239--swift-performs-an-accuracy-check) · Other | `5 1 1` | `5 6 6` | Low | Medium | **Low** | 3.85 |
 | <a name="issue-240"></a>[240 · Wrong side faints during binding](bugfix-compilation.md#240--wrong-side-faints-during-binding) · Other | `7 2 4` | `9 4 6` | Medium | Medium | **Medium** | 5.30 |
 | <a name="issue-241"></a>[241 · A fainted lead gains experience](bugfix-compilation.md#241--a-fainted-lead-gains-experience) · Other | `4 2 7` | `10 6 6` | Medium | High | **High** | 5.45 |
@@ -409,4 +409,4 @@ Each title links to the symptom, patch status and evidence. Reports follow the c
 | <a name="issue-260"></a>[260 · Bench dialogue scans past the table](bugfix-compilation.md#260--bench-dialogue-scans-past-the-table) · Protected | `2 0 1` | `10 5 3` | Low | Medium | **Low** | 3.20 |
 | <a name="issue-264"></a>[264 · Turning while using a PC](bugfix-compilation.md#264--turning-while-using-a-pc) · Changed | `1 0 1` | `7 5 4` | Low | Medium | **Low** | 2.60 |
 | <a name="issue-268"></a>[268 · Locked Cinnabar Gym door repeats its message](bugfix-compilation.md#268--locked-cinnabar-gym-door-repeats-its-message) · Protected | `2 2 1` | `8 4 4` | Low | Medium | **Low** | 3.25 |
-| <a name="issue-269"></a>[269 · Holding A at binoculars stops walkers](bugfix-compilation.md#269--holding-a-at-binoculars-stops-walkers) · Protected | `1 0 1` | `8 5 4` | Low | Medium | **Low** | 2.75 |
+| <a name="issue-269"></a>[269 · Holding A at binoculars stops walkers](bugfix-compilation.md#153--wrong-side-of-the-binoculars) · Protected | `1 0 1` | `8 5 4` | Low | Medium | **Low** | 2.75 |
