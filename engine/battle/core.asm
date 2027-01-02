@@ -7292,21 +7292,18 @@ ApplyBadgeStatBoosts:
 ; CWE-684 The Thunder Badge boosts Speed and the Soul Badge boosts Defense.
 ; The order of the badge bits differs from the order of stats in RAM.
 IF DEF(_BUGFIX)
-	srl b
-	call c, .applyBoostToStat
+	bit BIT_BOULDERBADGE, b
+	call nz, .applyBoostToStat
 	ld hl, wBattleMonSpeed
-	srl b
-	srl b
-	call c, .applyBoostToStat
+	bit BIT_THUNDERBADGE, b
+	call nz, .applyBoostToStat
 	ld hl, wBattleMonDefense
-	srl b
-	srl b
-	call c, .applyBoostToStat
+	bit BIT_SOULBADGE, b
+	call nz, .applyBoostToStat
 	ld hl, wBattleMonSpecial
-	srl b
-	srl b 
-	call c, .applyBoostToStat
-	ret
+	bit BIT_VOLCANOBADGE, b
+	ret z
+	; Fall through to boost Special.
 ELSE
 	ld c, $4
 ; the boost is applied for badges whose bit position is even

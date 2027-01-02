@@ -37,7 +37,11 @@ ENDC
 	and a
 	jr nz, .didntAffect
 	set PAR, [hl]
+IF DEF(_BUGFIX)
+	callfar RebuildTargetBattleStats
+ELSE
 	callfar QuarterSpeedDueToParalysis
+ENDC
 	ld c, 30
 	call DelayFrames
 	callfar PlayCurrentMoveAnimation

@@ -65,6 +65,10 @@ ENDC
 	ld hl, FellAsleepBecameHealthyText ; if mon had an status
 .printRestText
 	call PrintText
+IF DEF(_BUGFIX)
+; CWE-459 Rest replaced burn or paralysis with sleep. Remove its penalty.
+	callfar RebuildUserBattleStats
+ENDC
 	pop af
 	pop de
 	pop hl

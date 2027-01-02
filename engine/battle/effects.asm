@@ -273,14 +273,22 @@ FreezeBurnParalyzeEffect:
 ; paralyze1
 	ld a, 1 << PAR
 	ld [wEnemyMonStatus], a
+IF DEF(_BUGFIX)
+	call RebuildTargetBattleStats
+ELSE
 	call QuarterSpeedDueToParalysis ; quarter speed of affected mon
+ENDC
 	ld a, ENEMY_HUD_SHAKE_ANIM
 	call PlayBattleAnimation
 	jp PrintMayNotAttackText ; print paralysis text
 .burn1
 	ld a, 1 << BRN
 	ld [wEnemyMonStatus], a
+IF DEF(_BUGFIX)
+	call RebuildTargetBattleStats
+ELSE
 	call HalveAttackDueToBurn ; halve attack of affected mon
+ENDC
 	ld a, ENEMY_HUD_SHAKE_ANIM
 	call PlayBattleAnimation
 	ld hl, BurnedText
@@ -337,14 +345,22 @@ FreezeBurnParalyzeEffect:
 ; paralyze2
 	ld a, 1 << PAR
 	ld [wBattleMonStatus], a
+IF DEF(_BUGFIX)
+	call RebuildTargetBattleStats
+ELSE
 	call QuarterSpeedDueToParalysis
+ENDC
 	ld a, SHAKE_SCREEN_ANIM
 	call PlayBattleAnimation2
 	jp PrintMayNotAttackText
 .burn2
 	ld a, 1 << BRN
 	ld [wBattleMonStatus], a
+IF DEF(_BUGFIX)
+	call RebuildTargetBattleStats
+ELSE
 	call HalveAttackDueToBurn
+ENDC
 	ld a, SHAKE_SCREEN_ANIM
 	call PlayBattleAnimation2
 	ld hl, BurnedText
@@ -585,8 +601,7 @@ UpdateStatDone:
 .applyBadgeBoostsAndStatusPenalties
 ; CWE-682 Rebuild the affected side once from base stats and current stages.
 IF DEF(_BUGFIX)
-	ldh a, [hWhoseTurn]
-	call RebuildBattleStats
+	call RebuildUserBattleStats
 	ld hl, MonsStatsRoseText
 	jp PrintText
 
@@ -598,7 +613,23 @@ ReadModifiedStat:
 	pop bc
 	ret
 
-; CWE-665 Bankswitch replaces A, so select the player inside this bank.
+; CWE-665 Bankswitch replaces A, so choose the side inside this bank.
+RebuildUserBattleStats:
+	ldh a, [hWhoseTurn]
+	jr RebuildBattleStats
+
+RebuildTargetBattleStats:
+	ldh a, [hWhoseTurn]
+	xor 1
+	jr RebuildBattleStats
+
+RebuildBothBattleStats:
+	call RebuildPlayerBattleStats
+RebuildEnemyBattleStats:
+	ld a, 1
+	jr RebuildBattleStats
+
+; CWE-682 Always apply stages, then status penalties, then player badges.
 RebuildPlayerBattleStats:
 	xor a
 RebuildBattleStats:
@@ -842,9 +873,7 @@ UpdateLoweredStatDone:
 .ApplyBadgeBoostsAndStatusPenalties
 ; CWE-665 Select the target explicitly before rebuilding its stats.
 IF DEF(_BUGFIX)
-	ldh a, [hWhoseTurn]
-	xor 1
-	call RebuildBattleStats
+	call RebuildTargetBattleStats
 	ld hl, MonsStatsFellText
 	jp PrintText
 

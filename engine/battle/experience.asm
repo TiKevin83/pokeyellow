@@ -257,6 +257,10 @@ ENDC
 	ld bc, 1 + NUM_STATS * 2
 	call CopyData
 .recalcStatChanges
+IF DEF(_BUGFIX)
+	ld hl, RebuildPlayerBattleStats
+	call CallBattleCore
+ELSE
 	xor a ; battle mon
 	ld [wCalculateWhoseStats], a
 	ld hl, CalculateModifiedStats
@@ -265,6 +269,7 @@ ENDC
 	call CallBattleCore
 	ld hl, ApplyBadgeStatBoosts
 	call CallBattleCore
+ENDC
 	ld hl, DrawPlayerHUDAndHPBar
 	call CallBattleCore
 	ld hl, PrintEmptyString

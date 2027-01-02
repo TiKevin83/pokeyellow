@@ -5,6 +5,7 @@ HazeEffect_:
 	call ResetStatMods
 	ld hl, wEnemyMonAttackMod
 	call ResetStatMods
+IF !DEF(_BUGFIX)
 ; copy unmodified stats to battle stats
 	ld hl, wPlayerMonUnmodifiedAttack
 	ld de, wBattleMonAttack
@@ -12,6 +13,7 @@ HazeEffect_:
 	ld hl, wEnemyMonUnmodifiedAttack
 	ld de, wEnemyMonAttack
 	call ResetStats
+ENDC
 ; cure non-volatile status, but only for the target
 	ld hl, wEnemyMonStatus
 	ld de, wEnemySelectedMove
@@ -41,6 +43,13 @@ HazeEffect_:
 	call CureVolatileStatuses
 	ld hl, wEnemyBattleStatus1
 	call CureVolatileStatuses
+IF DEF(_BUGFIX)
+; CWE-682 Both sides lose their stages, but the user keeps its status.
+	xor a
+	ld [wPlayerToxicCounter], a
+	ld [wEnemyToxicCounter], a
+	callfar RebuildBothBattleStats
+ENDC
 	ld hl, PlayCurrentMoveAnimation
 	call CallBankF
 	ld hl, StatusChangesEliminatedText
@@ -66,6 +75,7 @@ ResetStatMods:
 	jr nz, .loop
 	ret
 
+IF !DEF(_BUGFIX)
 ResetStats:
 	ld b, (NUM_STATS - 1) * 2 ; doesn't reset STAT_HEALTH
 .loop
@@ -75,6 +85,7 @@ ResetStats:
 	dec b
 	jr nz, .loop
 	ret
+ENDC
 
 StatusChangesEliminatedText:
 	text_far _StatusChangesEliminatedText

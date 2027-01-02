@@ -81,6 +81,8 @@ class HardeningTests(unittest.TestCase):
                         b.set(side + 'MoveNum', move)
                         b.set_hp(mon + 'HP', hp)
                         b.set_hp(mon + 'MaxHP', maximum)
+                        mods = b.address(side + 'MonStatMods')
+                        b.game.memory[mods:mods + 8] = [7] * 8
                         b.set(mon + 'Status', 8)  # Poison
                         b.run('HealEffect_')
                         self.assertEqual(b.game.register_file.A, int(hp < maximum))

@@ -655,7 +655,9 @@ AICureStatus:
 	res BADLY_POISONED, [hl]
 ; CWE-684 Remove the stale status indicator after the AI cures a condition.
 IF DEF(_BUGFIX)
+	ld [wEnemyToxicCounter], a
 	push af
+	farcall RebuildEnemyBattleStats
 	farcall DrawEnemyHUDAndHPBar
 	pop af
 ENDC

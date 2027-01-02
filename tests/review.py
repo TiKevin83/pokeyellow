@@ -399,6 +399,7 @@ class ReviewTests(unittest.TestCase):
         for turn, side, mon in ((0, 'Player', 'Battle'), (1, 'Enemy', 'Enemy')):
             b.reset(turn)
             b.set('w' + side + 'BattleStatus3', 5)
+            self.put('w' + side + 'MonStatMods', [7] * 8)
             b.set('w' + side + 'ToxicCounter', 4)
             b.set('w' + mon + 'MonStatus', 8)
             b.set_hp('w' + mon + 'MonMaxHP', 160)
@@ -423,6 +424,47 @@ class ReviewTests(unittest.TestCase):
         b.set('wEnemyMonSpecies', 2)
         b.run('TransformEffect_')
         self.assertEqual(b.get('wBattleMonSpecies'), 1)
+
+    def test_badge_masks_and_link_battles(self):
+        b = self.b
+        # The Soul Badge boosts Defense and the Thunder Badge boosts Speed.
+        stats = (('Attack', 15, 0x01), ('Defense', 80, 0x10),
+                 ('Speed', 101, 0x04), ('Special', 998, 0x40))
+        for link in (0, 4):
+            b.set('wLinkState', link)
+            for badges in range(256):
+                with self.subTest(link=link, badges=badges):
+                    b.set('wObtainedBadges', badges)
+                    for stat, base, mask in stats:
+                        b.set_hp('wBattleMon' + stat, base)
+                    b.run('ApplyBadgeStatBoosts')
+                    for stat, base, mask in stats:
+                        bonus = base // 8 if not link and badges & mask else 0
+                        self.assertEqual(b.hp('wBattleMon' + stat), min(999, base + bonus))
+
+    def test_level_up_rebuild_preserves_turn(self):
+        # Use a separate ROM instance so the early return is local to this test.
+        b = BattleRoutines(ROM)
+        self.addCleanup(b.game.stop, save=False)
+        for label in ('DrawPlayerHUDAndHPBar', 'PrintEmptyString',
+                      'SaveScreenTilesToBuffer1', 'GainExperience.printGrewLevelText'):
+            b.patch(label, [0xc9])
+        for turn in (0, 1):
+            for status, attack, speed in ((0, 90, 90), (16, 45, 90), (64, 90, 22)):
+                with self.subTest(turn=turn, status=status):
+                    b.reset(turn)
+                    b.set('wCalculateWhoseStats', 1)
+                    b.set('wObtainedBadges', 0x55)
+                    b.set('wBattleMonStatus', status)
+                    for stat in ('Attack', 'Defense', 'Speed', 'Special'):
+                        b.set_hp('wPlayerMonUnmodified' + stat, 80)
+                        b.set('wPlayerMon' + stat + 'Mod', 9 if stat == 'Defense' else 7)
+                    b.run('GainExperience.recalcStatChanges', 5)
+                    self.assertEqual(b.hp('wBattleMonAttack'), attack)
+                    self.assertEqual(b.hp('wBattleMonDefense'), 180)
+                    self.assertEqual(b.hp('wBattleMonSpeed'), speed)
+                    self.assertEqual(b.hp('wBattleMonSpecial'), 90)
+                    self.assertEqual(b.get('hWhoseTurn'), turn)
 
     def test_stats_rebuild_once(self):
         b = self.b
@@ -474,6 +516,114 @@ class ReviewTests(unittest.TestCase):
                                     ('wBattleMonMoves', [1, 0, 0] if transformed else [1, 0x72, 0x36])]:
                 start = b.address(label)
                 self.assertEqual(list(b.game.memory[start:start + 3]), expected)
+
+
+class BattleStatTests(unittest.TestCase):
+    def setUp(self):
+        b = self.b = BattleRoutines(ROM)
+        self.addCleanup(b.game.stop, save=False)
+        for label in ('PrintText', 'PlayMoveAnimation', 'PlayCurrentMoveAnimation',
+                      'PlayBattleAnimation', 'PlayBattleAnimation2', 'PrintStatText',
+                      'DrawHUDsAndHPBars', 'DrawEnemyHUDAndHPBar', 'UpdateHPBar2',
+                      'MoveHitTest'):
+            b.patch(label, [0xc9])
+
+    def prepare(self, turn):
+        b = self.b
+        b.reset(turn)
+        b.set('wObtainedBadges', 0x55)
+        for side, mon in (('wPlayer', 'wBattleMon'), ('wEnemy', 'wEnemyMon')):
+            mods = b.address(side + 'MonStatMods')
+            b.game.memory[mods:mods + 8] = [7] * 8
+            for stat in ('Attack', 'Defense', 'Speed', 'Special'):
+                b.set_hp(side + 'MonUnmodified' + stat, 80)
+            b.set_hp(mon + 'MaxHP', 100)
+            b.set_hp(mon + 'HP', 40)
+        b.run('RebuildPlayerBattleStats', 3)
+        b.game.register_file.A = 1
+        b.run('RebuildBattleStats', 3)
+
+    def test_status_rounding_survives_unrelated_stage_change(self):
+        b = self.b
+        cases = (('Attack', 15, 4, 20), ('Speed', 31, 6, 23), ('Speed', 31, None, 23))
+        for stat, base, effect, move_type in cases:
+            with self.subTest(stat=stat, effect=effect):
+                self.prepare(1)
+                b.set_hp('wPlayerMonUnmodified' + stat, base)
+                b.run('RebuildPlayerBattleStats', 3)
+                b.set('wEnemyMoveType', move_type)
+                if effect is None:
+                    b.run('ParalyzeEffect_', 4)
+                else:
+                    b.set('wEnemyMoveEffect', effect)
+                    b.run('FreezeBurnParalyzeEffect', 4)
+                self.assertEqual(b.get('hWhoseTurn'), 1)
+                self.assertEqual(b.hp('wBattleMon' + stat), 7)
+                b.set('hWhoseTurn', 0)
+                b.set('wPlayerMoveEffect', 11)  # Defense +1
+                b.run('StatModifierUpEffect', 4)
+                self.assertEqual(b.hp('wBattleMonDefense'), 135)
+                self.assertEqual(b.hp('wBattleMon' + stat), 7)
+
+    def test_rest_cures_penalties_only_on_success(self):
+        b = self.b
+        for turn, side, mon in ((0, 'wPlayer', 'wBattleMon'), (1, 'wEnemy', 'wEnemyMon')):
+            for status, stat, divisor in ((16, 'Attack', 2), (64, 'Speed', 4)):
+                self.prepare(turn)
+                b.set(side + 'MoveNum', 0x9c)
+                b.set(side + 'Mon' + stat + 'Mod', 9)  # +2
+                b.set(mon + 'Status', status)
+                b.game.register_file.A = turn
+                b.run('RebuildBattleStats', 3)
+                boosted = 160 if turn else 180
+                b.set_hp(mon + 'HP', 100)
+                b.run('HealEffect_', 4)
+                self.assertEqual(b.get(mon + 'Status'), status)
+                self.assertEqual(b.hp(mon + stat), boosted // divisor)
+                b.set_hp(mon + 'HP', 40)
+                b.run('HealEffect_', 4)
+                self.assertEqual(b.get(mon + 'Status'), 2)
+                self.assertEqual(b.hp(mon + 'HP'), 100)
+                self.assertEqual(b.get(side + 'Mon' + stat + 'Mod'), 9)
+                self.assertEqual(b.hp(mon + stat), boosted)
+                self.assertEqual(b.get('hWhoseTurn'), turn)
+
+    def test_trainer_cure_keeps_stages(self):
+        b = self.b
+        for status, stat in ((16, 'Attack'), (64, 'Speed'), (8, 'Attack')):
+            self.prepare(0)
+            b.set('wEnemyMon' + stat + 'Mod', 9)
+            b.set('wEnemyMonStatus', status)
+            b.set('wEnemyMon1Status', status)
+            if status == 8:
+                b.set('wEnemyBattleStatus3', 1)
+                b.set('wEnemyToxicCounter', 6)
+            b.game.register_file.A = 1
+            b.run('RebuildBattleStats', 3)
+            b.run('AICureStatus', 4)
+            self.assertEqual(b.get('wEnemyMonStatus') | b.get('wEnemyMon1Status'), 0)
+            self.assertEqual(b.get('wEnemyToxicCounter'), 0)
+            self.assertEqual(b.hp('wEnemyMon' + stat), 160)
+            self.assertEqual(b.hp('wBattleMon' + stat), 90)
+            self.assertEqual(b.get('hWhoseTurn'), 0)
+
+    def test_haze_keeps_user_status_and_player_badges(self):
+        b = self.b
+        for turn in (0, 1):
+            self.prepare(turn)
+            b.set('wBattleMonStatus', 16)
+            b.set('wEnemyMonStatus', 64)
+            b.set('wPlayerMonAttackMod', 9)
+            b.set('wEnemyMonSpeedMod', 9)
+            b.run('HazeEffect_', 5)
+            self.assertEqual(b.get('wPlayerMonAttackMod'), 7)
+            self.assertEqual(b.get('wEnemyMonSpeedMod'), 7)
+            self.assertEqual(b.get('wBattleMonStatus'), 0 if turn else 16)
+            self.assertEqual(b.get('wEnemyMonStatus'), 64 if turn else 0)
+            self.assertEqual(b.hp('wBattleMonAttack'), 90 if turn else 45)
+            self.assertEqual(b.hp('wBattleMonSpeed'), 90)
+            self.assertEqual(b.hp('wEnemyMonSpeed'), 20 if turn else 80)
+            self.assertEqual(b.get('hWhoseTurn'), turn)
 
 
 class ExternalTests(unittest.TestCase):
