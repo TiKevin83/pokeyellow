@@ -116,8 +116,10 @@ PrintSendOutMonMessage:
 	or [hl]
 	ld hl, GoText
 	jr z, .printText
+IF !DEF(_BUGFIX)
 	xor a
 	ldh [hMultiplicand], a
+ENDC
 	ld hl, wEnemyMonHP
 	ld a, [hli]
 	ld [wLastSwitchInEnemyMonHP], a
@@ -125,6 +127,11 @@ PrintSendOutMonMessage:
 	ld a, [hl]
 	ld [wLastSwitchInEnemyMonHP + 1], a
 	ldh [hMultiplicand + 2], a
+IF DEF(_BUGFIX)
+	call SwitchHPPercent
+	ld hl, GoText
+	jr c, .printText
+ELSE
 	ld a, 25
 	ldh [hMultiplier], a
 	call Multiply
@@ -141,6 +148,7 @@ PrintSendOutMonMessage:
 	call Divide
 	ldh a, [hQuotient + 3] ; a = (enemy mon current HP * 25) / (enemy max HP / 4); this approximates the current percentage of max HP
 	ld hl, GoText ; 70% or greater
+ENDC
 	cp 70
 	jr nc, .printText
 	ld hl, DoItText ; 40% - 69%
@@ -187,6 +195,7 @@ RetreatMon:
 PlayerMon2Text:
 	text_far _PlayerMon2Text
 	text_asm
+.chooseMessage
 	push de
 	push bc
 	ld hl, wEnemyMonHP + 1
@@ -202,9 +211,15 @@ PlayerMon2Text:
 	sbc b
 ; CWE-191 A net HP gain would wrap the unsigned damage calculation.
 IF DEF(_BUGFIX)
-	jr c, .gainedHP
+	jr c, .defaultMessage
 ENDC
 	ldh [hMultiplicand + 1], a
+IF DEF(_BUGFIX)
+	call SwitchHPPercent
+	jr c, .defaultMessage
+	pop bc
+	pop de
+ELSE
 	ld a, 25
 	ldh [hMultiplier], a
 	call Multiply
@@ -227,6 +242,7 @@ ENDC
 ; since the last switch in.
 ; If the enemy mon has gained HP, then a is garbage due to wrap-around and
 ; can fall in any of the ranges below.
+ENDC
 	ld hl, EnoughText ; HP stayed the same
 	and a
 	ret z
@@ -238,12 +254,56 @@ ENDC
 	ret c
 	ld hl, GoodText ; HP went down 70% or more
 	ret
-; CWE-191 Use the default recall text on underflow.
+; CWE-191 Use the default recall text on underflow or invalid maximum HP.
 IF DEF(_BUGFIX)
-.gainedHP
+.defaultMessage
 	pop bc
 	pop de
-	ld hl, EnoughText 
+	ld hl, EnoughText
+	ret
+
+; CWE-369 Quartering max HP can round it to zero or distort a threshold.
+; Return min(100, floor(100 * HP / max HP)), or carry for zero max HP.
+; Both callers supply the two low bytes of hMultiplicand.
+SwitchHPPercent:
+	xor a
+	ldh [hMultiplicand], a
+	ld a, 100
+	ldh [hMultiplier], a
+	call Multiply
+	ld hl, wEnemyMonMaxHP
+	ld a, [hli]
+	ld d, a
+	ld e, [hl]
+	or e
+	scf
+	ret z
+; Subtract the full 16-bit denominator from the 24-bit product in c:hl.
+	ldh a, [hProduct + 1]
+	ld c, a
+	ldh a, [hProduct + 2]
+	ld h, a
+	ldh a, [hProduct + 3]
+	ld l, a
+	ld b, 0
+.loop
+	ld a, l
+	sub e
+	ld l, a
+	ld a, h
+	sbc d
+	ld h, a
+	ld a, c
+	sbc 0
+	jr c, .done
+	ld c, a
+	inc b
+	ld a, b
+	cp 100
+	jr c, .loop
+.done
+	ld a, b
+	and a
 	ret
 ENDC
 

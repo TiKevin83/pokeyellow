@@ -5543,15 +5543,20 @@ ENDC
 	xor $01
 	ldh [hWhoseTurn], a
 ; CWE-670 Preserve self-KO, recoil, recharge, Pay Day and remaining hits.
-IF !DEF(_BUGFIX)
 	ld hl, wPlayerMoveEffect ; value for player's turn
 	and a
 	jr z, .nullifyEffect
 	ld hl, wEnemyMoveEffect ; value for enemy's turn
 .nullifyEffect
+IF DEF(_BUGFIX)
+; Acid hit the substitute. Skip its Defense drop even on the breaking hit.
+	ld a, [hl]
+	cp DEFENSE_DOWN_SIDE_EFFECT
+	jr nz, .drawHUDs
+ENDC
 	xor a
 	ld [hl], a ; zero the effect of the attacker's move
-ENDC
+.drawHUDs
 	jp DrawHUDsAndHPBars
 
 SubstituteTookDamageText:
@@ -6974,6 +6979,16 @@ ENDC
 	ld [hli], a
 	dec b
 	jr nz, .statModLoop
+IF DEF(_BUGFIX)
+; CWE-682 A returning trainer mon keeps its status. Reapply its penalty
+; after saving the unmodified stats. Link battles use LoadEnemyMonFromParty.
+	ld a, [wIsInBattle]
+	cp TRAINER_BATTLE
+	ret nz
+	ld a, [wEnemyMonStatus]
+	and (1 << BRN) | (1 << PAR)
+	jp nz, RebuildEnemyBattleStats
+ENDC
 	ret
 
 ; calls BattleTransition to show the battle transition animation and initializes some battle variables

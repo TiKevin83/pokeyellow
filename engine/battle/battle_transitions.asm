@@ -135,6 +135,13 @@ ENDC
 	add $3
 	ld e, a
 	ld a, [wCurEnemyLevel]
+IF DEF(_BUGFIX)
+; CWE-682 ReadTrainer leaves the last level here for prize money.
+	bit BIT_TRAINER_BATTLE_TRANSITION, c
+	jr z, .compare
+	ld a, [wEnemyMon1Level]
+.compare
+ENDC
 	sub e
 	jr nc, .highLevelEnemy
 	res BIT_STRONGER_BATTLE_TRANSITION, c

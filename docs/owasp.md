@@ -2,7 +2,7 @@
 
 Fort Knox aims to preserve the challenge of battles, the uncertainty of encounters and the integrity of progress and saves. We use the [OWASP Risk Rating Methodology](https://community.owasp.org/OWASP_Risk_Rating_Methodology) with six factors tailored to those goals. **Severity** combines impact and likelihood. The **score out of 10** is a project-specific way to rank cases within a severity level.
 
-See [speedrunning](#speedrunning), [how to rate a report](#how-to-rate-a-report) or the [270 individual ratings](#individual-ratings).
+See [speedrunning](#speedrunning), [how to rate a report](#how-to-rate-a-report) or the [278 individual ratings](#individual-ratings).
 
 ## Scope
 
@@ -10,11 +10,11 @@ Rate the reported behavior before the fix. The [catalog status](bugfix-compilati
 
 | Reports | Critical | High | Medium | Low | Note | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Original Yellow | 3 | 39 | 77 | 60 | 3 | 182 |
+| Original Yellow | 3 | 39 | 82 | 63 | 3 | 190 |
 | Provisional | 0 | 2 | 8 | 12 | 0 | 22 |
 | Other releases | 3 | 9 | 30 | 17 | 0 | 59 |
 | Design choices | 0 | 0 | 2 | 2 | 3 | 7 |
-| All reports | 6 | 50 | 117 | 91 | 6 | 270 |
+| All reports | 6 | 50 | 122 | 94 | 6 | 278 |
 
 - **Original Yellow** covers Protected, Changed and Mitigated entries in `BUGFIX=0`. Of these, [004](#issue-004) remains partially mitigated because two consoles save independently.
 - **Provisional** assumes a Latent, Unverified or Not reproduced report occurs as described. The estimate does not confirm the report.
@@ -44,7 +44,7 @@ The [extended inventory](https://bulbapedia.bulbagarden.net/wiki/Item_underflow)
 
 ### Additional scenarios
 
-These four estimates sit outside the 270-report count. The [Pikawalk report](tcrf-bugs.md#L92) describes potential in-game code execution. That rating assumes the full reported outcome and a practiced setup. Fort Knox checks both the [follower queue](#issue-036) and [dialogue commands](#issue-200).
+These four estimates sit outside the 278-report count. The [Pikawalk report](tcrf-bugs.md#L92) describes potential in-game code execution. That rating assumes the full reported outcome and a practiced setup. Fort Knox checks both the [follower queue](#issue-036) and [dialogue commands](#issue-200).
 
 | Scenario | G P S | R E D | Impact | Likelihood | Severity | Score / 10 |
 | --- | --- | --- | --- | --- | --- | ---: |
@@ -90,7 +90,7 @@ One project exception keeps cases with zero impact at **Note**, even if they hap
 
 ## Individual ratings
 
-Each title links to the symptom, patch status and evidence. The 270 reports retain their original IDs and ratings. Reports that describe different outcomes of the same bug link to a shared entry in the [259-entry compilation](bugfix-compilation.md). Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
+Each title links to the symptom, patch status and evidence. The first 270 reports retain their IDs and ratings. Reports 271–278 come from the [Crystal comparison](pokecrystal.md). The ratings for 273, 277 and 278 assume abnormal HP, malformed encounter data and a custom map respectively. Reports that describe different outcomes of the same bug link to a shared entry in the [267-entry compilation](bugfix-compilation.md). Read the two triples in [factor order](#how-to-rate-a-report). G P S describe gameplay, progression and persistence. R E D describe reproducibility, ease and discoverability.
 
 - [Storage, rewards and travel](#storage-rewards-and-travel)
 - [Pikachu and the adventure](#pikachu-and-the-adventure)
@@ -183,6 +183,7 @@ Each title links to the symptom, patch status and evidence. The 270 reports reta
 | <a name="issue-069"></a>[069 · A species substitutes for an evolution stone](bugfix-compilation.md#069--a-species-substitutes-for-an-evolution-stone) · Base | `6 4 9` | `10 3 7` | Medium | Medium | **Medium** | 6.30 |
 | <a name="issue-070"></a>[070 · Unrelated items trigger evolution](bugfix-compilation.md#070--unrelated-items-trigger-evolution) · Base | `6 4 9` | `10 4 6` | Medium | High | **High** | 6.35 |
 | <a name="issue-255"></a>[255 · Pikachu loses the walking cycle during scripted steps](bugfix-compilation.md#255--pikachu-loses-the-walking-cycle-during-scripted-steps) · Changed | `1 0 1` | `10 6 3` | Low | High | **Medium** | 3.10 |
+| <a name="issue-272"></a>[272 · Starter check ignores the end of the trainer name](bugfix-compilation.md#272--starter-check-ignores-the-end-of-the-trainer-name) · Protected | `3 2 3` | `10 1 3` | Low | Medium | **Low** | 3.55 |
 
 ### Battle mechanics and presentation
 
@@ -254,6 +255,9 @@ Each title links to the symptom, patch status and evidence. The 270 reports reta
 | <a name="issue-134"></a>[134 · Dungeon gets the wrong transition](bugfix-compilation.md#134--dungeon-gets-the-wrong-transition) · Protected | `1 0 1` | `10 9 3` | Low | High | **Medium** | 3.55 |
 | <a name="issue-135"></a>[135 · Repeated attacks lose accuracy each turn](bugfix-compilation.md#135--repeated-attacks-lose-accuracy-each-turn) · Protected | `6 2 3` | `9 6 7` | Medium | High | **High** | 5.30 |
 | <a name="issue-254"></a>[254 · Leech Seed heals more HP than it drains](bugfix-compilation.md#254--leech-seed-heals-more-hp-than-it-drains) · Changed | `4 1 2` | `10 5 6` | Low | High | **Medium** | 4.35 |
+| <a name="issue-271"></a>[271 · Trainer switches erase status penalties](bugfix-compilation.md#271--trainer-switches-erase-status-penalties) · Changed | `5 2 2` | `10 4 4` | Low | Medium | **Low** | 4.45 |
+| <a name="issue-273"></a>[273 · Switch messages divide by zero](bugfix-compilation.md#273--switch-messages-divide-by-zero) · Protected | `7 4 4` | `10 0 3` | Medium | Medium | **Medium** | 4.95 |
+| <a name="issue-275"></a>[275 · Battle transition uses the last trainer level](bugfix-compilation.md#275--battle-transition-uses-the-last-trainer-level) · Changed | `1 0 1` | `10 8 3` | Low | High | **Medium** | 3.40 |
 
 ### Menus, map events and audiovisual effects
 
@@ -320,6 +324,7 @@ Each title links to the symptom, patch status and evidence. The 270 reports reta
 | <a name="issue-265"></a>[265 · Scrambled tiles on entering the Trade Center](bugfix-compilation.md#265--scrambled-tiles-on-entering-the-trade-center) · Changed | `1 0 1` | `4 4 3` | Low | Medium | **Low** | 1.90 |
 | <a name="issue-266"></a>[266 · Letters replace the player during an escape](bugfix-compilation.md#148--escape-spins-show-wrong-directions-or-letters) · Protected | `1 0 1` | `7 7 4` | Low | Medium | **Low** | 2.90 |
 | <a name="issue-267"></a>[267 · Game Freak logo flickers during the star animation](bugfix-compilation.md#267--game-freak-logo-flickers-during-the-star-animation) · Changed | `1 0 1` | `8 8 3` | Low | High | **Medium** | 3.10 |
+| <a name="issue-276"></a>[276 · Slot payouts interrupt the coin sound](bugfix-compilation.md#276--slot-payouts-interrupt-the-coin-sound) · Changed | `1 0 1` | `10 7 4` | Low | High | **Medium** | 3.35 |
 
 ### Data integrity and exceptional states
 
@@ -353,6 +358,7 @@ Each title links to the symptom, patch status and evidence. The 270 reports reta
 | <a name="issue-215"></a>[215 · Battle sprites appear reversed](bugfix-compilation.md#215--battle-sprites-appear-reversed) · Unverified | `1 0 3` | `5 2 5` | Low | Medium | **Low** | 2.25 |
 | <a name="issue-259"></a>[259 · Pokémon removal shifts beyond the species list](bugfix-compilation.md#259--pokémon-removal-shifts-beyond-the-species-list) · Protected | `8 5 9` | `9 1 4` | High | Medium | **High** | 6.25 |
 | <a name="issue-261"></a>[261 · Three predefined calls select unrelated ROM banks](bugfix-compilation.md#261--three-predefined-calls-select-unrelated-rom-banks) · Protected | `6 3 3` | `10 0 1` | Medium | Medium | **Medium** | 4.15 |
+| <a name="issue-277"></a>[277 · Invalid wild species reach battle setup](bugfix-compilation.md#277--invalid-wild-species-reach-battle-setup) · Protected | `5 2 3` | `10 0 2` | Medium | Medium | **Medium** | 3.80 |
 
 ### Gameplay and presentation choices
 
@@ -410,3 +416,5 @@ Each title links to the symptom, patch status and evidence. The 270 reports reta
 | <a name="issue-264"></a>[264 · Turning while using a PC](bugfix-compilation.md#264--turning-while-using-a-pc) · Changed | `1 0 1` | `7 5 4` | Low | Medium | **Low** | 2.60 |
 | <a name="issue-268"></a>[268 · Locked Cinnabar Gym door repeats its message](bugfix-compilation.md#268--locked-cinnabar-gym-door-repeats-its-message) · Protected | `2 2 1` | `8 4 4` | Low | Medium | **Low** | 3.25 |
 | <a name="issue-269"></a>[269 · Holding A at binoculars stops walkers](bugfix-compilation.md#153--wrong-side-of-the-binoculars) · Protected | `1 0 1` | `8 5 4` | Low | Medium | **Low** | 2.75 |
+| <a name="issue-274"></a>[274 · Fishing on an occupied water tile](bugfix-compilation.md#274--fishing-on-an-occupied-water-tile) · Changed | `1 0 1` | `10 6 4` | Low | High | **Medium** | 3.20 |
+| <a name="issue-278"></a>[278 · Map objects can occupy the follower slot](bugfix-compilation.md#278--map-objects-can-occupy-the-follower-slot) · Protected | `3 1 2` | `10 0 2` | Low | Medium | **Low** | 2.95 |

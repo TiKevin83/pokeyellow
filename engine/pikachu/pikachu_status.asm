@@ -149,7 +149,7 @@ ENDC
 IsThisMonStarterPikachu:
 	ld a, [wWhichPokemon]
 	call AddNTimes
-; CWE-287 Older saves lack the DV record and keep the original OT checks.
+; CWE-287 Older saves lack the DV record and rely on the OT checks.
 IF DEF(_BUGFIX)
 	ld a, [wStarterPikachuRecorded]
 	cp TRUE
@@ -186,6 +186,20 @@ ENDC
 	ld bc, NAME_LENGTH
 	call AddNTimes
 	ld de, wPlayerName
+IF DEF(_BUGFIX)
+; CWE-187 Compare the entire international name, ignoring padding.
+	ld b, PLAYER_NAME_LENGTH
+.loop
+	ld a, [de]
+	inc de
+	cp [hl]
+	jr nz, .notPlayerPikachu
+	cp '@'
+	jr z, .isPlayerPikachu
+	inc hl
+	dec b
+	jr nz, .loop
+ELSE
 	ld b, NAME_LENGTH_JP
 .loop
 	dec b
@@ -195,6 +209,7 @@ ENDC
 	cp [hl]
 	inc hl
 	jr z, .loop
+ENDC
 .notPlayerPikachu
 	and a
 	ret

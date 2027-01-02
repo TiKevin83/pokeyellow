@@ -78,6 +78,16 @@ ENDC
 .gotWildEncounterType
 	ld b, 0
 	add hl, bc
+IF DEF(_BUGFIX)
+; CWE-129 Reject out-of-range and unused species before publishing the slot.
+	inc hl
+	ld c, [hl]
+	dec hl
+	push hl
+	farcall ValidateSpecies
+	pop hl
+	jr c, .CantEncounter2
+ENDC
 	ld a, [hli]
 	ld [wCurEnemyLevel], a
 	ld a, [hl]

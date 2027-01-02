@@ -397,6 +397,21 @@ ValidateName:
 	scf
 	ret
 
+; CWE-129 C is an internal species ID from a roster or a wild slot.
+ValidateSpecies:
+	ld a, c
+	dec a
+	cp NUM_POKEMON_INDEXES
+	jp nc, InvalidData
+	ld c, a
+	ld b, 0
+	ld hl, PokedexOrder
+	add hl, bc
+	ld a, BANK(PokedexOrder)
+	call GetFarByte
+	cp 1 ; unused species slots map to zero
+	ret
+
 ValidateMonRecords:
 	ld a, b
 	and a
@@ -404,21 +419,13 @@ ValidateMonRecords:
 	ld a, [de]
 	cp [hl]
 	jp nz, InvalidData
-	dec a
-	cp NUM_POKEMON_INDEXES
-	jp nc, InvalidData
 	push hl
 	push bc
 	ld c, a
-	ld b, 0
-	ld hl, PokedexOrder
-	add hl, bc
-	ld a, BANK(PokedexOrder)
-	call GetFarByte
+	call ValidateSpecies
 	pop bc
 	pop hl
-	and a
-	jp z, InvalidData ; unused species slot
+	ret c
 	push hl
 	push bc
 	ld bc, MON_MOVES

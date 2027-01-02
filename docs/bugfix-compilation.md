@@ -1,20 +1,22 @@
 # Pokémon Yellow bugfix compilation
 
-This audit groups **270 reports into 259 entries** in Pokémon Yellow and related releases. It compares the behavior of international Yellow with the fixes enabled by `BUGFIX=1` across battles, overworld events, menus, graphics, audio, storage, saves and link play.
+This audit groups **278 reports into 267 entries** in Pokémon Yellow and related releases. It compares the behavior of international Yellow with the fixes enabled by `BUGFIX=1` across battles, overworld events, menus, graphics, audio, storage, saves and link play.
 
-The patch addresses **170 entries** and reduces the risk in one more. International Yellow already handles 37 cases. Of the remaining 51 entries, 22 concern other releases, seven document intentional choices and 22 need further investigation.
+The patch addresses **178 entries** and reduces the risk in one more. International Yellow already handles 37 cases. Of the remaining 51 entries, 22 concern other releases, seven document intentional choices and 22 need further investigation.
 
 Each entry describes the symptom, the outcome with the fix or the expected behavior, and the underlying programming mistake where known. Source tables and local revision IDs identify the evidence for each issue. Reports that trace to the same programming mistake share an entry. Separate mistakes can affect the same feature. Browse the [contents](#contents) or search by source ID or CWE number.
 
 ## Verification and limits
 
-The [gameplay](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites passed 135 checks on each of the release, debug and Virtual Console builds. With `BUGFIX=0`, the release ROM, debug ROM and VC patch matched their reference hashes.
+The [gameplay](../tests/review.py), [integrity](../tests/integrity.py), [hardening](../tests/hardening.py), [Substitute](../tests/substitute.py) and [random generator](../tests/xorshift.py) suites passed 145 checks on each of the release, debug and Virtual Console builds. With `BUGFIX=0`, the release ROM, debug ROM and VC patch matched their reference hashes.
 
 With [faster sprite decompression](bugfix-hardening.md#sprite-decompression), the scripted opening reached the same position in the player’s room 191 frames earlier than the preceding patched build on each variant. All 380 compressed sprites decoded identically in both orientations.
 
 The tests run assembled routines with controlled inputs. Some simulate the display, sound, link partner or surrounding scripts. Full gameplay checks remain for some map events, movement sequences, graphics and link interactions. Use matching patched builds for link play because the battle rules and random draws have changed. Back up saves before testing. Interruption detection cannot roll back a write.
 
 The [gameplay tests](../tests/review.py) cover the ten findings from local source comments and Git history (254–263). Together with the [save test](../tests/integrity.py#L162), they also cover the seven Glitch City reports numbered 264–270. Five of those checks failed on the [first v1.1 build](https://github.com/TiKevin83/pokeyellow/commit/6645e63d92be8d270b09bd9336507da7c347ac24) and pass on the revised build. The escape spin (266, now in 148) and binoculars (269, now in 153) passed on both builds. The intro test renders frames in PyBoy.
+
+The [Crystal review](pokecrystal.md#additional-findings) added seven [emulator checks](../tests/review.py#L1616) for entries 271–277. For entry 278, test maps with 14, 15 and 16 objects assembled in original mode. The patched build accepted 14 and rejected both larger maps. Three more checks cover [Acid and confusion cures](pokecrystal.md#battle-rule-changes).
 
 ## Reading an entry
 
@@ -37,6 +39,7 @@ The [OWASP risk ratings](owasp.md) estimate the impact and likelihood of each re
 - **Serebii** covers the selected [FAQ][F] and [forum posts][S], including [the Ditto variation](https://forums.serebii.net/threads/missingno-and-glitches-talk-about-them-here.76413/page-110). **Smogon** uses the [RBY mechanics guide][M]. The forum references cover only these selected discussions.
 - **Glitch City** covers the [Yellow follower investigation][L] and all 73 pages listed directly in the [Generation I category](https://glitchcity.wiki/wiki/Category:Generation_I_glitches), including the [natural glitch list][GC01] and [master directory][GC02]. GC01–GC73 follow the category order at review. GC01a–GC01n identify 14 additional articles linked from the natural glitch list. Each wiki ID links to the revision reviewed. The review excludes navigation boxes and a recursive search of the 29 subcategories. Of the seven reports numbered 264–270, five added entries and two described additional symptoms of existing bugs.
 - **Static Yellow** covers the [ROM hack at revision `eee46f5e`](https://github.com/CreamElDudJafar/StaticYellow/tree/eee46f5e2b7466ae3c9da447552879f074741a6e), its commit history and selected source files (SY, entry number). The 79 matches link to commits, documentation or code that addresses the same case. A mention counts even if the change was later reverted. Coverage does not establish that the two games behave identically.
+- **Crystal** covers [all 95 reports](pokecrystal.md#report-index) in [pret’s guide at `cd787f94`](https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md). C01–C95 follow heading order. Sixteen reports match 17 entries because C86 covers both box transfers and main saves. The C references appear in the source lists. Entries 271–278 describe fixes from this review. Two additional [battle rule changes](pokecrystal.md#battle-rule-changes) adapt C09 and C43. They are excluded from the defect counts and ratings.
 
 ### Fixes by source
 
@@ -55,13 +58,14 @@ Each entry counts once per source, even if the source describes several symptoms
 | Smogon | 29 | 29 |
 | Glitch City | 118 | 76 |
 | Static Yellow | 79 | 64 |
+| [Crystal](pokecrystal.md) | 17 | 16 |
 | Source comments and Git history | 10 | 10 |
 
 Six fixes cite only the [hardening notes](bugfix-hardening.md). The inline D references identify implementation details by line number and are excluded from the source counts.
 
 ## Contents
 
-Entries are grouped by topic. Gaps in the numbering reflect merged reports. Unnumbered leads at the end of a topic identify Glitch City reports that need separate checks and are excluded from the counts. A fix for one prerequisite may leave other ways to trigger a glitch.
+Entries are grouped by topic. Gaps in the numbering reflect merged reports. Unnumbered leads at the end of a topic identify Glitch City reports for separate review and are excluded from the counts. A fix for one prerequisite may leave other ways to trigger a glitch.
 
 - [Save and quit RNG manipulation](#save-and-quit-rng-manipulation)
 - [Storage, rewards and travel](#storage-rewards-and-travel)
@@ -77,7 +81,7 @@ Entries are grouped by topic. Gaps in the numbering reflect merged reports. Unnu
 
 [Critical · 8.65/10](owasp.md#speedrunning)
 
-The [Yellow speedrunning FAQ](https://www.speedrun.com/pkmnyellow/forums/g6pc5) documents using a completed save and a hard reset to influence encounters. This technique leaves the save intact. It is tracked separately from the 270 issue reports because its use can be permitted by category rules.
+The [Yellow speedrunning FAQ](https://www.speedrun.com/pkmnyellow/forums/g6pc5) documents using a completed save and a hard reset to influence encounters. This technique leaves the save intact. It is tracked separately from the 278 issue reports because its use can be permitted by category rules.
 
 Original Yellow draws on the hardware divider. Fort Knox uses [Xorshift](../engine/math/random.asm#L1), [saves four bytes of generator state](../engine/menus/save.asm#L417) and [restores them on Continue](../engine/menus/save.asm#L64). The [save tests](../tests/integrity.py#L191) check that state survives a reload. They do not establish that all manipulation is prevented.
 
@@ -85,7 +89,7 @@ Original Yellow draws on the hardware divider. Fort Knox uses [Xorshift](../engi
 
 ### 001 · Box change cloning
 
-**Protected** · [CWE-754] · [G07], [GC01], [GC01e], [D44] · [Medium · 6.00/10](owasp.md#issue-001)
+**Protected** · [CWE-754] · [G07], [GC01], [GC01e], [D44], [C86] · [Medium · 6.00/10](owasp.md#issue-001)
 
 **Before** An interrupted box transfer can leave the party and the box reflecting different saves.
 
@@ -103,7 +107,7 @@ The [box transfer](../engine/menus/save.asm#L534) wrote the outgoing box before 
 
 ### 002 · Continue accepts an interrupted save
 
-**Protected** · [CWE-754] · [G10], [G11], [H93], [GC01], [GC02], [GC52], [D44] · [002 · Critical · 7.70/10](owasp.md#issue-002)
+**Protected** · [CWE-754] · [G10], [G11], [H93], [GC01], [GC02], [GC52], [D44], [C86] · [002 · Critical · 7.70/10](owasp.md#issue-002)
 
 **Before** A reset during a save can leave a file that passes validation even though its sections come from different saves. When a new game replaces an old one, the new player can inherit the old party or an invalid party count ([003 · High · 6.70/10](owasp.md#issue-003)). The [save corruption speedrun route](owasp.md#speedrunning) also relies on access beyond the inventory (191).
 
@@ -173,7 +177,7 @@ An eight-bit level counter could wrap before reaching a larger experience thresh
 
 ### 007 · A level-one Pokémon jumps to level 100
 
-**Changed** · [CWE-191] · [B10], [GC01] · [Critical · 8.20/10](owasp.md#issue-007)
+**Changed** · [CWE-191] · [B10], [GC01], [C24] · [Critical · 8.20/10](owasp.md#issue-007)
 
 **Before** A small award can propel a newly generated Medium Slow Pokémon straight to the cap.
 
@@ -201,7 +205,7 @@ At level one the growth formula yields −54, which an unsigned experience field
 
 The code checked equality with the limit instead of checking the entire upper range.
 
-[item_effects.asm L1603](../engine/items/item_effects.asm#L1603)
+[item_effects.asm L1636](../engine/items/item_effects.asm#L1636)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -219,7 +223,7 @@ The code checked equality with the limit instead of checking the entire upper ra
 
 The base PP, bonus and display paths all trusted the move ID. The healing loop advanced its record pointer only for valid entries.
 
-[heal_party.asm L34](../engine/events/heal_party.asm#L34) · [add_mon.asm L261](../engine/pokemon/add_mon.asm#L261) · [item_effects.asm L2963](../engine/items/item_effects.asm#L2963)
+[heal_party.asm L34](../engine/events/heal_party.asm#L34) · [add_mon.asm L261](../engine/pokemon/add_mon.asm#L261) · [item_effects.asm L3001](../engine/items/item_effects.asm#L3001)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -273,7 +277,7 @@ The script inferred story progression from the number of owned species.
 
 The friendship call could run regardless of the treatment result or use the menu cursor instead of the recipient.
 
-[item_effects.asm L1978](../engine/items/item_effects.asm#L1978)
+[item_effects.asm L2011](../engine/items/item_effects.asm#L2011)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -523,7 +527,7 @@ The old priority test sampled the decorated top-right subtile while encounters s
 
 Integer division rounded the result to zero and the engine treated every zero as immunity.
 
-[core.asm L5872](../engine/battle/core.asm#L5872)
+[core.asm L5877](../engine/battle/core.asm#L5877)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -541,7 +545,7 @@ Integer division rounded the result to zero and the engine treated every zero as
 
 The no-move sentinel bypassed the sleep handler left responsible for waking the combatant.
 
-[core.asm L3418](../engine/battle/core.asm#L3418) · [core.asm L6207](../engine/battle/core.asm#L6207)
+[core.asm L3418](../engine/battle/core.asm#L3418) · [core.asm L6212](../engine/battle/core.asm#L6212)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -643,7 +647,7 @@ The reported condition depends on separate preferences remaining active. Yellow 
 
 #### Developer mistake
 
-[WakeUpEntireParty](../engine/items/item_effects.asm#L2137) always scanned six records. The separate active status checks only counted sleep on the enemy side. Each occupied record and active battler now uses the same sleep check.
+[WakeUpEntireParty](../engine/items/item_effects.asm#L2170) always scanned six records. The separate active status checks only counted sleep on the enemy side. Each occupied record and active battler now uses the same sleep check.
 
 ### 270 · Reloading postpones poison damage
 
@@ -670,7 +674,7 @@ The game discarded partial progress toward the [fourth-step poison check](../eng
 
 ### 034 · Options change on entry
 
-**Protected** · [CWE-665] · [Y22], [P23], [SY034] · [Low · 3.95/10](owasp.md#issue-034)
+**Protected** · [CWE-665] · [Y22], [P23], [SY034], [C95] · [Low · 3.95/10](owasp.md#issue-034)
 
 **Before** Pressing Left or Right as the Options menu opens can change every setting at once.
 
@@ -760,7 +764,7 @@ The score alone was used as proof that the eligible Pokémon was present.
 
 **Before** Lookalikes can receive starter treatment, affecting walking and item reactions.
 
-**After** The branch records the starter’s DVs and consistently picks the first matching slot. Legacy saves retain their original identity checks. Identical clones still match.
+**After** The branch records the starter’s DVs and consistently picks the first matching slot. Legacy saves use the trainer ID and [full trainer name](#272--starter-check-ignores-the-end-of-the-trainer-name). Identical clones still match.
 
 #### Developer mistake
 
@@ -957,7 +961,7 @@ Transient script state and the persisted visit flag could disagree.
 
 **Before** Leaving a map while a trainer approaches can trigger an unrelated battle on return, including the documented Mew encounter. Losing a wild battle during trainer detection can also leave a cave trainer available for repeated challenges ([026 · Medium · 5.30/10](owasp.md#issue-026)).
 
-**After** Entering a map cancels the pending challenge in both cases. The [blackout test](../tests/review.py#L758) checks cancellation without replaying the full cave sequence.
+**After** Entering a map cancels the pending challenge in both cases. The [blackout test](../tests/review.py#L761) checks cancellation without replaying the full cave sequence.
 
 #### Developer mistake
 
@@ -1267,6 +1271,18 @@ A shared item field was consulted outside its intended action.
 
 [The movement routine](../engine/pikachu/pikachu_movement.asm#L617) calculated the frame counter address in HL before calling a helper that replaced HL with the timer address. It now checks the timer first and uses the jump animation’s counters to keep the frame in the 0–3 range expected by ordinary walking. The test exercises both direction modes over a full cycle.
 
+### 272 · Starter check ignores the end of the trainer name
+
+**Protected** · [CWE-187] · [C82] · [Low · 3.55/10](owasp.md#issue-272)
+
+**Before** A Pikachu with the same trainer ID and the first five letters of the player’s name can qualify despite a different name ending. Recorded DVs must also match when present.
+
+**After** Party and PC checks compare the full international name through its terminator. Padding after that byte is ignored.
+
+#### Developer mistake
+
+The [ownership check](../engine/pikachu/pikachu_status.asm#L189) used the Japanese name length. The duplicate rule in [039](#039--several-pikachu-qualify-as-the-starter) could therefore select the wrong candidate.
+
 ### Further leads on trainer events and the Pokédex
 
 - **Trainer events** · [Dig Rocket][GC14], [Master Ball][GC26], [Snorlax][GC57], [Route 20 Oak portrait][GC54]. Separate the Cerulean reward after a Pewter bypass, the two Trainer Fly outcomes (052) and the portrait after crossing the Seafoam barrier.
@@ -1532,7 +1548,7 @@ Temporary battle slots were treated as permanent move slots.
 
 ### 087 · Every transformed capture becomes Ditto
 
-**Protected** · [CWE-684] · [T361], [H19], [B34], [S], [GC16], [SY087] · [Medium · 6.10/10](owasp.md#issue-087)
+**Protected** · [CWE-684] · [T361], [H19], [B34], [S], [GC16], [SY087], [C23] · [Medium · 6.10/10](owasp.md#issue-087)
 
 **Before** Catching a transformed wild Pokémon can change its original species to Ditto.
 
@@ -1663,7 +1679,7 @@ The last-resort attack inherited Normal immunity.
 
 ### 095 · PP Up bits hide exhaustion
 
-**Base** · [H10], [SY095] · [Comparison · Low · 4.50/10](owasp.md#issue-095)
+**Base** · [H10], [SY095], [C11] · [Comparison · Low · 4.50/10](owasp.md#issue-095)
 
 **Before** A move with zero PP but remaining boost bits can delay Struggle.
 
@@ -1764,7 +1780,7 @@ Individual effect handlers omitted the protection check.
 
 #### Developer mistake
 
-The [substitute handler](../engine/battle/core.asm#L5545) cleared the attacker’s move effect when it removed the decoy. Keeping the effect lets the battle engine finish resolving the move.
+The [substitute handler](../engine/battle/core.asm#L5545) cleared the attacker’s move effect when it removed the decoy. Keeping the effect lets the battle engine finish resolving the move. The [Acid exception](pokecrystal.md#battle-rule-changes) suppresses only the Defense drop when the decoy absorbs that hit.
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1836,7 +1852,7 @@ Execution fell through into the switch handler.
 
 ### 110 · Counter reuses old damage
 
-**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M], [GC01], [SY110] · [High · 5.60/10](owasp.md#issue-110)
+**Protected** · [CWE-672] · [Y66], [T402], [H8], [B05], [M], [GC01], [SY110], [C10] · [High · 5.60/10](owasp.md#issue-110)
 
 **Before** Counter can return damage from another turn or respond to a changed menu cursor.
 
@@ -1980,7 +1996,7 @@ Failure discarded the damage needed to calculate the penalty.
 
 ### 119 · Reflect or Light Screen wraps defense
 
-**Protected** · [CWE-190] · [T424], [GC01], [GC01g], [D21] · [Medium · 5.00/10](owasp.md#issue-119)
+**Protected** · [CWE-190] · [T424], [GC01], [GC01g], [D21], [C04] · [Medium · 5.00/10](owasp.md#issue-119)
 
 **Before** An extreme defense boost can reduce effective defense or produce zero.
 
@@ -2048,7 +2064,7 @@ The second pass reused values already divided on the first.
 
 **Before** Changing a stat can multiply unrelated badge bonuses again.
 
-**After** Each affected stat gets its [badge bonus](../engine/battle/core.asm#L7285) once, including after a [level-up](../engine/battle/experience.asm#L259). The Thunder Badge boosts Speed and the Soul Badge boosts Defense. Link battles skip all badge bonuses.
+**After** Each affected stat gets its [badge bonus](../engine/battle/core.asm#L7300) once, including after a [level-up](../engine/battle/experience.asm#L259). The Thunder Badge boosts Speed and the Soul Badge boosts Defense. Link battles skip all badge bonuses.
 
 #### Developer mistake
 
@@ -2064,7 +2080,7 @@ The recalculation started from an already boosted value.
 
 **Before** Burn or paralysis can disappear from a stat calculation or compound after another change.
 
-**After** Inflicting burn or paralysis and changing a stat now use the [same calculation](../engine/battle/effects.asm#L635). It applies stages, then the status penalty, then any player badge bonus. Haze resets both sides’ stages and cures only the target, so the user keeps any burn or paralysis penalty.
+**After** Inflicting burn or paralysis and changing a stat now use the [same calculation](../engine/battle/effects.asm#L635). It applies stages, then the status penalty, then any player badge bonus. Haze resets both sides’ stages and cures only the target, so the user keeps any burn or paralysis penalty. [Returning trainer Pokémon](#271--trainer-switches-erase-status-penalties) now use the same calculation.
 
 #### Developer mistake
 
@@ -2076,11 +2092,11 @@ Applying a penalty to an already boosted stat rounded differently from applying 
 
 ### 125 · Cures erase stage changes
 
-**Protected** · [CWE-459] · [T441], [H24], [SY125] · [Medium · 4.90/10](owasp.md#issue-125)
+**Protected** · [CWE-459] · [T441], [H24], [SY125], [C44] · [Medium · 4.90/10](owasp.md#issue-125)
 
 **Before** Healing a status can erase boosts or leave a penalty behind.
 
-**After** A successful [Rest](../engine/battle/move_effects/heal.asm#L66), a player’s medicine and a [trainer’s Full Heal or Full Restore](../engine/battle/trainer_ai.asm#L645) remove the old penalty while preserving stages and applicable badges. A failed Rest leaves the status and stats intact.
+**After** A successful [Rest](../engine/battle/move_effects/heal.asm#L66), a player’s medicine and a [trainer’s Full Heal or Full Restore](../engine/battle/trainer_ai.asm#L652) remove the old penalty while preserving stages and applicable badges. A failed Rest leaves the status and stats intact. Full Heal and Full Restore also [cure confusion](pokecrystal.md#battle-rule-changes) on the active battler.
 
 #### Developer mistake
 
@@ -2246,6 +2262,42 @@ The modified chance overwrote the base value used on the next turn.
 
 [Residual damage](../engine/battle/core.asm#L676) stopped at zero HP but left the full calculated damage in BC for the healing routine. The test covers both battle sides, including a heal across the 255 HP boundary.
 
+### 271 · Trainer switches erase status penalties
+
+**Changed** · [CWE-682] · [C32] · [Low · 4.45/10](owasp.md#issue-271)
+
+**Before** A burned or paralyzed Pokémon can return to a trainer battle with full Attack or Speed.
+
+**After** The [trainer loader](../engine/battle/core.asm#L6982) applies the penalty once. Curing the condition restores the original stat.
+
+#### Developer mistake
+
+The loader restored status after calculating stats and skipped the penalty step used in link battles. [Juggler 1](pokecrystal.md#c32-trainer-switches) demonstrates both cases.
+
+### 273 · Switch messages divide by zero
+
+**Protected** · [CWE-369] · [C20] · [Medium · 4.95/10](owasp.md#issue-273)
+
+**Before** Switching with an enemy maximum of 1–3 HP can hang the game. Those values require abnormal data. Even at ordinary HP the wrong message can appear.
+
+**After** Send-out and recall use the full maximum and default to neutral text for zero maximum HP. At 6/11 HP the send-out calculation now yields 54%.
+
+#### Developer mistake
+
+Both paths rounded the denominator down before dividing. [The shared calculation](../engine/battle/common_text.asm#L268) uses bounded subtraction and a wide product. Recall still accounts for net healing (138).
+
+### 275 · Battle transition uses the last trainer level
+
+**Changed** · [CWE-682] · [C64] · [Medium · 3.40/10](owasp.md#issue-275)
+
+**Before** With a level-17 lead against Misty, the spiral signals a stronger opponent even though Staryu is only level 18.
+
+**After** Trainer transitions compare the first conscious player Pokémon against the opposing lead. Wild encounters and prize money retain their previous inputs.
+
+#### Developer mistake
+
+[ReadTrainer](../engine/battle/read_trainer_party.asm#L65) left the final level in a field used for prize money. The [transition](../engine/battle/battle_transitions.asm#L138) read that field even for mixed-level teams.
+
 ### Further leads on battle mechanics
 
 - **Battle state** · [Invalid encounter modes][GC29], [instant wins][GC33], [zero maximum HP][GC73]. Check item access, unexpected battle endings and the HP display separately. The zero denominator here is maximum HP, distinct from defense in 121.
@@ -2265,7 +2317,7 @@ The modified chance overwrote the base value used on the next turn.
 
 The comparison included the two bits that encode PP Ups.
 
-[item_effects.asm L2508](../engine/items/item_effects.asm#L2508)
+[item_effects.asm L2546](../engine/items/item_effects.asm#L2546)
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -2458,7 +2510,7 @@ The falling path could clear the riding state before updating the soundtrack.
 
 **Before** During Dig, Teleport or an Escape Rope departure, the player can spin in the wrong direction. On a monochrome Game Boy, a flipped block of letters can briefly replace the player ([266 · Low · 2.90/10](owasp.md#issue-266)).
 
-**After** The [departure](../engine/overworld/player_animations.asm#L120) and [arrival](../engine/overworld/player_animations.asm#L95) spins use the intended standing images. The [test](../tests/review.py#L1398) checks all five steps of both spins with each value of the Super Game Boy flag.
+**After** The [departure](../engine/overworld/player_animations.asm#L120) and [arrival](../engine/overworld/player_animations.asm#L95) spins use the intended standing images. The [test](../tests/review.py#L1405) checks all five steps of both spins with each value of the Super Game Boy flag.
 
 #### Developer mistake
 
@@ -2622,7 +2674,7 @@ The water path could ignore an occupied destination.
 
 **Protected** · [CWE-697] · [W48], [GC01], [GC70] · [Low · 4.00/10](owasp.md#issue-238)
 
-**Before** Using Surf again while facing occupied land to the right could switch the player to walking on water. The [Route 12 test](../tests/review.py#L1293) reproduced this in international Yellow at (13, 35), facing the [TM Pay Day pickup](../data/maps/objects/Route12.asm#L35).
+**Before** Using Surf again while facing occupied land to the right could switch the player to walking on water. The [Route 12 test](../tests/review.py#L1300) reproduced this in international Yellow at (13, 35), facing the [TM Pay Day pickup](../data/maps/objects/Route12.asm#L35).
 
 **After** The player keeps surfing if the landing is occupied. After collecting the TM, the same command starts the step onto land.
 
@@ -3222,6 +3274,18 @@ The ten letter positions already used every available sprite on their scanlines.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | — | — | — | — | — | — | — | [Yes][GC25] | — |
 
+### 276 · Slot payouts interrupt the coin sound
+
+**Changed** · [CWE-841] · [C67] · [Medium · 3.35/10](owasp.md#issue-276)
+
+**Before** Each coin can restart the previous reward sound before it finishes.
+
+**After** The [payout loop](../engine/slots/slot_machine.asm#L731) lets the active reward finish and preserves the four- or eight-frame coin interval.
+
+#### Developer mistake
+
+The loop requested the same effect on every iteration. The sound driver accepts a matching ID and resets its command pointer.
+
 ### Further leads on graphics and audio
 
 - **Graphics and startup** · [Sprite animation state][GC13], [frame data destination][GC24], [color mode after a restart][GC28]. Separate blinking menu graphics from misplaced battle animation writes and loss of color detection after a restart.
@@ -3668,6 +3732,18 @@ A persistent flip setting is a possible cause. No valid-species trigger was iden
 #### Developer mistake
 
 [The table](../data/predef_pointers.asm#L19) hard-coded bank $03 for the move effect and $1E for the map animations. The test uses the real lookup routine and compares each result with the linker symbols.
+
+### 277 · Invalid wild species reach battle setup
+
+**Protected** · [CWE-129] · [C89] · [Medium · 3.80/10](owasp.md#issue-277)
+
+**Before** A malformed grass or water slot can pass an invalid internal species to battle setup. All shipped slots tested were valid.
+
+**After** The [encounter check](../engine/battle/wild_encounters.asm#L81) rejects the slot before changing either species field or the level.
+
+#### Developer mistake
+
+The slot reader trusted raw bytes. The later seen-bit guard ran after the header lookup. Wild encounters and stored rosters now share [species validation](../engine/integrity.asm#L401).
 
 ### Further leads on data integrity
 
@@ -4347,10 +4423,51 @@ The script treated the end of the simulated input as a successful step. With the
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | — | — | — | — | — | — | — | [Yes][GC32] | — |
 
+### 274 · Fishing on an occupied water tile
+
+**Changed** · [CWE-697] · [C53] · [Medium · 3.20/10](owasp.md#issue-274)
+
+**Before** The player can cast a rod onto the swimmer in Cerulean Gym.
+
+**After** All three rods reject occupied water, even when a menu hides the sprite. Casting on empty water still works from land.
+
+#### Developer mistake
+
+[FishingInit](../engine/items/item_effects.asm#L2367) checked terrain and Surf state but ignored map objects. It now uses [the Surf landing check](../engine/items/item_effects.asm#L827).
+
+### 278 · Map objects can occupy the follower slot
+
+**Protected** · [CWE-787] · [C92] · [Low · 2.95/10](owasp.md#issue-278)
+
+**Before** A custom map with 15 objects can overwrite Pikachu’s sprite state. A sixteenth exceeds the sprite array. Current maps use at most 14.
+
+**After** The [assembly check](../macros/scripts/maps.asm#L81) rejects more than 14 regular objects in a patched build. The original layout is unchanged.
+
+#### Developer mistake
+
+The previous limit used the size of the metadata table. Sprite slot zero holds the player and slot 15 holds Pikachu.
+
 ### Further leads on map interactions
 
 - **Borders and maps** · [Cycling Road shoreline][GC10], [unlinked Cable Club rooms][GC08], [unused League maps][GC50]. Check the border as the map scrolls back north. Distinguish forced map loads from the ordinary Trade Center transition in 265. The League freeze report concerns Red and Blue.
 - **Warps and scripts** · [Silph tenth warp][GC60], [Viridian Forest script][GC69], [party terminator][GC34]. Check the unused warp separately from the elevator (063). The Forest report targets Red and Blue. A missing party terminator reportedly changes the south map connection in Yellow.
+
+[C04]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L287
+[C10]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L542
+[C11]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L568
+[C20]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L818
+[C23]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L978
+[C24]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L1019
+[C32]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L1239
+[C44]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L1510
+[C53]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L1785
+[C64]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2039
+[C67]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2241
+[C82]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2629
+[C86]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2724
+[C89]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2803
+[C92]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2870
+[C95]: https://github.com/pret/pokecrystal/blob/cd787f948bdf0d9b3ecf63912e98511fe5c96d66/docs/bugs_and_glitches.md?plain=1#L2947
 
 [B01]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#0_damage_glitch
 [B02]: https://bulbapedia.bulbagarden.net/wiki/List_of_battle_glitches_in_Generation_I#1%2F256_miss_glitch
@@ -4850,6 +4967,7 @@ The script treated the end of the simulated input as a successful step. With the
 [CWE-126]: https://cwe.mitre.org/data/definitions/126.html
 [CWE-129]: https://cwe.mitre.org/data/definitions/129.html
 [CWE-170]: https://cwe.mitre.org/data/definitions/170.html
+[CWE-187]: https://cwe.mitre.org/data/definitions/187.html
 [CWE-190]: https://cwe.mitre.org/data/definitions/190.html
 [CWE-191]: https://cwe.mitre.org/data/definitions/191.html
 [CWE-193]: https://cwe.mitre.org/data/definitions/193.html

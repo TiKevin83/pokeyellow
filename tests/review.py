@@ -265,6 +265,9 @@ class ReviewTests(unittest.TestCase):
 
     def test_starter_identity_and_item_recipient(self):
         b = self.b
+        b.set_hp('wPlayerName', 0x8050)
+        b.set_hp('wPartyMon1OT', 0x8050)
+        b.set_hp('wPartyMon2OT', 0x8050)
         b.set('wPartyCount', 2)
         self.put('wPartySpecies', [0x54, 0x54, 255])
         for mon in ('wPartyMon1', 'wPartyMon2'):
@@ -790,6 +793,8 @@ class ExternalTests(unittest.TestCase):
 
     def test_tower_revives_follower_before_step(self):
         b = self.b
+        b.set_hp('wPlayerName', 0x8050)
+        b.set_hp('wPartyMon1OT', 0x8050)
         b.set('wPartyCount', 1)
         b.set('wPartySpecies', 0x54)
         b.game.memory[b.address('wPartySpecies') + 1] = 255
@@ -804,6 +809,8 @@ class ExternalTests(unittest.TestCase):
 
     def test_capped_x_attack(self):
         b = self.b
+        b.set_hp('wPlayerName', 0x8050)
+        b.set_hp('wPartyMon1OT', 0x8050)
         b.set('wPartyCount', 1)
         b.set('wPartySpecies', 0x54)
         b.set('wPartyMon1Species', 0x54)
@@ -1604,6 +1611,310 @@ class ArchiveTests(unittest.TestCase):
             b.set('wPlayerJumpingYScreenCoordsIndex', jump_frame)
             b.run('UpdateNPCSprite.randomMovement')
             self.assertEqual(b.get('wSprite01StateData2MapX'), x)
+
+
+class CrystalTests(unittest.TestCase):
+    def setUp(self):
+        self.b = BattleRoutines(ROM)
+        self.addCleanup(self.b.game.stop, save=False)
+        self.b.reset(0)
+        self.stub('PrintText')
+
+    def stub(self, *labels):
+        for label in labels:
+            self.b.patch(label, [0xc9])
+
+    def put(self, label, values):
+        start = self.b.address(label)
+        self.b.game.memory[start:start + len(values)] = values
+
+    def test_acid_checks_substitute_before_defense_drop(self):
+        b = self.b
+        self.stub('DrawHUDsAndHPBars', 'AnimateSubstituteBreaking', 'PrintStatText',
+                  'UpdateHPBar2', 'DisplayEffectiveness', 'PrintCriticalOHKOText')
+        for turn, attacker, target, mon, entry in (
+            (0, 'wPlayer', 'wEnemy', 'wEnemyMon', 'MirrorMoveCheck.moveDidNotMiss'),
+            (1, 'wEnemy', 'wPlayer', 'wBattleMon', 'EnemyCheckIfMirrorMoveEffect.moveDidNotMiss'),
+        ):
+            for decoy, damage in ((0, 10), (10, 9), (10, 10), (10, 11)):
+                with self.subTest(turn=turn, decoy=decoy, damage=damage):
+                    b.reset(turn)
+                    b.set('wLinkState', 4)  # Bypass the extra AI miss check on the forced roll.
+                    b.set(attacker + 'MoveNum', 0x33)  # Acid
+                    b.set(attacker + 'MovePower', 40)
+                    b.set(attacker + 'MoveEffect', 0x45)
+                    b.set(target + 'MoveEffect', 0x45)
+                    b.set(target + 'BattleStatus2', SUBSTITUTE if decoy else 0)
+                    b.set(target + 'SubstituteHP', decoy)
+                    self.put(target + 'MonStatMods', [7] * 8)
+                    b.set_hp(target + 'MonUnmodifiedDefense', 40)
+                    b.set_hp(mon + 'Defense', 40)
+                    b.set_hp(mon + 'HP', 40)
+                    b.set_hp(mon + 'MaxHP', 40)
+                    b.set_hp('wDamage', damage)
+                    b.run(entry, 6)
+                    self.assertEqual(b.get(target + 'MonDefenseMod'), 7 if decoy else 6)
+                    self.assertEqual(b.get(target + 'SubstituteHP'), max(decoy - damage, 0))
+                    self.assertEqual(b.hp(mon + 'HP'), 40 if decoy else 40 - damage)
+                    self.assertEqual(b.get(target + 'MoveEffect'), 0x45)
+            # Explosion, Pay Day, multi-hit, recoil, confusion and Hyper Beam (entry 100).
+            for effect in (7, 0x10, 0x1d, 0x30, 0x4c, 0x50):
+                b.reset(turn)
+                b.set(attacker + 'MoveEffect', effect)
+                b.set(target + 'BattleStatus2', SUBSTITUTE)
+                b.set(target + 'SubstituteHP', 10)
+                b.set_hp('wDamage', 10)
+                b.run('AttackSubstitute', 3)
+                self.assertEqual(b.get(attacker + 'MoveEffect'), effect)
+
+    def test_trainer_medicine_cures_confusion(self):
+        b = self.b
+        self.stub('AIPlayRestoringSFX', 'DrawEnemyHUDAndHPBar', 'AIPrintItemUse_', 'UpdateHPBar2')
+        for entry, item, status, confused in (
+            ('BrockAI', 0x34, 0, True), ('BrockAI', 0x34, 16, True), ('BrockAI', 0x34, 16, False),
+            ('BrockAI', 0, 0, False), ('AIUseFullRestore', 0x10, 64, True),
+        ):
+            with self.subTest(entry=entry, status=status, confused=confused):
+                b.reset(1)
+                b.set('wAICount', 2)
+                b.set('wEnemyMonPartyPos', 1)
+                b.set('wEnemyMon1Status', 8)
+                b.set('wEnemyMon2Status', status)
+                b.set('wEnemyMonStatus', status)
+                self.put('wEnemyMonStatMods', [7] * 8)
+                b.set('wEnemyBattleStatus1', 0x88 if confused else 8)
+                b.set('wEnemyConfusedCounter', 3 if confused else 0)
+                b.set_hp('wEnemyMonHP', 20)
+                b.set_hp('wEnemyMonMaxHP', 40)
+                b.run(entry, 5)
+                self.assertEqual(b.get('wAIItem'), item)
+                self.assertEqual(b.get('wAICount'), 1 if item else 2)
+                self.assertEqual(b.get('wEnemyMon1Status'), 8)
+                self.assertEqual(b.get('wEnemyMon2Status') | b.get('wEnemyMonStatus'), 0)
+                self.assertEqual(b.get('wEnemyBattleStatus1'), 8)
+                self.assertEqual(b.get('wEnemyConfusedCounter'), 0)
+                self.assertEqual(b.hp('wEnemyMonHP'), 40 if item == 0x10 else 20)
+
+    def test_player_medicine_cures_only_active_confusion(self):
+        b = self.b
+        self.stub('PlaySoundWaitForCurrent', 'UpdateHPBar2', 'ClearScreen', 'RedrawPartyMenu',
+                  'WaitForTextScrollButtonPress', 'GBPalWhiteOut', 'RunDefaultPaletteCommand',
+                  'ReloadMapData', 'ModifyPikachuHappiness')
+        # Select party slot 1 from bag slot 0, clearing carry to confirm the choice.
+        slot = b.address('wWhichPokemon')
+        b.patch('DisplayPartyMenu', [0xaf, 0x3c, 0xea, slot & 255, slot >> 8, 0xc9])
+        full_heal, full_restore, antidote = 0x34, 0x10, 0x0b
+        for item in (full_heal, full_restore, antidote):
+            for battle, active, confused, status, hp in (
+                (2, 1, True, 0, 40), (1, 1, True, 0, 20), (1, 1, True, 8, 40), (1, 1, True, 8, 20),
+                (1, 1, False, 0, 40), (1, 0, True, 0, 40), (1, 0, True, 8, 20),
+                (0, 1, True, 0, 40), (0, 1, True, 8, 40),
+            ):
+                with self.subTest(item=item, battle=battle, active=active, confused=confused, status=status, hp=hp):
+                    b.reset(0)
+                    b.set('wIsInBattle', battle)
+                    b.set('wPartyCount', 2)
+                    b.set('wPlayerMonNumber', active)
+                    b.set('wCurItem', item)
+                    self.put('wNumBagItems', [1, item, 2, 255])
+                    b.set('wActionResultOrTookBattleTurn', 1)
+                    b.set_hp('wPartyMon2HP', hp)
+                    b.set_hp('wPartyMon2MaxHP', 40)
+                    b.set('wPartyMon2Status', status)
+                    b.set('wBattleMonStatus', status if active else 16)
+                    self.put('wPlayerMonStatMods', [7] * 8)
+                    b.set('wPlayerBattleStatus1', 0x88 if confused else 8)
+                    b.set('wPlayerConfusedCounter', 3 if confused else 0)
+                    b.run('ItemUseMedicine', 8)
+                    cure = confused and battle and active and item != antidote
+                    used = bool(cure or status or (item == full_restore and hp < 40))
+                    self.assertEqual(b.get('wActionResultOrTookBattleTurn'), int(used))
+                    self.assertEqual(b.game.memory[b.address('wBagItems') + 1], 2 - used)
+                    self.assertEqual(b.get('wPartyMon2Status'), 0)
+                    self.assertEqual(b.get('wBattleMonStatus'), 0 if active else 16)
+                    self.assertEqual(b.hp('wPartyMon2HP'), 40 if item == full_restore else hp)
+                    self.assertEqual(b.get('wPlayerBattleStatus1'), 0x88 if confused and not cure else 8)
+                    self.assertEqual(b.get('wPlayerConfusedCounter'), 3 if confused and not cure else 0)
+
+    def test_trainer_switch_restores_status_penalty_once(self):
+        b = self.b
+        self.stub('DrawEnemyHUDAndHPBar', 'SlideTrainerPicOffScreen', 'PrintEmptyString',
+                  'SaveScreenTilesToBuffer1', 'ClearSprites', 'ClearScreenArea', 'RunPaletteCommand',
+                  'GBPalNormal', 'LoadMonFrontSprite', 'AnimateSendingOutMon', 'PlayCry')
+        for status, stat, reduced, normal in ((16, 'Attack', 15, 30), (64, 'Speed', 17, 70)):
+            b.reset(0)
+            b.set('wTrainerClass', 0x15)  # Juggler 1, Kadabra and Mr. Mime
+            b.set('wTrainerNo', 1)
+            b.set('wIsInBattle', 2)
+            b.set('wEnemyMonPartyPos', 255)
+            b.set('wFirstMonsNotOutYet', 1)
+            b.run('ReadTrainer', 20)
+            b.run('EnemySendOutFirstMon', 20)
+            b.set('wEnemyMonStatus', status)
+            b.run('RebuildEnemyBattleStats', 4)
+            self.assertEqual(b.hp('wEnemyMon' + stat), reduced)
+            for slot in (1, 0):
+                b.game.register_file.A = 0  # force the AI switch
+                b.run('JugglerAI', 20)
+                self.assertEqual(b.get('wEnemyMonPartyPos'), slot)
+            self.assertEqual(b.get('wEnemyMonStatus'), status)
+            self.assertEqual(b.hp('wEnemyMonUnmodified' + stat), normal)
+            self.assertEqual(b.hp('wEnemyMon' + stat), reduced)
+            b.run('AICureStatus', 4)
+            self.assertEqual(b.hp('wEnemyMon' + stat), normal)
+
+    def test_international_starter_ot(self):
+        b = self.b
+        name = [128, 129, 130, 131, 132, 133, 134, 80]
+        b.set('wPartyCount', 1)
+        b.set('wPartySpecies', 0x54)
+        b.set_hp('wStarterPikachuDVs', 0x1234)
+        for location in ('Party', 'Box'):
+            mon = 'w' + location + 'Mon1'
+            b.set(mon + 'Species', 0x54)
+            b.set_hp(mon + 'DVs', 0x1234)
+            for recorded in (0, 1):
+                b.set('wStarterPikachuRecorded', recorded)
+                for player, ot, match in (
+                    (name, name, True), (name, name[:5] + [135, 134, 80], False),
+                    (name, name[:6] + [135, 80], False), (name[:5] + [80], name, False),
+                    (name, name[:5] + [80], False), ([128, 80, 129], [128, 80, 130], True),
+                    ([128] * 8, [128] * 8, False),
+                ):
+                    with self.subTest(location=location, recorded=recorded, ot=ot):
+                        self.put('wPlayerName', player)
+                        self.put(mon + 'OT', ot)
+                        b.run('IsThis' + location + 'MonStarterPikachu')
+                        self.assertEqual(bool(b.game.register_file.F & 16), match)
+
+    def test_switch_message_thresholds(self):
+        b = self.b
+        for maximum in (0, 1, 2, 3, 4, 11, 100, 255, 256, 511, 700, 999, 65535):
+            b.set_hp('wEnemyMonMaxHP', maximum)
+            values = {0, 1, maximum, maximum // 2}
+            for threshold in (1, 10, 30, 40, 70):
+                boundary = (maximum * threshold + 99) // 100
+                values.update((max(0, boundary - 1), boundary))
+            for hp in sorted(values):
+                with self.subTest(maximum=maximum, hp=hp):
+                    b.set_hp('wEnemyMonHP', hp)
+                    b.run('PrintSendOutMonMessage')
+                    pct = hp * 100 // maximum if maximum else 0
+                    send = ('GoText' if not hp or not maximum or pct >= 70 else
+                            'DoItText' if pct >= 40 else 'GetmText' if pct >= 10 else 'EnemysWeakText')
+                    self.assertEqual(b.game.register_file.HL, b.address(send))
+                    if hp:
+                        self.assertEqual(b.hp('wLastSwitchInEnemyMonHP'), hp)
+                    b.set_hp('wLastSwitchInEnemyMonHP', maximum)
+                    b.set_hp('wEnemyMonHP', max(0, maximum - hp))
+                    b.set('hMultiplicand', 0xff)  # stale high byte from text processing
+                    b.run('PlayerMon2Text.chooseMessage')
+                    recall = ('GoodText' if pct >= 70 else 'OKExclamationText' if pct >= 30
+                              else 'ComeBackText' if pct else 'EnoughText')
+                    self.assertEqual(b.game.register_file.HL, b.address(recall))
+        b.set_hp('wLastSwitchInEnemyMonHP', 10)
+        b.set_hp('wEnemyMonHP', 11)
+        b.run('PlayerMon2Text.chooseMessage')
+        self.assertEqual(b.game.register_file.HL, b.address('EnoughText'))
+
+    def test_trainer_transition_uses_lead(self):
+        b = self.b
+        b.set('wTrainerClass', 0x23)  # Misty
+        b.set('wTrainerNo', 1)
+        b.set_hp('wTrainerBaseMoney', 1)
+        b.run('ReadTrainer', 20)
+        self.assertEqual((b.get('wEnemyMon1Level'), b.get('wCurEnemyLevel')), (18, 21))
+        prize = b.address('wAmountMoneyWon')
+        self.assertEqual(b.game.memory[prize:prize + 3], [0, 0, 0x21])
+        b.set('wPartyCount', 1)
+        b.set_hp('wPartyMon1HP', 10)
+        for level, trainer, stronger in ((17, 1, False), (15, 1, True), (17, 0, True)):
+            b.set('wPartyMon1Level', level)
+            b.game.register_file.C = trainer
+            b.run('GetBattleTransitionID_CompareLevels')
+            self.assertEqual(b.game.register_file.C, trainer | (stronger << 1))
+            self.assertEqual(b.get('wBattleTransitionSpiralDirection'), int(not stronger))
+            self.assertEqual(b.get('wCurEnemyLevel'), 21)
+
+    def test_rods_check_cerulean_gym_swimmer(self):
+        b = self.b
+        self.stub('ItemUseReloadOverworldData', 'PlaySound', 'FishingAnim', 'CloseStartMenu',
+                  'ItemMenuLoop', 'GetItemName', 'CopyToStringBuffer')
+        b.patch('Random', [0xaf, 0xc9])
+        b.set('wCurMap', 0x41)
+        b.set('wCurMapTileset', 7)
+        b.set('wXCoord', 9)
+        b.set('wYCoord', 7)
+        b.set('wSpritePlayerStateData1FacingDirection', 8)  # left
+        b.set('wSprite03StateData1PictureID', 1)
+        b.set('wSprite03StateData1ImageIndex', 255)  # menu covers swimmer
+        b.set('wSprite03StateData2MapX', 8 + 4)
+        b.set('wSprite03StateData2MapY', 7 + 4)
+        b.set('wToggleableObjectList', 255)
+        mem = b.game.memory
+        bank, blocks = b.game.symbol_lookup('CeruleanGym_Blocks')
+        block = mem[bank, blocks + 3 * 5 + 4]
+        bank, tiles = b.game.symbol_lookup('Gym_Block')
+        mem[b.address('wTileMap') + 9 * 20 + 6] = mem[bank, tiles + block * 16 + 12]
+        b.run('_GetTileAndCoordsInFrontOfPlayer')
+        self.assertEqual(b.get('wTileInFrontOfPlayer'), 0x14)
+        for rod in (0x4c, 0x4d, 0x4e):
+            b.set('wCurItem', rod)
+            for x, surfing, success in ((8, 0, 0), (7, 0, 1), (7, 2, 0)):
+                b.set('wSprite03StateData2MapX', x + 4)
+                b.set('wWalkBikeSurfState', surfing)
+                b.set('wCurOpponent', 0)
+                b.run('StartMenu_Item.useOrTossItem', 5)
+                self.assertEqual(b.get('wActionResultOrTookBattleTurn'), success)
+                if not success:
+                    self.assertEqual(b.get('wCurOpponent'), 0)
+
+    def test_encounter_species(self):
+        b = self.b
+        bank, dex = b.game.symbol_lookup('PokedexOrder')
+        valid = {i + 1 for i in range(190) if b.game.memory[bank, dex + i]}
+        self.assertEqual(len(valid), 151)
+        b.set('wGrassTile', 1)
+        for tile, terrain in ((1, 'Grass'), (20, 'Water')):
+            b.set('w' + terrain + 'Rate', 255)
+            b.game.memory[b.address('wTileMap') + 9 * 20 + 8] = tile
+            for species in range(256):
+                self.put('w' + terrain + 'Mons', [5, species])
+                for label in ('wEnemyMonSpecies2', 'wCurPartySpecies', 'wCurEnemyLevel'):
+                    b.set(label, 42)
+                b.run('TryDoWildEncounter.next')
+                self.assertEqual(bool(b.game.register_file.F & 128), species in valid)
+                self.assertEqual(b.get('wCurEnemyLevel'), 5 if species in valid else 42)
+                for label in ('wEnemyMonSpecies2', 'wCurPartySpecies'):
+                    self.assertEqual(b.get(label), species if species in valid else 42)
+
+    def test_slot_payout_does_not_restart_active_reward(self):
+        b = self.b
+        self.stub('SlotMachine_PrintCreditCoins', 'SlotMachine_PrintPayoutCoins', 'UpdateCGBPal_OBP0')
+        # Restore DelayFrames' call and run one audio update per simulated frame.
+        bank, update = b.game.symbol_lookup('Audio1_UpdateMusic')
+        switch = b.address('Bankswitch')
+        b.patch('DelayFrames', [0xcd])
+        b.patch('DelayFrame', [0xc5, 0x06, bank, 0x21, update & 255, update >> 8,
+                               0xcd, switch & 255, switch >> 8, 0xc1, 0xc9])
+        channel = b.address('wChannelSoundIDs') + 4
+        previous, ticks = [], []
+        b.game.hook_register(*b.game.symbol_lookup('PlaySound'),
+                             lambda _: previous.append(b.game.memory[channel]), None)
+        b.game.hook_register(*b.game.symbol_lookup('DelayFrame'), ticks.append, 1)
+        for symbol, delay in ((6, 4), (8, 8)):
+            b.reset(0)
+            previous.clear()
+            ticks.clear()
+            b.set('wAudioROMBank', b.game.symbol_lookup('SFX_Slots_Reward')[0])
+            b.set('wSlotMachineWinningSymbol', symbol)
+            b.set_hp('wPayoutCoins', 12)
+            b.run('SlotMachine_PayCoinsToPlayer', 30)
+            self.assertEqual(b.hp('wPlayerCoins'), 0x12)  # BCD
+            self.assertEqual(b.hp('wPayoutCoins'), 0)
+            self.assertEqual(len(ticks), 12 * delay)
+            self.assertGreater(len(previous), 1)
+            self.assertEqual(set(previous), {0})
 
 
 if __name__ == '__main__':

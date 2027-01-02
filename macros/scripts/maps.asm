@@ -78,6 +78,11 @@ MACRO def_warps_to
 		"Too many bg_events (above {d:MAX_BG_EVENTS})!"
 	ASSERT {_NUM_OBJECT_EVENTS} <= MAX_OBJECT_EVENTS, \
 		"Too many object_events (above {d:MAX_OBJECT_EVENTS})!"
+	IF DEF(_BUGFIX)
+		; CWE-787 Slot zero belongs to the player and the last to Pikachu.
+		ASSERT {_NUM_OBJECT_EVENTS} < PIKACHU_SPRITE_INDEX, \
+			"Too many object_events for the regular sprite slots!"
+	ENDC
 	; text ID values are significant (see DisplayTextID in home/text_scripts.asm)
 	FOR n, {_NUM_BG_EVENTS}
 		ASSERT {_BG_EVENT_{d:n}_TEXT_ID} > {_NUM_OBJECT_EVENTS}, \

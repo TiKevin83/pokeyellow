@@ -202,10 +202,10 @@ class HardeningTests(unittest.TestCase):
             for enemy_level in (12, 13):
                 b.reset(0)
                 b.set('wPartyCount', 6)
-                b.set('wCurEnemyLevel', enemy_level)
+                b.set('wEnemyMon1Level', enemy_level)
                 b.game.memory[b.address('wPartyMon1HP') + slot * stride + 1] = 1
                 b.game.memory[b.address('wPartyMon1Level') + slot * stride] = 10
-                b.game.register_file.C = 7
+                b.game.register_file.C = 7  # trainer, with dungeon and stronger bits set
                 b.run('GetBattleTransitionID_CompareLevels')
                 self.assertEqual(b.game.register_file.B, 0)
                 self.assertEqual(b.game.register_file.C, 7 if enemy_level == 13 else 5)

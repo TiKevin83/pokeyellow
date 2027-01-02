@@ -750,7 +750,7 @@ IF DEF(_BUGFIX)
 	jr .cannotStopSurfing
 .checkLanding
 ; CWE-697 The Start menu can hide the sprite on the landing tile.
-	call .landingOccupied
+	call IsMapObjectInFront
 	jr nz, .cannotStopSurfing
 ELSE
 	res BIT_FACE_PLAYER, [hl]
@@ -824,7 +824,7 @@ ENDC
 IF DEF(_BUGFIX)
 ; Check map positions even when the menu covers the sprite. Ignore collected
 ; items and other toggled-off objects. Pikachu has a separate follower slot.
-.landingOccupied
+IsMapObjectInFront:
 	farcall GetCoordsInFrontOfPlayer
 	ld a, d
 	add 4 ; sprite coordinates include the map margin
@@ -1077,10 +1077,30 @@ ENDC
 	cp PARLYZ_HEAL
 	jr z, .checkMonStatus
 	lb bc, FULL_HEAL_MSG, $ff ; Full Heal
+IF DEF(_BUGFIX)
+; Full Heal and a full-HP Full Restore can treat confusion by itself.
+	ld a, [hl]
+	and a
+	jr nz, .fullHeal
+	ld a, [wIsInBattle]
+	and a
+	jp z, .healingItemNoEffect
+	ld a, [wPlayerMonNumber]
+	cp d
+	jp nz, .healingItemNoEffect
+	ld a, [wPlayerBattleStatus1]
+	bit CONFUSED, a
+	jp z, .healingItemNoEffect
+.fullHeal
+	ld a, FULL_HEAL ; use the status message and skip the HP animation
+	ld [wCurItem], a
+	jr .removeStatus
+ENDC
 .checkMonStatus
 	ld a, [hl] ; pokemon's status
 	and c ; does the pokemon have a status ailment the item can cure?
 	jp z, .healingItemNoEffect
+.removeStatus
 ; if the pokemon has a status the item can heal
 	xor a
 	ld [hl], a ; remove the status ailment in the party data
@@ -1191,6 +1211,7 @@ ENDC
 	ld a, [wCurItem]
 	cp FULL_RESTORE
 	jp nz, .healingItemNoEffect
+IF !DEF(_BUGFIX)
 	inc hl
 	inc hl
 	ld a, [hld] ; status ailment
@@ -1199,6 +1220,7 @@ ENDC
 	ld a, FULL_HEAL
 	ld [wCurItem], a
 	dec hl
+ENDC
 	dec hl
 	dec hl
 	jp .cureStatusAilment
@@ -1563,6 +1585,17 @@ IF DEF(_BUGFIX)
 	and a
 	ret z
 	push de
+	ld a, [wCurItem]
+	cp FULL_HEAL
+	jr z, .clearConfusion
+	cp FULL_RESTORE
+	jr nz, .clearToxic
+.clearConfusion
+	xor a
+	ld [wPlayerConfusedCounter], a
+	ld hl, wPlayerBattleStatus1
+	res CONFUSED, [hl]
+.clearToxic
 	xor a
 	ld [wPlayerToxicCounter], a
 	ld hl, wPlayerBattleStatus3
@@ -2331,6 +2364,11 @@ FishingInit:
 	ld a, [wWalkBikeSurfState]
 	cp 2 ; Surfing?
 	jr z, .cannotFish
+IF DEF(_BUGFIX)
+; CWE-697 A rod needs an unoccupied water tile even behind a menu.
+	call IsMapObjectInFront
+	jr nz, .cannotFish
+ENDC
 	call ItemUseReloadOverworldData
 	ld hl, ItemUseText00
 	call PrintText

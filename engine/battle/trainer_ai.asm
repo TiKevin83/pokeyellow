@@ -370,8 +370,15 @@ ENDC
 
 BrockAI:
 ; if his active monster has a status condition, use a full heal
+IF DEF(_BUGFIX)
+	ld a, [wEnemyBattleStatus1]
+	and 1 << CONFUSED
+	ld hl, wEnemyMonStatus
+	or [hl]
+ELSE
 	ld a, [wEnemyMonStatus]
 	and a
+ENDC
 	ret z
 	jp AIUseFullHeal
 
@@ -656,6 +663,9 @@ AICureStatus:
 ; CWE-684 Remove the stale status indicator after the AI cures a condition.
 IF DEF(_BUGFIX)
 	ld [wEnemyToxicCounter], a
+	ld [wEnemyConfusedCounter], a
+	ld hl, wEnemyBattleStatus1
+	res CONFUSED, [hl]
 	push af
 	farcall RebuildEnemyBattleStats
 	farcall DrawEnemyHUDAndHPBar

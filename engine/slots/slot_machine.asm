@@ -728,8 +728,15 @@ SlotMachine_PayCoinsToPlayer:
 	predef AddBCDPredef
 	call SlotMachine_PrintCreditCoins
 	call SlotMachine_PrintPayoutCoins
+IF DEF(_BUGFIX)
+; CWE-841 Let the previous coin sound finish without delaying the payout.
+	ld a, [wChannelSoundIDs + CHAN5]
+	cp SFX_SLOTS_REWARD
+	jr z, .coinSoundPlaying
+ENDC
 	ld a, SFX_SLOTS_REWARD
 	call PlaySound
+.coinSoundPlaying
 	ld a, [wAnimCounter]
 	dec a
 	jr nz, .skip1
