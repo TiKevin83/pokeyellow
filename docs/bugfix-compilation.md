@@ -2644,11 +2644,11 @@ The decoder trusted image dimensions without checking its SRAM allocation.
 
 **Before** Moving a boulder can change a neighboring sprite’s appearance.
 
-**After** Smoke writes stay inside their own sprite entry.
+**After** The vertical adjustment writes only to each smoke sprite’s Y coordinate. At 112 or above, it writes 160 to hide the sprite.
 
 #### Developer mistake
 
-A backward step reached the preceding sprite’s attributes.
+A backward step reached the preceding sprite’s attributes. Removing that step alone left `ld [hli], a` advancing the pointer to X. The loop now advances only by `OBJ_SIZE`, keeping it on Y for all four sprites.
 
 | Local | Archive | Red/Blue | TCRF | Bulbapedia | Serebii | Smogon | Glitch City | Static Yellow |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

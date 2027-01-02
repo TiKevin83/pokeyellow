@@ -1418,14 +1418,16 @@ AdjustOAMBlockYPos2:
 	ld a, [hl]
 	add b
 	cp 112
-	jr c, .skipSettingPreviousEntrysAttribute
-; CWE-193 Stepping back here writes into the previous sprite's attributes.
-IF !DEF(_BUGFIX)
+	jr c, .storeY
+IF DEF(_BUGFIX)
+; CWE-193 Keep HL on this sprite's Y coordinate until the OBJ_SIZE step.
+	ld a, 160 ; hide this sprite
+ELSE
 	dec hl
-ENDC
 	ld a, 160 ; bug, sets previous OAM entry's attribute
 	ld [hli], a
-.skipSettingPreviousEntrysAttribute
+ENDC
+.storeY
 	ld [hl], a
 	add hl, de
 	dec c

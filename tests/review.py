@@ -67,6 +67,25 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(b.game.memory[oam + 32:oam + 34], [31, 40])
         self.assertEqual(b.game.memory[oam + 48], 0xa0)
 
+    def test_strength_smoke_only_updates_y(self):
+        b = self.b
+        start = b.address('wShadowOAMSprite36')
+        # Include the preceding attribute and a guard after the four sprites.
+        before = [0x20,
+                  111,  64, 1, 0,
+                  110, 120, 2, 0,
+                  112,  80, 3, 0,
+                   90,  88, 4, 0,
+                  0x55]
+        self.put('wShadowOAMSprite35Attributes', before)
+        b.set('wCoordAdjustmentAmount', 1)
+        b.game.register_file.D, b.game.register_file.E = divmod(start, 256)
+        b.game.register_file.C = 4
+        b.run('AdjustOAMBlockYPos')
+        expected = before.copy()
+        expected[1:-1:4] = [160, 111, 160, 91]
+        self.assertEqual(b.game.memory[start - 1:start + 17], expected)
+
     def test_vending_checks_selected_price(self):
         b = self.b
         for routine in ('DisplayTextBoxID', 'TextBoxBorder', 'UpdateSprites', 'PlaceString'):
